@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import {
   ChevronRight,
   Download,
+  Gift,
   Inbox,
   LayoutGrid,
   List,
@@ -67,6 +68,8 @@ import {
   SelectionHeader,
 } from '@/components/bucket/SelectionBar';
 import { SpaceSwitcher } from '@/components/space/SpaceSwitcher';
+import { ChristmasHomeCard } from '@/components/christmas/ChristmasHomeCard';
+import { HomeSeasonCard } from '@/components/bucket/HomeSeasonCard';
 import { HomeTipCard } from '@/components/bucket/HomeTipCard';
 import { InviteCard } from '@/components/space/InviteCard';
 import { homeTip } from '@/lib/onboarding';
@@ -90,7 +93,7 @@ import {
   isResting,
   type BucketItem,
 } from '@/lib/bucket/types';
-import { todayKey } from '@/lib/date';
+import { koreanDay, todayKey } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { useSpace, useSpaceStore } from '@/store/useSpaceStore';
 import { shareBucketItems } from '@/lib/shareItems';
@@ -106,6 +109,7 @@ import {
   type BucketSort,
 } from '@/lib/bucket/search';
 import { itemStatus } from '@/lib/bucket/reviews';
+import { seasonPicks } from '@/lib/bucket/templates';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 
@@ -430,9 +434,51 @@ export default function BucketListScreen() {
   // 목표 날짜가 잡힌 것들 (맨 위 한 줄, 누르면 날짜순 모아보기)
   const upcoming = useMemo(() => buildUpcoming(items, today), [items, today]);
   const showUpcoming = upcoming.total > 0 && !selection.selecting;
+  // 그 무렵에만 보이는 안내 (크리스마스·연말 추천 모음). 닫으면 그 해에는 다시 안 보인다
+  const homeCardsHidden = useSettingsStore((s) => s.homeCardsHidden);
+  const hideHomeCard = useSettingsStore((s) => s.hideHomeCard);
+  const season = useMemo(
+    () => seasonPicks(items.map((it) => it.title))[0],
+    // today: 날이 바뀌면 다시
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, today]
+  );
+  const seasonKey = season
+    ? `${season.collection.key}:${koreanDay(new Date()).year}`
+    : null;
+  const showSeason =
+    seasonKey !== null &&
+    !homeCardsHidden.includes(seasonKey) &&
+    !selection.selecting;
+  const openSeason = () =>
+    router.push({
+      pathname: '/item/ai',
+      params: { mode: 'suggest', season: '1' },
+    });
+  const seasonCard = !showSeason ? null : season!.collection.key === 'xmas' ? (
+    <ChristmasHomeCard
+      title={season!.collection.homeTitle}
+      count={season!.items.length}
+      onPress={openSeason}
+      onDismiss={() => hideHomeCard(seasonKey!)}
+    />
+  ) : (
+    <HomeSeasonCard
+      icon={Gift}
+      title={season!.collection.homeTitle}
+      subtitle={`${season!.collection.title} ${season!.items.length}개를 골라 뒀어요`}
+      onPress={openSeason}
+      onDismiss={() => hideHomeCard(seasonKey!)}
+    />
+  );
   const awaitingHeader =
-    showBackup || showAwaiting || showUpcoming || inProgress.length > 0 ? (
+    showSeason ||
+    showBackup ||
+    showAwaiting ||
+    showUpcoming ||
+    inProgress.length > 0 ? (
       <View className="gap-3">
+        {seasonCard}
         {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
         {showAwaiting ? (
           <AwaitingReviews items={awaiting} className="" />
@@ -544,6 +590,9 @@ export default function BucketListScreen() {
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace }}
         >
+          {showSeason ? (
+            <View className="gap-3 px-5 pb-4">{seasonCard}</View>
+          ) : null}
           {showAwaiting ? <AwaitingReviews items={awaiting} /> : null}
           <EmptyState
             title={

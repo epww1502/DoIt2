@@ -28,6 +28,7 @@ import {
   noteFailure,
   useConnectionStore,
 } from '@/lib/connection';
+import { celebrateChristmas } from '@/lib/christmas';
 import { notifySpace } from '@/lib/push';
 import * as remote from '@/lib/supabase/bucketRemote';
 import { trashItems } from '@/lib/trash';
@@ -576,6 +577,7 @@ export const useBucketStore = create<BucketState>()(
           set({ items: [...created, ...get().items] });
           // 저장되면 같은 공간 사람들에게 알린다
           pushItems(created, 'added', true);
+          if (created.length > 0) celebrateChristmas();
           return created.map((it) => it.id);
         },
 
@@ -690,6 +692,7 @@ export const useBucketStore = create<BucketState>()(
 
           // 매년 하기를 처음 해냈으면 다음 해 것을 '쉬는 중'으로 새로 담는다
           // (이 항목은 일지에 남고 매년 하기 표시는 새 항목으로 넘어간다)
+          if (!prev) celebrateChristmas();
           const renew = !prev && target.repeat ? target : null;
           const item = renew
             ? { ...target, done: next, repeat: null, started: null }

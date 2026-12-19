@@ -71,6 +71,9 @@ type SettingsState = {
   /** 버킷리스트 위의 '초대하기' 안내를 닫은 공간들 */
   inviteCardHidden: string[];
   hideInviteCard: (spaceId: string) => void;
+  /** 홈에서 닫은 때맞춘 안내들 ('xmas:2026', 'xmas-notice:2026'처럼 해마다 따로) */
+  homeCardsHidden: string[];
+  hideHomeCard: (key: string) => void;
   /** 시작 화면을 마친 뒤 '공간은 여기서 추가해요' 안내를 아직 안 보여줬는지 */
   spaceTipPending: boolean;
   setSpaceTipPending: (value: boolean) => void;
@@ -139,6 +142,11 @@ export const useSettingsStore = create<SettingsState>()(
       recordTipDismissed: false,
       dismissRecordTip: () => set({ recordTipDismissed: true }),
       setSpaceTipPending: (spaceTipPending) => set({ spaceTipPending }),
+      homeCardsHidden: [],
+      hideHomeCard: (key) =>
+        set((state) => ({
+          homeCardsHidden: [...state.homeCardsHidden, key].slice(-20),
+        })),
       inviteCardHidden: [],
       hideInviteCard: (spaceId) =>
         set((state) => ({
@@ -178,6 +186,7 @@ export const useSettingsStore = create<SettingsState>()(
         // 한 번 보거나 닫은 것은 앱을 다시 켜도 그대로여야 한다
         welcomed: state.welcomed,
         inviteCardHidden: state.inviteCardHidden,
+        homeCardsHidden: state.homeCardsHidden,
         spaceTipPending: state.spaceTipPending,
         guided: state.guided,
         pickTried: state.pickTried,

@@ -17,6 +17,7 @@ import { TextArea } from '@/components/atoms/TextArea';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
+import { SeasonSection } from '@/components/bucket/SeasonSection';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { useTogether } from '@/hooks/useTogether';
 import { parseItems, suggestItemsLive, type SuggestProgress } from '@/lib/ai';
@@ -28,7 +29,11 @@ import {
   type AiSuggestion,
 } from '@/lib/bucket/aiDraft';
 import { splitLocally } from '@/lib/bucket/localDraft';
-import { AI_REVEAL_AFTER, pickTemplates } from '@/lib/bucket/templates';
+import {
+  AI_REVEAL_AFTER,
+  pickTemplates,
+  seasonPicks,
+} from '@/lib/bucket/templates';
 import { getCategory, KIND_META, newTodoId } from '@/lib/bucket/types';
 import { showAlert } from '@/lib/dialog';
 import { errorMessage } from '@/lib/errors';
@@ -60,19 +65,43 @@ type State =
  * 처음에는 앱에 든 템플릿으로 고르고 나눈다 (AI를 부르지 않아 바로 나오고 비용이 없다).
  * 템플릿이 맞지 않는 것 같을 때만 'AI로 맞춤 추천받기'(나누기는 'AI로 다시 나누기')를 보여 준다:
  * 다른 추천을 AI_REVEAL_AFTER번 받았거나, 말한 것을 템플릿이 알아듣지 못했거나, 나눈 결과가 미덥지 않을 때.
+ *
+ * 추천 맨 위에는 그 무렵에만 계절 모음(크리스마스, 연말·새해)을 따로 둔다. ?season=1 은 홈의 계절 안내로
+ * 들어온 것이라, 아래 추천을 미리 골라 두지 않는다 (모음에서 고른 것만 담기게).
  */
 export default function AiAddScreen() {
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const { mode, season } = useLocalSearchParams<{
+    mode?: string;
+    season?: string;
+  }>();
+  const fromSeason = season === '1';
   const suggest = mode === 'suggest';
   const together = useTogether();
   const keyboardHeight = useKeyboardHeight();
   const addItems = useBucketStore((s) => s.addItems);
 
-  /** 템플릿 추천 (담아 둔 것과 이번 화면에서 이미 보여준 것은 빼고) */
+  /** 지금 열려 있는 계절 모음 (담아 둔 것은 빼고). 화면을 여는 동안은 바뀌지 않는다 */
+  const [seasons] = useState(() =>
+    suggest
+      ? seasonPicks(useBucketStore.getState().items.map((it) => it.title))
+      : []
+  );
+  const seasonItems = seasons.flatMap((s) => s.items);
+  const [seasonSelected, setSeasonSelected] = useState<Set<string>>(
+    () => new Set()
+  );
+
+  /** 템플릿 추천 (담아 둔 것, 위 계절 모음에 있는 것과 이번 화면에서 이미 보여준 것은 빼고) */
   const templatePicks = (requests: string[], shownTitles: string[]) => {
     const items = useBucketStore.getState().items;
     return pickTemplates({
-      existing: items.map((it) => it.title),
+      // 원하는 걸 말하면 모음이 접히니, 그때는 모음에 있는 것도 추천한다 (이미 고른 것만 뺀다)
+      existing: [
+        ...items,
+        ...seasonItems.filter(
+          (it) => requests.length === 0 || seasonSelected.has(it.title)
+        ),
+      ].map((it) => it.title),
       shown: shownTitles,
       requests,
       together,
@@ -89,7 +118,7 @@ export default function AiAddScreen() {
     first ? { status: 'ready', drafts: first } : { status: 'idle' }
   );
   const [selected, setSelected] = useState<Set<string>>(
-    () => new Set(first?.map((d) => d.title))
+    () => new Set(fromSeason ? [] : first?.map((d) => d.title))
   );
   /** 이번 화면에서 이미 보여준 추천 (다시 추천받을 때 겹치지 않게) */
   const [shown, setShown] = useState<string[]>(
@@ -115,7 +144,7 @@ export default function AiAddScreen() {
       .slice(0, MAX_KNOWN);
     if (suggest) {
       return suggestItemsLive(
-        [...shown, ...known],
+        [...shown, ...seasonSelected, ...known],
         together,
         requests,
         // 답이 쓰이는 동안: 어느 단계인지와 지금까지 완성된 추천
@@ -135,7 +164,7 @@ export default function AiAddScreen() {
       return;
     }
     setState({ status: 'ready', drafts });
-    setSelected(new Set(drafts.map((d) => d.title)));
+    setSelected(new Set(fromSeason ? [] : drafts.map((d) => d.title)));
     setShown((prev) => [...prev, ...drafts.map((d) => d.title)]);
   };
   const showError = (e: unknown) =>
@@ -191,17 +220,29 @@ export default function AiAddScreen() {
     load(next);
   };
 
+  const toggled = (prev: Set<string>, title: string) => {
+    const next = new Set(prev);
+    if (next.has(title)) next.delete(title);
+    else next.add(title);
+    return next;
+  };
   const toggle = (title: string) => {
     hapticSelect();
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(title)) next.delete(title);
-      else next.add(title);
-      return next;
-    });
+    setSelected((prev) => toggled(prev, title));
+  };
+  const toggleSeason = (title: string) => {
+    hapticSelect();
+    setSeasonSelected((prev) => toggled(prev, title));
   };
 
   const drafts = state.status === 'ready' ? state.drafts : [];
+  /** 담을 것: 계절 모음에서 고른 것 + 추천에서 고른 것 (이름이 같으면 하나만) */
+  const picked = [
+    ...seasonItems.filter((d) => seasonSelected.has(d.title)),
+    ...drafts.filter(
+      (d) => selected.has(d.title) && !seasonSelected.has(d.title)
+    ),
+  ];
 
   // 빠르게 두 번 눌러도 한 번만 담는다
   const added = useRef(false);
@@ -209,7 +250,6 @@ export default function AiAddScreen() {
     if (added.current) return;
     added.current = true;
     setAdding(true);
-    const picked = drafts.filter((d) => selected.has(d.title));
     // AI가 적은 장소 이름을 카카오에서 찾아, 이름이 맞는 곳만 핀으로 붙인다. 못 찾으면 지역 글자만 남는다
     const places = await Promise.all(
       picked.map((d) =>
@@ -381,7 +421,35 @@ export default function AiAddScreen() {
               contentContainerClassName="gap-2 px-5 pb-4 pt-1"
               keyboardShouldPersistTaps="handled"
             >
+              {/* 원하는 걸 말하면 그 답이 먼저 보이게 계절 모음은 접는다 (고른 것은 그대로 담긴다) */}
+              {seasons.length > 0 && asks.length === 0 ? (
+                <>
+                  <SeasonSection
+                    seasons={seasons}
+                    selected={seasonSelected}
+                    disabled={adding}
+                    onToggle={toggleSeason}
+                  />
+                  <Text weight="700" size={17} className="pb-1">
+                    이런 건 어때요?
+                  </Text>
+                </>
+              ) : null}
               {askBubbles}
+              {/* 접힌 모음에서 골라 둔 것: 무엇이 같이 담기는지 보이고, 뺄 수도 있게 */}
+              {asks.length > 0
+                ? seasonItems
+                    .filter((item) => seasonSelected.has(item.title))
+                    .map((item) => (
+                      <SuggestionCard
+                        key={item.title}
+                        draft={item}
+                        selected
+                        disabled={adding}
+                        onPress={() => toggleSeason(item.title)}
+                      />
+                    ))
+                : null}
               {drafts.map((draft) => (
                 <SuggestionCard
                   key={draft.title}
@@ -399,11 +467,11 @@ export default function AiAddScreen() {
                 label={
                   adding
                     ? '담는 중…'
-                    : selected.size > 0
-                      ? `${selected.size}개 담기`
+                    : picked.length > 0
+                      ? `${picked.length}개 담기`
                       : '담을 걸 골라주세요'
                 }
-                disabled={selected.size === 0 || adding}
+                disabled={picked.length === 0 || adding}
                 onPress={() => void addSelected()}
               />
             </BottomBar>
