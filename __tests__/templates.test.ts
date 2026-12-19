@@ -11,6 +11,8 @@ import {
   pickTemplates,
   readRequest,
   resetShown,
+  SEASON_COLLECTIONS,
+  seasonPicks,
 } from '@/lib/bucket/templates';
 
 /** Same sequence every run */
@@ -231,5 +233,81 @@ describe('AI 없이 채우기·나누기', () => {
   it('나누지 못하거나 모르는 것이 섞이면 weak다', () => {
     expect(splitLocally('ㅁㄴㅇㄹ, 요트 타기').weak).toBe(true);
     expect(splitLocally('').weak).toBe(true);
+  });
+});
+
+describe('계절 모음', () => {
+  /** A moment given in Korean time, whatever zone the test runs in */
+  const kst = (text: string) => new Date(`${text}+09:00`);
+  const keys = (text: string) =>
+    seasonPicks([], kst(text)).map((s) => s.collection.key);
+
+  it('한국 날짜로 12월 1~25일은 크리스마스, 15~31일은 연말·새해, 그 뒤에는 사라진다', () => {
+    expect(keys('2026-11-30T23:59:59')).toEqual([]);
+    expect(keys('2026-12-01T00:00:00')).toEqual(['xmas']);
+    expect(keys('2026-12-14T23:59:59')).toEqual(['xmas']);
+    expect(keys('2026-12-19T12:00:00')).toEqual(['xmas', 'yearend']);
+    expect(keys('2026-12-25T23:59:59')).toEqual(['xmas', 'yearend']);
+    expect(keys('2026-12-26T00:00:00')).toEqual(['yearend']);
+    expect(keys('2026-12-31T23:59:59')).toEqual(['yearend']);
+    expect(keys('2027-01-01T00:00:00')).toEqual([]);
+  });
+
+  it('모음마다 고를 게 충분하고, 그 때에 맞는 것만 있으며, 서로 겹치지 않는다', () => {
+    const picks = seasonPicks([], kst('2026-12-19T12:00:00'));
+    const byTitle = new Map(getTemplates().map((t) => [t.title, t]));
+    for (const { collection, items } of picks) {
+      expect(items.length).toBeGreaterThanOrEqual(12);
+      for (const item of items) {
+        expect(
+          byTitle
+            .get(item.title)!
+            .occasions.some((o) => collection.occasions.includes(o))
+        ).toBe(true);
+      }
+    }
+    const titles = picks.flatMap((p) => p.items.map((i) => i.title));
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it('담아 둔 것은 빼고(띄어쓰기가 달라도), 다 담았으면 모음을 숨긴다', () => {
+    const now = kst('2026-12-10T12:00:00');
+    const [xmas] = seasonPicks([], now);
+    const left = seasonPicks(['크리스마스트리 꾸미기'], now)[0];
+    expect(left.items).toHaveLength(xmas.items.length - 1);
+    expect(
+      seasonPicks(
+        xmas.items.map((i) => i.title),
+        now
+      )
+    ).toEqual([]);
+  });
+
+  it('해를 넘기는 다른 계절도 표에 한 줄 넣으면 된다', () => {
+    const winter = {
+      ...SEASON_COLLECTIONS[0],
+      from: [12, 20] as [number, number],
+      to: [1, 10] as [number, number],
+    };
+    const on = (text: string) => seasonPicks([], kst(text), [winter]).length;
+    expect(on('2026-12-19T12:00:00')).toBe(0);
+    expect(on('2026-12-20T00:00:00')).toBe(1);
+    expect(on('2027-01-10T23:00:00')).toBe(1);
+    expect(on('2027-01-11T00:00:00')).toBe(0);
+  });
+
+  it('모음에 있는 것도 말로 찾으면 추천에 나온다', () => {
+    const now = kst('2026-12-19T12:00:00');
+    const inSeason = new Set(seasonPicks([], now)[0].items.map((i) => i.title));
+    const { items } = pickTemplates({
+      existing: [],
+      requests: ['크리스마스에 할 것'],
+      together: true,
+      now,
+      random: seeded(),
+    });
+    expect(items.filter((i) => inSeason.has(i.title)).length).toBeGreaterThan(
+      2
+    );
   });
 });

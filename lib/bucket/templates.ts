@@ -14,6 +14,8 @@ import {
   type BucketSetting,
   type CategoryKey,
 } from '@/lib/bucket/types';
+import { XMAS_FROM, XMAS_TO } from '@/lib/christmas';
+import { inDayWindow, koreanDay } from '@/lib/date';
 
 export const OCCASIONS = [
   'cherry',
@@ -197,19 +199,12 @@ const LUNAR_LEAD = 21;
 const LUNAR_TAIL = 2;
 const DAY = 24 * 60 * 60 * 1000;
 
-const dayOfYearKey = (m: number, d: number) => m * 100 + d;
-
 /** Occasions that are on now or coming up soon (Korean local date) */
 export function activeOccasions(now: Date): Set<Occasion> {
-  const month = now.getMonth() + 1;
-  const key = dayOfYearKey(month, now.getDate());
+  const day = { month: now.getMonth() + 1, day: now.getDate() };
   const active = new Set<Occasion>();
-  for (const [occasion, [fm, fd], [tm, td]] of FIXED_OCCASIONS) {
-    const from = dayOfYearKey(fm, fd);
-    const to = dayOfYearKey(tm, td);
-    const inside =
-      from <= to ? key >= from && key <= to : key >= from || key <= to;
-    if (inside) active.add(occasion);
+  for (const [occasion, from, to] of FIXED_OCCASIONS) {
+    if (inDayWindow(day, from, to)) active.add(occasion);
   }
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   for (const occasion of ['seollal', 'chuseok'] as const) {
@@ -222,6 +217,74 @@ export function activeOccasions(now: Date): Set<Occasion> {
     }
   }
   return active;
+}
+
+// ── Seasonal collections ──
+
+/** A themed set at the top of the suggestion screen, shown only between its dates */
+export type SeasonCollection = {
+  key: string;
+  /** Section title on the suggestion screen */
+  title: string;
+  /** One line on the home screen */
+  homeTitle: string;
+  /** Templates with any of these occasions belong to it */
+  occasions: Occasion[];
+  /** First and last day (month, day), both included. May wrap over the new year */
+  from: [number, number];
+  to: [number, number];
+};
+
+/**
+ * Add a row here to open another season. Order matters: the first one that is on leads,
+ * and a template tagged for two of them shows only in the first.
+ */
+export const SEASON_COLLECTIONS: SeasonCollection[] = [
+  {
+    key: 'xmas',
+    title: '크리스마스 추천 모음',
+    homeTitle: '크리스마스에 뭐 할까요?',
+    occasions: ['xmas'],
+    from: XMAS_FROM,
+    to: XMAS_TO,
+  },
+  {
+    key: 'yearend',
+    title: '연말·새해 추천 모음',
+    homeTitle: '연말에 뭐 할까요?',
+    occasions: ['yearend', 'newyear'],
+    from: [12, 15],
+    to: [12, 31],
+  },
+];
+
+export type SeasonPicks = {
+  collection: SeasonCollection;
+  items: AiSuggestion[];
+};
+
+/** Collections on today with what is not saved yet. One with nothing left is dropped */
+export function seasonPicks(
+  existing: string[],
+  now: Date = new Date(),
+  collections: SeasonCollection[] = SEASON_COLLECTIONS
+): SeasonPicks[] {
+  const today = koreanDay(now);
+  const used = new Set(existing.map(sameText));
+  const out: SeasonPicks[] = [];
+  for (const collection of collections) {
+    if (!inDayWindow(today, collection.from, collection.to)) continue;
+    const items = getTemplates().filter(
+      (t) =>
+        !used.has(sameText(t.title)) &&
+        t.occasions.some((o) => collection.occasions.includes(o))
+    );
+    for (const t of items) used.add(sameText(t.title));
+    if (items.length > 0) {
+      out.push({ collection, items: items.map(toSuggestion) });
+    }
+  }
+  return out;
 }
 
 // ── What the person asked for ──

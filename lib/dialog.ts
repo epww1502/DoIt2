@@ -18,6 +18,8 @@ export type DialogRequest = {
   buttons: DialogButton[];
   /** 바깥을 누르거나 뒤로가기로 닫을 수 있는지 */
   cancelable: boolean;
+  /** 크리스마스 안내: 위에 전구와 트리를 얹는다 */
+  christmas: boolean;
 };
 
 type DialogState = {
@@ -39,7 +41,7 @@ export function showAlert(
   title: string,
   message?: string,
   buttons?: DialogButton[],
-  options?: { cancelable?: boolean }
+  options?: { cancelable?: boolean; christmas?: boolean }
 ) {
   const list = buttons && buttons.length > 0 ? buttons : [{ text: '확인' }];
   useDialogStore.getState().push({
@@ -48,5 +50,6 @@ export function showAlert(
     message,
     buttons: list,
     cancelable: options?.cancelable ?? true,
+    christmas: options?.christmas ?? false,
   });
 }

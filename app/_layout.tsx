@@ -24,6 +24,7 @@ import { PushSync } from '@/components/sync/PushSync';
 import { ReminderSync } from '@/components/sync/ReminderSync';
 import { SpaceSync } from '@/components/sync/SpaceSync';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
+import { ChristmasNotice } from '@/components/sync/ChristmasNotice';
 import { PolicyNotice } from '@/components/sync/PolicyNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
 import { hexToRgbTriple } from '@/constants/palettes';
@@ -133,6 +134,8 @@ function RootLayoutInner() {
       <PolicyNotice />
       {/* 옛 버전에서 앱 아이콘이 여러 개로 늘어난 사람에게 한 번 알린다 (안드로이드, 새 빌드부터) */}
       <IconCleanupNotice />
+      {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
+      <ChristmasNotice />
       <View className="flex-1 bg-background" style={themeVars}>
         {/* 오프라인 안내 띠: 화면 위를 차지해서 아래 화면을 밀어 내린다 */}
         <OfflineBanner />
