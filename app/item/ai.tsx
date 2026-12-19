@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Circle, SendHorizontal } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -27,6 +27,8 @@ import {
   suggestionToInput,
   type AiSuggestion,
 } from '@/lib/bucket/aiDraft';
+import { splitLocally } from '@/lib/bucket/localDraft';
+import { AI_REVEAL_AFTER, pickTemplates } from '@/lib/bucket/templates';
 import { getCategory, KIND_META, newTodoId } from '@/lib/bucket/types';
 import { showAlert } from '@/lib/dialog';
 import { errorMessage } from '@/lib/errors';
@@ -51,9 +53,13 @@ type State =
   | { status: 'ready'; drafts: AiSuggestion[] };
 
 /**
- * AI로 담기. ?mode=suggest 면 담아 둔 것과 어울리는 새 항목을 장소·할 것까지 추천받고
+ * 추천받기 / 여러 개 담기. ?mode=suggest 면 담아 둔 것과 어울리는 새 항목을 장소·할 것까지 추천하고
  * (아래 입력칸에 원하는 걸 말하면 그 말에 맞춰 다시 추천한다),
  * 아니면 말하듯 쓴 글을 항목 여러 개로 나눈다. 둘 다 결과에서 담을 것을 골라 한 번에 담는다.
+ *
+ * 처음에는 앱에 든 템플릿으로 고르고 나눈다 (AI를 부르지 않아 바로 나오고 비용이 없다).
+ * 템플릿이 맞지 않는 것 같을 때만 'AI로 맞춤 추천받기'(나누기는 'AI로 다시 나누기')를 보여 준다:
+ * 다른 추천을 AI_REVEAL_AFTER번 받았거나, 말한 것을 템플릿이 알아듣지 못했거나, 나눈 결과가 미덥지 않을 때.
  */
 export default function AiAddScreen() {
   const { mode } = useLocalSearchParams<{ mode?: string }>();
@@ -62,13 +68,39 @@ export default function AiAddScreen() {
   const keyboardHeight = useKeyboardHeight();
   const addItems = useBucketStore((s) => s.addItems);
 
+  /** 템플릿 추천 (담아 둔 것과 이번 화면에서 이미 보여준 것은 빼고) */
+  const templatePicks = (requests: string[], shownTitles: string[]) => {
+    const items = useBucketStore.getState().items;
+    return pickTemplates({
+      existing: items.map((it) => it.title),
+      shown: shownTitles,
+      requests,
+      together,
+      savedCategories: items.map((it) => it.category),
+    });
+  };
+  // 추천은 화면을 열자마자 템플릿으로 바로 보여 준다
+  const [first] = useState(() =>
+    suggest ? templatePicks([], []).items : null
+  );
+
   const [text, setText] = useState('');
-  const [state, setState] = useState<State>({
-    status: suggest ? 'loading' : 'idle',
-  });
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [state, setState] = useState<State>(
+    first ? { status: 'ready', drafts: first } : { status: 'idle' }
+  );
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(first?.map((d) => d.title))
+  );
   /** 이번 화면에서 이미 보여준 추천 (다시 추천받을 때 겹치지 않게) */
-  const [shown, setShown] = useState<string[]>([]);
+  const [shown, setShown] = useState<string[]>(
+    () => first?.map((d) => d.title) ?? []
+  );
+  /** 템플릿으로 고르는 중인지, AI에게 받는 중인지 */
+  const [source, setSource] = useState<'template' | 'ai'>('template');
+  /** 템플릿 추천을 다시 받은 횟수 */
+  const [refreshes, setRefreshes] = useState(0);
+  /** 'AI로 맞춤 추천받기'를 보여 줄지 (템플릿이 맞지 않는 것 같을 때) */
+  const [aiOffered, setAiOffered] = useState(false);
   /** 추천받으면서 원하는 걸 말한 글들 (말한 순서대로, 최근 것만) */
   const [asks, setAsks] = useState<string[]>([]);
   const [ask, setAsk] = useState('');
@@ -109,16 +141,45 @@ export default function AiAddScreen() {
   const showError = (e: unknown) =>
     setState({ status: 'error', message: errorMessage(e) });
 
-  const load = (requests: string[] = asks) => {
+  const load = (requests: string[] = asks, via: 'template' | 'ai' = source) => {
+    if (via === 'template') {
+      if (suggest) {
+        const { items, understood } = templatePicks(requests, shown);
+        if (!understood) setAiOffered(true);
+        showDrafts(items);
+      } else {
+        const known = useBucketStore.getState().items.map((it) => it.title);
+        const { drafts: split, weak } = splitLocally(text.trim(), known);
+        if (weak) setAiOffered(true);
+        showDrafts(split.map(draftToSuggestion));
+      }
+      return;
+    }
     setState({ status: 'loading' });
     fetchDrafts(requests).then(showDrafts).catch(showError);
   };
 
-  // 추천은 화면을 열자마자 받는다 (처음 상태가 이미 '받는 중'이다)
-  useEffect(() => {
-    if (suggest) fetchDrafts([]).then(showDrafts).catch(showError);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  /** '다른 추천': 템플릿을 여러 번 다시 받으면 AI도 써 볼 수 있게 한다 */
+  const refresh = () => {
+    if (source === 'template') {
+      const next = refreshes + 1;
+      setRefreshes(next);
+      if (next >= AI_REVEAL_AFTER) setAiOffered(true);
+    }
+    load();
+  };
+
+  /** 숨겨 둔 AI로 바꿔서 받기 (추천은 말한 것까지, 나누기는 쓴 글을 다시) */
+  const switchToAi = () => {
+    setSource('ai');
+    load(asks, 'ai');
+  };
+
+  /** 템플릿 결과 아래에 두는, AI로 받아 보기 */
+  const aiOffer =
+    aiOffered && source === 'template' && !adding ? (
+      <AiOffer suggest={suggest} onPress={switchToAi} />
+    ) : null;
 
   /** 원하는 걸 말해서 다시 추천받기 */
   const sendAsk = () => {
@@ -217,13 +278,21 @@ export default function AiAddScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar
-        title={suggest ? 'AI 추천 받기' : '말하듯 써서 여러 개 담기'}
+        title={
+          suggest
+            ? source === 'ai'
+              ? 'AI 맞춤 추천'
+              : '추천 받기'
+            : '말하듯 써서 여러 개 담기'
+        }
         right={
           state.status === 'ready' && !adding ? (
             <Pressable
               accessibilityRole="button"
               hitSlop={8}
-              onPress={() => (suggest ? load() : setState({ status: 'idle' }))}
+              onPress={() =>
+                suggest ? refresh() : setState({ status: 'idle' })
+              }
             >
               <Text weight="600" size={14} className="text-primary">
                 {suggest ? '다른 추천' : '다시 쓰기'}
@@ -240,12 +309,13 @@ export default function AiAddScreen() {
               keyboardShouldPersistTaps="handled"
             >
               <Text variant="muted" size={13}>
-                하고 싶은 걸 생각나는 대로 써 주세요. AI가 하나씩 나눠 드려요.
+                하고 싶은 걸 쉼표나 줄바꿈, &apos;그리고&apos;로 이어서 써
+                주세요. 하나씩 나눠 드려요.
               </Text>
               <TextArea
                 value={text}
                 onChangeText={setText}
-                placeholder="예) 다음 달에 부산 가서 회 먹고 요트 타고, 오는 길에 경주도 들르자"
+                placeholder="예) 부산 바다 보러 가기, 요트 타기, 경주 불국사 가기"
                 maxLength={MAX_TEXT}
                 autoFocus
                 className="min-h-[140px]"
@@ -300,6 +370,7 @@ export default function AiAddScreen() {
                     : '이미 담아 둔 것만 있거나, 하고 싶은 걸 찾지 못했어요.'
                 }
               />
+              <View className="px-5">{aiOffer}</View>
             </View>
             {askBar}
             {suggest ? <BottomBar>{null}</BottomBar> : null}
@@ -320,6 +391,7 @@ export default function AiAddScreen() {
                   onPress={() => toggle(draft.title)}
                 />
               ))}
+              {aiOffer}
             </ScrollView>
             {askBar}
             <BottomBar>
@@ -405,6 +477,34 @@ function SuggestSteps({
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+/** 템플릿이 마음에 들지 않을 때만 보이는, AI로 받아 보기 */
+function AiOffer({
+  suggest,
+  onPress,
+}: {
+  suggest: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <View className="mt-2 gap-2 rounded-2xl border border-dashed border-border p-4">
+      <Text weight="600" size={14}>
+        {suggest ? '마음에 드는 게 없나요?' : '잘못 나뉘었나요?'}
+      </Text>
+      <Text variant="muted" size={13}>
+        {suggest
+          ? 'AI가 담아 둔 것과 말한 것을 보고 맞춤으로 골라 드려요.'
+          : 'AI가 쓴 글을 읽고 다시 나눠 드려요.'}
+      </Text>
+      <Button
+        variant="outline"
+        size="md"
+        label={suggest ? 'AI로 맞춤 추천받기' : 'AI로 다시 나누기'}
+        onPress={onPress}
+      />
     </View>
   );
 }
