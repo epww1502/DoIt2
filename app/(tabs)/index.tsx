@@ -383,7 +383,7 @@ export default function BucketListScreen() {
 
   const footer = !selection.selecting ? (
     <View className="flex-row flex-wrap items-center justify-center gap-x-5 gap-y-2 py-3">
-      <FooterLink icon={Sparkles} label="AI 추천 받기" onPress={goAiSuggest} />
+      <FooterLink icon={Sparkles} label="추천 받기" onPress={goAiSuggest} />
       <FooterLink
         icon={ListPlus}
         label="말하듯 써서 여러 개 담기"
@@ -560,8 +560,8 @@ export default function BucketListScreen() {
               items.length === 0 ? '첫 버킷리스트 담기' : '새로 담기'
             }
             onAction={goNew}
-            // 뭘 담을지 떠오르지 않을 때: AI가 몇 개 골라 준다
-            extraLabel="AI 추천 받기"
+            // 뭘 담을지 떠오르지 않을 때: 계절에 맞는 걸 몇 개 골라 준다
+            extraLabel="추천 받기"
             onExtra={goAiSuggest}
             // 해본 게 있으면 여러 개 골라 한 번에 다시 담을 수 있다.
             // 처음 깐 폰이면 대신 쓰던 계정 불러오기

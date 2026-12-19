@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -50,7 +50,8 @@ import { usePlacePickStore } from '@/store/usePlacePickStore';
 import { ensureReminderPermission } from '@/lib/reminders';
 import { fillFromTitle } from '@/lib/ai';
 import { ensureAiConsent } from '@/lib/aiConsent';
-import { pickAiPlace } from '@/lib/bucket/aiDraft';
+import { pickAiPlace, type AiFill } from '@/lib/bucket/aiDraft';
+import { fillLocally } from '@/lib/bucket/localDraft';
 import { showAlert } from '@/lib/dialog';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/lib/errors';
@@ -286,7 +287,7 @@ export default function BucketFormScreen() {
     }
   };
 
-  // 'AI로 채우기'가 골라 준 분류인지 (직접 바꾸면 표시를 지운다)
+  // '자동으로 채우기'가 골라 준 분류인지 (직접 바꾸면 표시를 지운다)
   const [autoClassed, setAutoClassed] = useState(false);
   const touch =
     <T,>(change: (next: T) => void) =>
@@ -296,60 +297,78 @@ export default function BucketFormScreen() {
     };
 
   /**
-   * 'AI로 채우기': 이름만 보고 종류·카테고리·실내외, 장소, 할 것을 채운다.
-   * 장소는 AI가 뽑은 이름을 카카오에서 찾아 붙이고, 못 찾으면 지역만 적는다.
+   * '자동으로 채우기': 이름만 보고 종류·카테고리·실내외, 장소, 할 것을 채운다.
+   * 먼저 앱에 든 템플릿과 낱말로 채우고 (AI를 부르지 않는다), 그걸로 모자랄 때만 'AI로 채우기'를 보여 준다:
+   * 이름에서 카테고리를 알아내지 못했거나, 같은 이름으로 한 번 더 눌렀을 때.
+   * 장소는 뽑은 이름을 카카오에서 찾아 붙이고, 못 찾으면 지역만 적는다.
    * 이미 고른 장소·적어 둔 위치·할 것은 덮어쓰지 않는다 (할 것은 뒤에 붙인다).
    */
   const [filling, setFilling] = useState(false);
+  /** 'AI로 채우기'를 보여 줄지 */
+  const [aiFillOffered, setAiFillOffered] = useState(false);
+  /** 마지막으로 자동으로 채운 이름 (같은 이름으로 또 누르면 마음에 안 든다는 뜻) */
+  const lastLocalFill = useRef('');
   // 동의 팝업이 떠 있는 동안 또 눌러도 한 번만 돈다
   const fillBusy = useRef(false);
-  const fillWithAi = async () => {
+
+  const applyFill = async (fill: AiFill, keepPlace: boolean) => {
+    if (fill.cls) {
+      setKind(fill.cls.kind);
+      setCategory(fill.cls.category);
+      setSetting(fill.cls.setting);
+      setAutoClassed(true);
+    }
+    if (fill.todos.length > 0) {
+      // 기다리는 동안 쓴 줄을 지우지 않게 지금 목록 뒤에 붙인다
+      setTodos((prev) =>
+        [
+          ...prev,
+          ...fill.todos.map((text) => ({
+            id: newTodoId(),
+            text,
+            done: false,
+          })),
+        ].slice(0, MAX_TODOS)
+      );
+    }
+    if (!keepPlace) {
+      // 이름이 맞는 장소를 찾았을 때만 핀을 붙이고, 아니면 지역 글자만 적는다
+      const found = fill.placeQuery
+        ? pickAiPlace(
+            await searchKakaoPlaces(fill.placeQuery).catch(() => []),
+            fill.placeQuery
+          )
+        : null;
+      if (found) {
+        setPlace((prev) => prev ?? found);
+        setLocation((prev) => (prev.trim() ? prev : found.address));
+      } else if (fill.location) {
+        setLocation((prev) => (prev.trim() ? prev : fill.location));
+      }
+    }
+  };
+
+  const fill = async (useAi: boolean) => {
     if (fillBusy.current) return;
     fillBusy.current = true;
     try {
-      if (!(await ensureAiConsent())) return;
+      if (useAi && !(await ensureAiConsent())) return;
       setFilling(true);
       // 누를 때 이미 장소를 골랐거나 위치를 적어 뒀으면 장소는 건드리지 않는다
       const keepPlace = !!place || location.trim() !== '';
       const written = todos.filter((t) => t.text.trim() !== '');
-      const fill = await fillFromTitle(
-        title.trim(),
-        written.map((t) => t.text),
-        MAX_TODOS - written.length
-      );
-      if (fill.cls) {
-        setKind(fill.cls.kind);
-        setCategory(fill.cls.category);
-        setSetting(fill.cls.setting);
-        setAutoClassed(true);
-      }
-      if (fill.todos.length > 0) {
-        // 기다리는 동안 쓴 줄을 지우지 않게 지금 목록 뒤에 붙인다
-        setTodos((prev) =>
-          [
-            ...prev,
-            ...fill.todos.map((text) => ({
-              id: newTodoId(),
-              text,
-              done: false,
-            })),
-          ].slice(0, MAX_TODOS)
-        );
-      }
-      if (!keepPlace) {
-        // 이름이 맞는 장소를 찾았을 때만 핀을 붙이고, 아니면 지역 글자만 적는다
-        const found = fill.placeQuery
-          ? pickAiPlace(
-              await searchKakaoPlaces(fill.placeQuery).catch(() => []),
-              fill.placeQuery
-            )
-          : null;
-        if (found) {
-          setPlace((prev) => prev ?? found);
-          setLocation((prev) => (prev.trim() ? prev : found.address));
-        } else if (fill.location) {
-          setLocation((prev) => (prev.trim() ? prev : fill.location));
+      const name = title.trim();
+      const room = MAX_TODOS - written.length;
+      const existing = written.map((t) => t.text);
+      if (useAi) {
+        await applyFill(await fillFromTitle(name, existing, room), keepPlace);
+      } else {
+        const local = fillLocally(name, existing, room);
+        if (!local.matched || lastLocalFill.current === name) {
+          setAiFillOffered(true);
         }
+        lastLocalFill.current = name;
+        await applyFill(local, keepPlace);
       }
     } catch (e) {
       showAlert('채우지 못했어요', errorMessage(e));
@@ -417,22 +436,48 @@ export default function BucketFormScreen() {
           <View>
             <View className="flex-row items-start justify-between">
               <FieldLabel>{meta.question}</FieldLabel>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ busy: filling, disabled: !title.trim() }}
-                disabled={filling || !title.trim()}
-                hitSlop={8}
-                onPress={() => void fillWithAi()}
-                className={cn(
-                  'flex-row items-center gap-1 active:opacity-60',
-                  !title.trim() && 'opacity-40'
-                )}
-              >
-                <Icon as={Sparkles} size={14} className="text-primary" />
-                <Text weight="600" size={13} className="text-primary">
-                  {filling ? '채우는 중…' : 'AI로 채우기'}
-                </Text>
-              </Pressable>
+              <View className="flex-row items-center gap-3">
+                {aiFillOffered ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      busy: filling,
+                      disabled: !title.trim(),
+                    }}
+                    disabled={filling || !title.trim()}
+                    hitSlop={8}
+                    onPress={() => void fill(true)}
+                    className={cn(
+                      'flex-row items-center gap-1 active:opacity-60',
+                      !title.trim() && 'opacity-40'
+                    )}
+                  >
+                    <Icon as={Sparkles} size={14} className="text-primary" />
+                    <Text weight="600" size={13} className="text-primary">
+                      AI로 채우기
+                    </Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    busy: filling,
+                    disabled: !title.trim(),
+                  }}
+                  disabled={filling || !title.trim()}
+                  hitSlop={8}
+                  onPress={() => void fill(false)}
+                  className={cn(
+                    'flex-row items-center gap-1 active:opacity-60',
+                    !title.trim() && 'opacity-40'
+                  )}
+                >
+                  <Icon as={Wand2} size={14} className="text-primary" />
+                  <Text weight="600" size={13} className="text-primary">
+                    {filling ? '채우는 중…' : '자동으로 채우기'}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
             <TextField
               value={title}
@@ -476,7 +521,7 @@ export default function BucketFormScreen() {
 
           <View>
             <FieldLabel>
-              {autoClassed ? '카테고리 (AI가 골랐어요)' : '카테고리'}
+              {autoClassed ? '카테고리 (자동으로 골랐어요)' : '카테고리'}
             </FieldLabel>
             <View className="flex-row flex-wrap gap-2">
               {categories.map((c) => (
