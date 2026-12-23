@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { AppState, Linking } from 'react-native';
 import TestRenderer from 'react-test-renderer';
 
+import { POLICY_DATE } from '@/components/sync/PolicyNotice';
 import { ChristmasNotice } from '@/components/sync/ChristmasNotice';
 import { checkRequiredUpdate } from '@/lib/appVersion';
 import { showAlert, useDialogStore } from '@/lib/dialog';
@@ -61,7 +62,7 @@ beforeEach(async () => {
     welcomed: true,
     homeCardsHidden: [],
     spaceTipPending: false,
-    policyNoticeSeen: '2026-11-23',
+    policyNoticeSeen: POLICY_DATE,
   });
 });
 afterEach(() => {
@@ -124,7 +125,7 @@ describe('앱을 열 때 뜨는 크리스마스 안내', () => {
     });
     await none();
     useSettingsStore.setState({
-      policyNoticeSeen: '2026-11-23',
+      policyNoticeSeen: POLICY_DATE,
       welcomed: false,
     });
     await none();
