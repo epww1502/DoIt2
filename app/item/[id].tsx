@@ -9,7 +9,7 @@ import {
   Repeat,
   SearchX,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
 import {
   SafeAreaView,
@@ -58,6 +58,8 @@ import {
   KIND_META,
   SETTING_META,
 } from '@/lib/bucket/types';
+import { goalEnd } from '@/lib/bucket/calendarEvent';
+import { openDateSheet } from '@/lib/bucket/wantAsk';
 import { openMapTarget } from '@/lib/openPlace';
 import { todayKey } from '@/lib/date';
 import { doneDateLabel } from '@/lib/bucket/doneDate';
@@ -67,7 +69,7 @@ import { useBucketItem, useBucketStore } from '@/store/useBucketStore';
 export default function BucketDetailScreen() {
   const refreshControl = usePullRefresh();
   const together = useTogether();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, pick } = useLocalSearchParams<{ id: string; pick?: string }>();
   const item = useBucketItem(id);
   const removeItems = useBucketStore((state) => state.removeItems);
   const clearDone = useBucketStore((state) => state.clearDone);
@@ -92,6 +94,21 @@ export default function BucketDetailScreen() {
   const [scrollLocked, setScrollLocked] = useState(false);
   // 고잇투로 일정 짤 때 넘길 날 (목표 날짜가 없으면 가장 많이 되는 날)
   const dateVotes = useDateVotes(together ? spaceId : null);
+
+  // '하고 싶어요' 알림을 눌러 들어왔으면 되는 날 고르는 창을 바로 연다 (날짜를 이미 정했으면 말고)
+  const title = item?.title;
+  const canPick =
+    !!item &&
+    !item.done &&
+    !(item.goal && goalEnd(item.goal) >= todayKey()) &&
+    together;
+  // 창을 닫은 뒤 날짜가 바뀌어도 다시 열지 않게 한 번만
+  const pickHandled = useRef(false);
+  useEffect(() => {
+    if (!pick || !title || !spaceId || pickHandled.current) return;
+    pickHandled.current = true;
+    if (canPick) openDateSheet({ spaceId, itemId: id, title });
+  }, [pick, title, spaceId, canPick, id]);
 
   if (!item) {
     return (

@@ -31,6 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTogether } from '@/hooks/useTogether';
 import { useYearRecap } from '@/hooks/useYearRecap';
+import { useAllSpacesOn } from '@/hooks/useAllSpaces';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { showAlert } from '@/lib/dialog';
 import {
@@ -52,6 +53,7 @@ import {
   matchesFilter,
   type BucketFilter,
 } from '@/components/bucket/CategoryFilter';
+import { AllSpacesList } from '@/components/bucket/AllSpacesList';
 import { AwaitingReviews } from '@/components/bucket/AwaitingReviews';
 import { BackupCard, useBackupNudge } from '@/components/space/BackupCard';
 import { InProgressSection } from '@/components/bucket/InProgressSection';
@@ -64,6 +66,7 @@ import {
   useListSync,
 } from '@/components/bucket/SyncNotice';
 import { ScreenHeader } from '@/components/bucket/ScreenHeader';
+import { ListWeather } from '@/components/weather/ListWeather';
 import {
   SelectionDeleteBar,
   SelectionHeader,
@@ -115,6 +118,7 @@ import { itemStatus } from '@/lib/bucket/reviews';
 import { seasonPicks } from '@/lib/bucket/templates';
 import { recapTheme } from '@/lib/bucket/recapTheme';
 import { recapCardYear } from '@/lib/bucket/yearRecap';
+import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 
@@ -129,7 +133,12 @@ const BUCKET_VIEW_META: Record<
   map: { label: '지도로 보기', icon: MapIcon },
 };
 
+/** 버킷리스트 탭: 한 공간, 또는 모든 공간 (전체 보기) */
 export default function BucketListScreen() {
+  return useAllSpacesOn() ? <AllSpacesList /> : <SpaceList />;
+}
+
+function SpaceList() {
   // SafeAreaView는 탭을 처음 열 때 위 여백이 한 박자 늦게 들어가서 화면이 튄다.
   // 첫 렌더부터 있는 값으로 준다 (오프라인 띠가 있으면 루트의 SafeAreaProvider가 겹치는 만큼만 준다)
   const insets = useSafeAreaInsets();
@@ -372,6 +381,7 @@ export default function BucketListScreen() {
   // 보기 방식 (목록 / 간단히 / 카테고리별 / 지도). 이 휴대폰에 기억한다
   const bucketView = useSettingsStore((s) => s.bucketView);
   const setBucketView = useSettingsStore((s) => s.setBucketView);
+  const tabBarScroll = useTabBarScroll(bucketView);
   const [viewSheetOpen, setViewSheetOpen] = useState(false);
 
   // 진행 중인 항목은 맨 위에 따로 모은다. 검색·고르기·지도에서는 목록에 그대로 섞는다
@@ -407,7 +417,7 @@ export default function BucketListScreen() {
   }, [listItems]);
 
   const footer = !selection.selecting ? (
-    <View className="flex-row flex-wrap items-center justify-center gap-x-5 gap-y-2 py-3">
+    <View className="flex-row flex-wrap items-center justify-center gap-x-1 gap-y-1 py-3">
       <FooterLink icon={Sparkles} label="추천 받기" onPress={goAiSuggest} />
       <FooterLink
         icon={ListPlus}
@@ -573,6 +583,7 @@ export default function BucketListScreen() {
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+      <ListWeather />
       {selection.selecting ? (
         <SelectionHeader
           count={selectedIds.length}
@@ -589,7 +600,7 @@ export default function BucketListScreen() {
           right={
             // 시작 화면을 마친 뒤 이 버튼을 비춰 주려고 자리를 잰다
             <View ref={switcherRef} collapsable={false}>
-              <SpaceSwitcher />
+              <SpaceSwitcher onList />
             </View>
           }
           title="우리의 버킷리스트"
@@ -652,6 +663,7 @@ export default function BucketListScreen() {
       ) : todo.length === 0 ? (
         // 작은 화면에서도 맨 아래 버튼이 떠 있는 탭바에 가리지 않게 스크롤되게 하고 탭바만큼 띄운다
         <ScrollView
+          {...tabBarScroll}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace }}
         >
           {showRecap || showSeason ? (
@@ -873,6 +885,7 @@ export default function BucketListScreen() {
             </View>
           ) : bucketView === 'category' ? (
             <SectionList
+              {...tabBarScroll}
               refreshControl={refreshControl}
               sections={sections}
               keyExtractor={(item) => item.id}
@@ -913,6 +926,7 @@ export default function BucketListScreen() {
             />
           ) : (
             <FlatList
+              {...tabBarScroll}
               refreshControl={refreshControl}
               data={listItems}
               keyExtractor={(item) => item.id}
@@ -1089,7 +1103,8 @@ function FooterLink({
       accessibilityRole="button"
       hitSlop={6}
       onPress={onPress}
-      className="flex-row items-center gap-1 active:opacity-60"
+      // 바탕을 깔아서 눈·비 오는 날 뒤에서 뛰는 강아지와 글자가 겹치지 않게 한다
+      className="flex-row items-center gap-1 rounded-full bg-background px-2 py-0.5 active:opacity-60"
     >
       <Icon as={icon} size={12} className="text-muted-foreground" />
       <Text size={12} className="text-muted-foreground">

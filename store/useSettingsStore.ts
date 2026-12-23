@@ -20,6 +20,9 @@ type SettingsState = {
   /** '오늘 뭐 하지' 뽑을 때 애니메이션 종류 */
   pickStyle: PickStyle;
   setPickStyle: (value: PickStyle) => void;
+  /** 눈·비 오는 날 추천·목록 탭에 눈·비와 강아지를 보여줄지 */
+  weatherScene: boolean;
+  setWeatherScene: (value: boolean) => void;
   /** 제목·버튼·칩 글씨체 (바꾸면 앱을 다시 불러와야 적용된다) */
   titleFont: TitleFont;
   setTitleFont: (value: TitleFont) => void;
@@ -41,6 +44,14 @@ type SettingsState = {
   /** 버킷리스트 보기: list(목록), compact(간단히), category(카테고리별), map(지도) */
   bucketView: BucketView;
   setBucketView: (value: BucketView) => void;
+  /** 목록과 일정에서 모든 공간을 모아 보는지 (전체 보기) */
+  allSpaces: boolean;
+  setAllSpaces: (value: boolean) => void;
+  /** 전체 보기: 들어가 있는 공간들. 켜자마자나 오프라인이라 공간 목록이 아직 없을 때 쓴다 */
+  knownSpaces: { id: string; name: string; emoji: string }[];
+  setKnownSpaces: (
+    value: { id: string; name: string; emoji: string }[]
+  ) => void;
   /** 버킷리스트 맨 위 '평가를 기다려요'를 접어 두었는지 */
   awaitingCollapsed: boolean;
   setAwaitingCollapsed: (value: boolean) => void;
@@ -101,6 +112,8 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       pickStyle: 'fan',
       setPickStyle: (pickStyle) => set({ pickStyle }),
+      weatherScene: true,
+      setWeatherScene: (weatherScene) => set({ weatherScene }),
       titleFont: 'jua',
       setTitleFont: (titleFont) => set({ titleFont }),
       palette: DEFAULT_PALETTE,
@@ -115,6 +128,10 @@ export const useSettingsStore = create<SettingsState>()(
       setDoneView: (doneView) => set({ doneView }),
       bucketView: 'list',
       setBucketView: (bucketView) => set({ bucketView }),
+      allSpaces: false,
+      setAllSpaces: (allSpaces) => set({ allSpaces }),
+      knownSpaces: [],
+      setKnownSpaces: (knownSpaces) => set({ knownSpaces }),
       awaitingCollapsed: false,
       setAwaitingCollapsed: (awaitingCollapsed) => set({ awaitingCollapsed }),
       bucketSort: 'recent',
@@ -173,6 +190,7 @@ export const useSettingsStore = create<SettingsState>()(
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({
         pickStyle: state.pickStyle,
+        weatherScene: state.weatherScene,
         titleFont: state.titleFont,
         palette: state.palette,
         haptics: state.haptics,
@@ -180,6 +198,8 @@ export const useSettingsStore = create<SettingsState>()(
         accountCode: state.accountCode,
         doneView: state.doneView,
         bucketView: state.bucketView,
+        allSpaces: state.allSpaces,
+        knownSpaces: state.knownSpaces,
         awaitingCollapsed: state.awaitingCollapsed,
         bucketSort: state.bucketSort,
         weekendReminder: state.weekendReminder,

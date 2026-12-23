@@ -144,6 +144,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
         void openFromNotification({
           spaceId: entry.spaceId,
           itemId: entry.itemId,
+          pickDates: entry.kind === 'wanted',
         });
       }}
       // 안 읽은 알림은 테마색을 아주 연하게 깔아 구분한다

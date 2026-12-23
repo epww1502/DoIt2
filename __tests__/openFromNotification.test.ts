@@ -57,6 +57,15 @@ describe('알림을 눌러 열기', () => {
     expect(pull).not.toHaveBeenCalled();
   });
 
+  it('날짜를 묻는 알림이면 되는 날 고르는 창까지 열게 한다', async () => {
+    setup('ready', ['a'], { spaceId: 'a', items: [{ id: 'i1' }] });
+    await openFromNotification({ spaceId: 'a', itemId: 'i1', pickDates: true });
+    expect(router.push).toHaveBeenCalledWith({
+      ...item,
+      params: { id: 'i1', pick: '1' },
+    });
+  });
+
   it('꺼진 앱을 켰을 때 다른 공간이면 저장해 둔 목록으로 바꾸고 연다 (로그인 전에는 서버에 묻지 않는다)', async () => {
     setup('loading', [], { spaceId: 'a', cache: { b: [] } });
     await openFromNotification({ spaceId: 'b', itemId: 'i1' });

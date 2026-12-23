@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronLeft,
+  Layers,
   Plus,
   ListOrdered,
   Settings2,
@@ -16,48 +17,64 @@ import { Icon, InlineError, Text } from '@/components/atoms';
 import { cn } from '@/lib/utils';
 import { SpaceAvatar } from './SpaceAvatar';
 import { SpaceMemberList, SpaceMemberPreview } from './SpaceMemberPreview';
+import { useAllSpacesOn } from '@/hooks/useAllSpaces';
 import { useBucketStore } from '@/store/useBucketStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpace, useSpaceStore, type Space } from '@/store/useSpaceStore';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 
 /** '나만 보기'(공간 없음)를 보여줄 때 쓰는 모양 */
 export const PERSONAL = { emoji: '📱', name: '나만 보기' };
 
-/** 탭 화면 제목 오른쪽: 지금 공간 이름. 누르면 공간을 바꾸는 시트가 열린다 */
-export function SpaceSwitcher() {
+/**
+ * 탭 화면 제목 오른쪽: 지금 공간 이름. 누르면 공간을 바꾸는 시트가 열린다.
+ * onList: 버킷리스트 탭인지. 전체 보기는 목록과 일정만 모으고, 일지·추천은 늘 한 공간을 본다
+ */
+export function SpaceSwitcher({ onList = false }: { onList?: boolean }) {
+  const all = useAllSpacesOn() && onList;
   const spaceId = useBucketStore((s) => s.spaceId);
   const space = useSpace(spaceId);
   const [open, setOpen] = useState(false);
-  const current = space ?? PERSONAL;
+  const current = all ? { name: '전체 보기', emoji: '' } : (space ?? PERSONAL);
 
   return (
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`지금 공간: ${current.name}. 눌러서 바꾸기`}
+        accessibilityLabel={`${all ? '지금' : '지금 공간'}: ${current.name}. 눌러서 바꾸기`}
         onPress={() => setOpen(true)}
         className="max-w-[140px] flex-row items-center gap-1 rounded-full px-3 py-2 bg-accent active:opacity-70"
       >
-        <SpaceAvatar
-          emoji={current.emoji}
-          imagePath={space?.image_path}
-          size={22}
-        />
+        {all ? (
+          <Icon as={Layers} size={18} className="text-primary" />
+        ) : (
+          <SpaceAvatar
+            emoji={current.emoji}
+            imagePath={space?.image_path}
+            size={22}
+          />
+        )}
         <Text weight="600" size={13} numberOfLines={1} className="shrink">
           {current.name}
         </Text>
         <Icon as={ChevronDown} size={14} className="text-muted-foreground" />
       </Pressable>
-      <SpaceSheet visible={open} onClose={() => setOpen(false)} />
+      <SpaceSheet
+        visible={open}
+        onList={onList}
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }
 
 function SpaceSheet({
   visible,
+  onList,
   onClose,
 }: {
   visible: boolean;
+  onList: boolean;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -65,6 +82,7 @@ function SpaceSheet({
   const spaces = useSpaceStore((s) => s.spaces);
   const spaceId = useBucketStore((s) => s.spaceId);
   const online = status === 'ready';
+  const all = useAllSpacesOn() && onList;
   // 멤버 목록을 보고 있는 공간 (시트 안에서 화면만 바꾼다)
   const [membersOf, setMembersOf] = useState<Space | null>(null);
 
@@ -73,8 +91,16 @@ function SpaceSheet({
     onClose();
   };
 
+  const chooseAll = () => {
+    close();
+    useSettingsStore.getState().setAllSpaces(true);
+    if (!onList) router.navigate('/');
+  };
+
   const choose = (id: string | null) => {
     close();
+    // 일지·추천에서 공간을 바꾸는 것은 목록의 전체 보기와 상관없다
+    if (onList) useSettingsStore.getState().setAllSpaces(false);
     void useBucketStore
       .getState()
       .switchSpace(id)
@@ -147,11 +173,20 @@ function SpaceSheet({
                 따로 만들 수 있어요.
               </Text>
               <ScrollView contentContainerClassName="gap-1 px-3">
+                {spaces.length > 0 ? (
+                  <SpaceRow
+                    icon={Layers}
+                    name="전체 보기"
+                    detail="목록과 일정을 모든 공간에서 모아 봐요"
+                    selected={all}
+                    onPress={chooseAll}
+                  />
+                ) : null}
                 <SpaceRow
                   emoji={PERSONAL.emoji}
                   name={PERSONAL.name}
                   detail="이 휴대폰에만 저장돼요"
-                  selected={spaceId === null}
+                  selected={!all && spaceId === null}
                   onPress={() => choose(null)}
                 />
                 {spaces.map((s: Space) => (
@@ -175,7 +210,7 @@ function SpaceSheet({
                         />
                       )
                     }
-                    selected={spaceId === s.id}
+                    selected={!all && spaceId === s.id}
                     onPress={() => choose(s.id)}
                   />
                 ))}
@@ -229,15 +264,18 @@ function SpaceSheet({
   );
 }
 
-function SpaceRow({
-  emoji,
+export function SpaceRow({
+  icon,
+  emoji = '',
   imagePath,
   name,
   detail,
   selected,
   onPress,
 }: {
-  emoji: string;
+  /** 공간이 아닌 줄 (전체 보기)의 아이콘 */
+  icon?: typeof Plus;
+  emoji?: string;
   imagePath?: string | null;
   name: string;
   detail: ReactNode;
@@ -254,7 +292,13 @@ function SpaceRow({
         selected && 'bg-accent'
       )}
     >
-      <SpaceAvatar emoji={emoji} imagePath={imagePath} size={44} />
+      {icon ? (
+        <View className="h-11 w-11 items-center justify-center rounded-full bg-primary">
+          <Icon as={icon} size={22} className="text-primary-foreground" />
+        </View>
+      ) : (
+        <SpaceAvatar emoji={emoji} imagePath={imagePath} size={44} />
+      )}
       <View className="flex-1 gap-0.5">
         <Text weight="600" size={16} numberOfLines={1}>
           {name}

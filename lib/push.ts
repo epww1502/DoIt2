@@ -139,6 +139,8 @@ export function notifySpace(
 export type PushData = {
   spaceId?: string | null;
   itemId?: string | null;
+  /** '하고 싶어요' 알림: 되는 날 고르는 창까지 연다 */
+  pickDates?: boolean;
   /** 항목이 아닌 화면으로 가는 알림 (inquiries: 관리자에게 온 새 문의) */
   screen?: string | null;
 };

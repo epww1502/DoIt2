@@ -69,6 +69,8 @@ type BucketState = {
   localTrash: LocalTrashed[];
   /** 지금 공간 목록을 서버에서 받는 중인지, 실패했는지 (휴대폰에 저장하지 않는다) */
   sync: { status: 'idle' | 'loading' | 'error'; error: unknown };
+  /** 전체 보기: 나머지 공간들을 받는 중인지, 못 받은 공간들 (휴대폰에 저장하지 않는다) */
+  othersSync: { status: 'idle' | 'loading'; failed: string[] };
 
   addItem: (input: BucketInput) => string;
   /** 여러 개를 한 번에 담는다 (함께한 것 다시 담기). 입력 순서대로 맨 위에 쌓인다 */
@@ -129,6 +131,8 @@ type BucketState = {
   resetAll: () => void;
   /** 지금 공간을 서버에서 다시 받아온다 (대기 중인 변경을 먼저 올린다) */
   pull: () => Promise<void>;
+  /** 전체 보기: 지금 보고 있지 않은 공간들의 목록을 받아 캐시에 넣는다 (못 받아도 던지지 않는다) */
+  pullOthers: (spaceIds: string[]) => Promise<void>;
   /** 대기열에 남은 변경을 서버에 올린다. 다 올라가면 true */
   flushPending: () => Promise<boolean>;
   /** 실시간: 다른 사람(또는 나)이 바꾼 행 반영 */
@@ -273,6 +277,44 @@ function withPendingTodos(item: BucketItem, ops: TodoOp[] | undefined) {
   if (!ops || ops.length === 0) return item;
   return { ...item, todos: applyTodoOps(itemTodos(item), ops) };
 }
+
+/**
+ * 서버에서 받은 목록과 폰의 목록을 합친다.
+ * 아직 안 올라간 변경은 서버 목록보다 폰 내용을 믿는다 (대기열은 이 목록에서 내용을 읽어 올린다)
+ */
+function mergeServerRows(
+  spaceId: string,
+  local: BucketItem[],
+  rows: remote.ItemRowWithReviews[]
+): BucketItem[] {
+  const { upserts, upsertFields, deletes, reviews, todoOps } =
+    pendingFor(spaceId);
+  const localById = new Map(local.map((it) => [it.id, it]));
+  const merged = rows
+    .filter((r) => !deletes.has(r.id))
+    .map((r) => {
+      const mine = localById.get(r.id);
+      const fields = upsertFields.get(r.id);
+      // 통째로 올릴 변경(새 항목)은 폰 것을 그대로, 칸만 바꾼 변경은 서버 것 위에 그 칸만 얹는다
+      if (upserts.has(r.id) && mine && !fields) return mine;
+      let next = withPendingTodos(remote.fromRow(r, mine), todoOps.get(r.id));
+      if (fields && mine) next = remote.overlayFields(next, mine, fields);
+      // 내 평가가 아직 안 올라갔으면 평가 목록은 폰 것을 쓴다
+      return reviews.has(r.id) && mine
+        ? { ...next, reviews: mine.reviews }
+        : next;
+    });
+  const onServer = new Set(rows.map((r) => r.id));
+  const notYetUp = local.filter(
+    (it) => upserts.has(it.id) && !onServer.has(it.id)
+  );
+  return [...notYetUp, ...merged].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  );
+}
+
+/** 다른 공간들을 받는 중이면 같은 작업을 기다린다 */
+let pullingOthers: Promise<void> | null = null;
 
 /** 올리는 중이면 같은 작업을 기다린다 (두 번 올리지 않게) */
 let flushing: Promise<boolean> | null = null;
@@ -589,6 +631,7 @@ export const useBucketStore = create<BucketState>()(
         cache: {},
         localTrash: [],
         sync: { status: 'idle', error: null },
+        othersSync: { status: 'idle', failed: [] },
 
         addItem: (input) => get().addItems([input])[0],
 
@@ -1018,38 +1061,42 @@ export const useBucketStore = create<BucketState>()(
           if (get().spaceId !== spaceId) return;
           set({ sync: { status: 'idle', error: null } });
 
-          // 아직 안 올라간 변경은 서버 목록보다 폰 내용을 믿는다
-          const { upserts, upsertFields, deletes, reviews, todoOps } =
-            pendingFor(spaceId);
-          const local = get().items;
-          const localById = new Map(local.map((it) => [it.id, it]));
-          const merged = rows
-            .filter((r) => !deletes.has(r.id))
-            .map((r) => {
-              const mine = localById.get(r.id);
-              const fields = upsertFields.get(r.id);
-              // 통째로 올릴 변경(새 항목)은 폰 것을 그대로, 칸만 바꾼 변경은 서버 것 위에 그 칸만 얹는다
-              if (upserts.has(r.id) && mine && !fields) return mine;
-              let next = withPendingTodos(
-                remote.fromRow(r, mine),
-                todoOps.get(r.id)
-              );
-              if (fields && mine)
-                next = remote.overlayFields(next, mine, fields);
-              // 내 평가가 아직 안 올라갔으면 평가 목록은 폰 것을 쓴다
-              return reviews.has(r.id) && mine
-                ? { ...next, reviews: mine.reviews }
-                : next;
-            });
-          const onServer = new Set(rows.map((r) => r.id));
-          const notYetUp = local.filter(
-            (it) => upserts.has(it.id) && !onServer.has(it.id)
-          );
-          set({
-            items: [...notYetUp, ...merged].sort(
-              (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
-            ),
+          set({ items: mergeServerRows(spaceId, get().items, rows) });
+        },
+
+        pullOthers: (spaceIds) => {
+          if (pullingOthers) return pullingOthers;
+          pullingOthers = (async () => {
+            set({ othersSync: { status: 'loading', failed: [] } });
+            // 못 올린 변경은 아래에서 합칠 때 지켜준다
+            await get().flushPending();
+            const failed: string[] = [];
+            await Promise.all(
+              spaceIds.map(async (id) => {
+                // 지금 보는 공간은 pull과 실시간이 맡는다
+                if (get().spaceId === id) return;
+                try {
+                  const rows = await remote.fetchItems(id);
+                  // 받는 사이에 그 공간을 열었으면 버린다 (그쪽에서 따로 받는다)
+                  if (get().spaceId === id) return;
+                  const { cache } = get();
+                  set({
+                    cache: {
+                      ...cache,
+                      [id]: mergeServerRows(id, cache[id] ?? [], rows),
+                    },
+                  });
+                } catch (e) {
+                  noteFailure(e);
+                  failed.push(id);
+                }
+              })
+            );
+            set({ othersSync: { status: 'idle', failed } });
+          })().finally(() => {
+            pullingOthers = null;
           });
+          return pullingOthers;
         },
 
         flushPending: () => {

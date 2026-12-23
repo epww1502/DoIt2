@@ -60,6 +60,7 @@ import { useBucketStore } from '@/store/useBucketStore';
 import { useSpace } from '@/store/useSpaceStore';
 import { shareBucketItems } from '@/lib/shareItems';
 import { type DoneView, useSettingsStore } from '@/store/useSettingsStore';
+import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 
 type KindOption = 'all' | BucketKind;
@@ -152,6 +153,7 @@ export default function DoneScreen() {
   // 길게 눌러 여러 개 고르기 (보이는 카드 중에서만 센다)
   const selection = useSelection();
   const tabBarSpace = useTabBarSpace();
+  const tabBarScroll = useTabBarScroll(doneView);
   // 목록 끝이 떠 있는 탭바(고르는 중엔 고르기 줄까지)에 가리지 않게
   const listBottom = tabBarSpace + (selection.selecting ? 88 : 24);
   const selectedIds = shown
@@ -433,6 +435,7 @@ export default function DoneScreen() {
           {/* 달력은 한 달씩만 보여서, 찾을 때는 목록으로 보여준다 */}
           {doneView === 'calendar' && !searching ? (
             <ScrollView
+              {...tabBarScroll}
               refreshControl={refreshControl}
               contentContainerClassName="px-5"
               contentContainerStyle={{ paddingBottom: listBottom }}
@@ -452,6 +455,7 @@ export default function DoneScreen() {
             </ScrollView>
           ) : (
             <FlatList
+              {...tabBarScroll}
               refreshControl={refreshControl}
               data={shown}
               keyExtractor={(item) => item.id}

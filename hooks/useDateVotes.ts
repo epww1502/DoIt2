@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import { noteFailure } from '@/lib/connection';
+import { cancelWant, isWantPending } from '@/lib/bucket/wantAsk';
 import { notifySpace } from '@/lib/push';
 import { openChannel } from '@/lib/supabase/channel';
 import { supabase } from '@/lib/supabase/client';
@@ -178,11 +179,15 @@ export function useDateVotes(spaceId: string | null) {
       );
     });
     if (allDay) {
+      // 모두 되는 날 알림 하나면 된다 ('하고 싶어요' 알림이 기다리고 있었으면 뺀다)
+      cancelWant(itemId);
       notifiedAll.add(`${itemId}:${allDay}`);
       notified.add(itemId);
       notifySpace(spaceId, 'dates', [itemId], { day: allDay });
     } else if (!notified.has(itemId)) {
       notified.add(itemId);
+      // 곧 나갈 '하고 싶어요' 알림에 고른 날이 같이 실린다
+      if (isWantPending(itemId)) return;
       notifySpace(spaceId, 'dates', [itemId], { day: days[0] });
     }
   };
