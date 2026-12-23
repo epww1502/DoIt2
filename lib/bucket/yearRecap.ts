@@ -2,6 +2,8 @@
  * '올해의 우리' 돌아보기에 쓸 숫자·기록 모으기.
  * 해낸 것(내 기준으로 본 기록)만 넘긴다.
  */
+import { inDayWindow, koreanDay } from '@/lib/date';
+
 import { spendingOf } from './cost';
 import {
   getCategory,
@@ -142,4 +144,19 @@ export function recapYear(done: BucketItem[], now: Date): number | null {
     done.some((it) => it.done?.date.startsWith(`${y}-`));
   if (now.getMonth() === 0 && has(year - 1)) return year - 1;
   return has(year) ? year : null;
+}
+
+/** 홈에 '한 해 돌아보기' 안내를 띄우는 기간 (월, 일. 한국 날짜, 양 끝 포함) */
+const RECAP_CARD_FROM: [number, number] = [12, 20];
+const RECAP_CARD_TO: [number, number] = [1, 15];
+
+/**
+ * 홈에 돌아보기를 권할 해. 12월에는 올해, 1월에는 지난해만 권한다
+ * (1월에 지난해 기록이 없으면, 막 시작한 새해를 돌아보라고 하지 않는다). 때가 아니면 null
+ */
+export function recapCardYear(year: number | null, now: Date): number | null {
+  const today = koreanDay(now);
+  if (!inDayWindow(today, RECAP_CARD_FROM, RECAP_CARD_TO)) return null;
+  const ending = today.month === 12 ? today.year : today.year - 1;
+  return year === ending ? year : null;
 }

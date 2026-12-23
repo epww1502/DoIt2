@@ -9,7 +9,7 @@ const LIGHTS_WIDTH = 320;
 const SWAG = 40;
 
 /** A string of small lights along the top edge of a card. Decoration only */
-export function ChristmasLights({ wire = '#FFFFFF' }: { wire?: string }) {
+export function ChristmasLights({ height = 20 }: { height?: number }) {
   const swags = LIGHTS_WIDTH / SWAG;
   const wirePath = Array.from(
     { length: swags },
@@ -20,7 +20,8 @@ export function ChristmasLights({ wire = '#FFFFFF' }: { wire?: string }) {
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      className="absolute inset-x-0 top-0 h-5"
+      className="absolute inset-x-0 top-0"
+      style={{ height }}
     >
       <Svg
         width="100%"
@@ -30,7 +31,7 @@ export function ChristmasLights({ wire = '#FFFFFF' }: { wire?: string }) {
       >
         <Path
           d={`M0 2 ${wirePath}`}
-          stroke={wire}
+          stroke="#FFFFFF"
           strokeOpacity={0.45}
           strokeWidth={1.2}
           fill="none"
