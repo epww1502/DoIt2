@@ -22,7 +22,7 @@ export const PUSH_GROUPS = [
   {
     key: 'plan',
     label: '하고 싶어요·같이 갈 날',
-    description: '하고 싶어요를 누르거나 되는 날을 고르면',
+    description: '하고 싶어요를 누르거나 갈 날을 고르고 정하면',
   },
 ] as const;
 

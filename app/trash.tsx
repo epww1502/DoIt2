@@ -19,6 +19,7 @@ import { hapticSuccess } from '@/lib/haptics';
 import {
   expiresLabel,
   fetchTrash,
+  localTrashEntry,
   removeForever,
   restoreTrashed,
   TRASH_HOURS,
@@ -27,12 +28,17 @@ import {
 import { useBucketStore } from '@/store/useBucketStore';
 import { useMemberLookup } from '@/store/useMembersStore';
 
-/** 휴지통: 지운 버킷리스트를 48시간 동안 되살릴 수 있다 (같은 공간 사람 모두) */
+/**
+ * 휴지통: 지운 버킷리스트를 48시간 동안 되살릴 수 있다.
+ * 공간이면 서버에 있고 같은 공간 사람 모두, '나만 보기'면 이 휴대폰에만 있다
+ */
 export default function TrashScreen() {
   const spaceId = useBucketStore((s) => s.spaceId);
   const pull = useBucketStore((s) => s.pull);
   const member = useMemberLookup(spaceId);
-  const [entries, setEntries] = useState<TrashEntry[] | null>(null);
+  const localTrash = useBucketStore((s) => s.localTrash);
+  const [remote, setRemote] = useState<TrashEntry[] | null>(null);
+  const entries = spaceId ? remote : localTrash.map(localTrashEntry);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // 되살리거나 지우는 중인 항목
@@ -40,11 +46,11 @@ export default function TrashScreen() {
 
   const load = useCallback(async () => {
     if (!spaceId) {
-      setEntries([]);
+      useBucketStore.getState().purgeLocalTrash();
       return;
     }
     try {
-      setEntries(await fetchTrash(spaceId));
+      setRemote(await fetchTrash(spaceId));
       setFailed(false);
     } catch {
       setFailed(true);
@@ -64,11 +70,23 @@ export default function TrashScreen() {
   };
 
   const restore = async (entry: TrashEntry) => {
+    if (!spaceId) {
+      if (useBucketStore.getState().restoreLocal(entry.id)) {
+        hapticSuccess();
+        showAlert(
+          `'${entry.title}'을(를) 되살렸어요`,
+          entry.item?.done ? '일지에 다시 있어요.' : '버킷리스트에 다시 있어요.'
+        );
+      } else {
+        showAlert('되살릴 수 있는 시간이 지났어요');
+      }
+      return;
+    }
     setBusy(entry.id);
     try {
       await restoreTrashed(entry.id);
       hapticSuccess();
-      setEntries((prev) => prev?.filter((e) => e.id !== entry.id) ?? prev);
+      setRemote((prev) => prev?.filter((e) => e.id !== entry.id) ?? prev);
       // 실시간으로도 들어오지만, 평가·댓글 수까지 바로 맞추려고 한 번 더 받는다
       void pull().catch(() => {});
       showAlert(
@@ -102,10 +120,16 @@ export default function TrashScreen() {
           text: '영영 지우기',
           style: 'destructive',
           onPress: async () => {
+            if (!spaceId) {
+              useBucketStore
+                .getState()
+                .removeLocalForever(list.map((e) => e.id));
+              return;
+            }
             try {
               await removeForever(list);
               const ids = new Set(list.map((e) => e.id));
-              setEntries((prev) => prev?.filter((e) => !ids.has(e.id)) ?? prev);
+              setRemote((prev) => prev?.filter((e) => !ids.has(e.id)) ?? prev);
             } catch (e) {
               showErrorAlert('지우지 못했어요', e);
             }
@@ -139,7 +163,11 @@ export default function TrashScreen() {
           ListHeaderComponent={
             entries.length > 0 ? (
               <Text variant="muted" size={12} className="mb-2">
-                {`지운 버킷리스트는 ${TRASH_HOURS}시간 동안 여기 있어요. 같은 공간 사람 누구나 되살릴 수 있어요`}
+                {`지운 버킷리스트는 ${TRASH_HOURS}시간 동안 여기 있어요. ${
+                  spaceId
+                    ? '같은 공간 사람 누구나 되살릴 수 있어요'
+                    : '이 휴대폰에만 남아 있어서, 앱을 지우면 같이 사라져요'
+                }`}
               </Text>
             ) : undefined
           }

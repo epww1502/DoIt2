@@ -114,7 +114,8 @@ export function notifySpace(
     | 'photos'
     | 'liked'
     | 'wanted'
-    | 'dates',
+    | 'dates'
+    | 'goal',
   itemIds: string[],
   extra?: {
     /** event 'todo': 체크한 할 것 id들 */

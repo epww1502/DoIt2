@@ -17,6 +17,8 @@
 //   (막 눌렀을 때만, 같은 사람이 같은 항목으로 12시간 안에 또 보내지 않는다. kind 'added')
 // - { spaceId, event: 'dates', itemIds: [string], day? }  같이 갈 날을 고름
 //   (막 골랐을 때만. 그 날 모두 되면 '다 되는 날' 알림(같은 날은 한 번), 아니면 같은 사람이 12시간에 한 번. kind 'added')
+// - { spaceId, event: 'goal', itemIds: [string] }  날짜를 정함 (목표 날짜)
+//   (정한 날은 항목에서 읽는다. 지난 날이거나 이미 해냈으면 보내지 않는다. 알림함에는 kind 'added', detail 'dates')
 //
 // 같은 사람이 같은 항목으로 똑같은 알림을 10분 안에 다시 보내면 무시한다 (알림함의 actor_id로 구분).
 //
@@ -48,6 +50,7 @@ const PUSH_GROUP: Record<string, string> = {
   liked: 'like',
   wanted: 'plan',
   dates: 'plan',
+  goal: 'plan',
 };
 
 const admin = createClient(
@@ -67,7 +70,8 @@ type Body = {
     | 'photos'
     | 'liked'
     | 'wanted'
-    | 'dates';
+    | 'dates'
+    | 'goal';
   itemIds?: string[];
   todoIds?: string[];
   /** event 'photos': 새로 올린 사진 수 */
@@ -106,6 +110,21 @@ async function displayName(spaceId: string, userId: string) {
   return member.nickname || profile?.nickname || '멤버';
 }
 
+/** 한국 날짜로 오늘 (YYYY-MM-DD) */
+function koreanToday() {
+  return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** 'M월 D일 (요일)'. 날짜 모양이 아니면 null */
+function dayText(day: unknown) {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const [y, m, d] = day.split('-').map(Number);
+  return `${m}월 ${d}일 (${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`;
+}
+
+/** 날짜를 정했다는 알림의 끝말. 되는 날을 고른 알림과 가려낼 때도 쓴다 */
+const DECIDED = '정했어요 📅';
+
 function quote(title: string) {
   const short = title.length > 20 ? `${title.slice(0, 20)}…` : title;
   return `'${short}'`;
@@ -139,6 +158,7 @@ Deno.serve(async (req) => {
       'liked',
       'wanted',
       'dates',
+      'goal',
     ].includes(event ?? '') ||
     !itemIds.length ||
     (event === 'liked' && !body.photoPath)
@@ -212,10 +232,7 @@ Deno.serve(async (req) => {
         Date.now() - new Date(v.created_at).getTime() < FRESH_MS
     );
     if (!freshVote) return json({ sent: 0 });
-    // 한국 날짜로 오늘
-    const today = new Date(Date.now() + 9 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+    const today = koreanToday();
     const day = body.day;
     if (day && /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= today) {
       const memberIds = new Set(members.map((m) => m.user_id));
@@ -233,7 +250,7 @@ Deno.serve(async (req) => {
     await Promise.all([
       admin
         .from('bucket_items')
-        .select('id, title, updated_at, todos')
+        .select('id, title, updated_at, todos, goal, done')
         .eq('space_id', spaceId)
         .in('id', itemIds),
       admin
@@ -310,12 +327,19 @@ Deno.serve(async (req) => {
         : `${name}님이 ${quote(first.title)}을(를) 하고 싶어해요 🙌`;
   } else if (event === 'dates') {
     if (allDay) {
-      const [y, m, d] = allDay.split('-').map(Number);
-      const weekday = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-      message = `🎉 모두 되는 날이 생겼어요: ${quote(first.title)} ${m}월 ${d}일 (${weekday})`;
+      message = `🎉 모두 되는 날이 생겼어요: ${quote(first.title)} ${dayText(allDay)}`;
     } else {
       message = `${name}님이 ${quote(first.title)} 같이 갈 수 있는 날을 골랐어요 📅`;
     }
+  } else if (event === 'goal') {
+    const goal = first.goal as { date?: string; until?: string | null } | null;
+    const from = dayText(goal?.date);
+    const until = dayText(goal?.until);
+    const last = until ? goal!.until! : goal?.date;
+    if (!from || first.done || last! < koreanToday()) return json({ sent: 0 });
+    const when =
+      until && goal!.until !== goal!.date ? `${from}~${until}` : from;
+    message = `${name}님이 ${quote(first.title)} 날짜를 ${when}로 ${DECIDED}`;
   } else if (event === 'commented') {
     const body = commentOf.get(first.id)?.body ?? '';
     const short = body.length > 30 ? `${body.slice(0, 30)}…` : body;
@@ -359,13 +383,29 @@ Deno.serve(async (req) => {
       .limit(100);
     const repeated = allDay
       ? recent?.some((n) => n.body === message)
-      : recent?.some((n) => n.actor_id === actor);
+      : // 날짜를 정한 알림(goal)도 detail이 'dates'라 빼고 센다
+        recent?.some((n) => n.actor_id === actor && !n.body.endsWith(DECIDED));
     if (repeated) return json({ sent: 0 });
+  }
+
+  // 날짜 정함: 마지막으로 알린 날짜와 같으면 또 보내지 않는다 (다른 날로 바꿨다가 되돌린 것은 알린다)
+  if (event === 'goal') {
+    const { data: recent } = await admin
+      .from('notifications')
+      .select('body')
+      .eq('space_id', spaceId)
+      .eq('item_id', first.id)
+      .eq('detail', 'dates')
+      .like('body', `%${DECIDED}`)
+      .gte('created_at', new Date(Date.now() - WANTED_QUIET_MS).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(1);
+    if (recent?.[0]?.body === message) return json({ sent: 0 });
   }
 
   // 그 밖의 알림: 같은 사람이 같은 항목으로 똑같은 알림을 방금 보냈으면 또 보내지 않는다
   // (같은 요청을 되풀이해서 다른 멤버에게 푸시를 계속 보내는 것을 막는다. 새 댓글처럼 문구가 다르면 보낸다)
-  if (event !== 'wanted' && event !== 'dates') {
+  if (event !== 'wanted' && event !== 'dates' && event !== 'goal') {
     const since = new Date(Date.now() - FRESH_MS).toISOString();
     const same = admin
       .from('notifications')
@@ -389,13 +429,13 @@ Deno.serve(async (req) => {
         user_id: userId,
         space_id: spaceId,
         item_id: itemId,
-        // 예전 앱은 'todo'·'photos'·'liked'·'wanted'·'dates'를 몰라서 아는 종류로 남긴다
+        // 예전 앱은 'todo'·'photos'·'liked'·'wanted'·'dates'·'goal'을 몰라서 아는 종류로 남긴다
         kind:
           event === 'todo'
             ? 'done'
             : event === 'photos' || event === 'liked'
               ? 'reviewed'
-              : event === 'wanted' || event === 'dates'
+              : event === 'wanted' || event === 'dates' || event === 'goal'
                 ? 'added'
                 : event,
         detail:
@@ -404,7 +444,9 @@ Deno.serve(async (req) => {
           event === 'wanted' ||
           event === 'dates'
             ? event
-            : null,
+            : event === 'goal'
+              ? 'dates'
+              : null,
         title,
         body: message,
         // 누가 한 일인지 (같은 알림을 또 보내지 않을 때 쓴다)

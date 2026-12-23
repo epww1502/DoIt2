@@ -18,6 +18,20 @@ function item(id: string, overrides: Partial<BucketItem> = {}): BucketItem {
 }
 
 describe('검색', () => {
+  it('할 것, 링크 제목, 모두의 후기에서도 찾는다', () => {
+    const it1 = item('부산 여행', {
+      todos: [{ id: 't', text: '돼지국밥 먹기', done: false }],
+      links: [{ url: 'https://example.com', title: '해운대 야경 모음' }],
+      reviews: [
+        { userId: 'u', rating: 5, review: '바람이 시원했다', updatedAt: '' },
+      ],
+    } as Partial<BucketItem>);
+    expect(matchesQuery(it1, '돼지국밥')).toBe(true);
+    expect(matchesQuery(it1, '야경')).toBe(true);
+    expect(matchesQuery(it1, '시원')).toBe(true);
+    expect(matchesQuery(it1, 'example')).toBe(false);
+  });
+
   it('띄어쓰기·대소문자 상관없이 제목·메모·장소에서 찾는다', () => {
     const pasta = item('성수동 생면 파스타 집', {
       memo: 'Cream 파스타 유명',
