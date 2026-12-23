@@ -217,6 +217,18 @@ export default function BucketListScreen() {
           onPress: () => void wants.toggle(item.id),
         }
       : undefined;
+  // 찾는 말이 일지에도 있으면 알려준다 (이 목록은 아직 안 한 것만 보여준다)
+  const doneMatches = useMemo(
+    () =>
+      query.trim()
+        ? items.filter(
+            (it) =>
+              itemStatus(it, reviewCtx) === 'done' && matchesQuery(it, query)
+          ).length
+        : 0,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, query, reviewCtx.userId, reviewCtx.inSpace]
+  );
   const doneCount = items.length - todo.length - resting.length;
   const shownCount = items.length - resting.length;
 
@@ -343,7 +355,7 @@ export default function BucketListScreen() {
       `${selectedIds.length}개를 지울까요?`,
       listSpaceId
         ? '휴지통으로 옮겨요. 48시간 안에는 설정 > 휴지통에서 되살릴 수 있어요.'
-        : '지운 항목은 되돌릴 수 없어요.',
+        : '이 휴대폰의 휴지통으로 옮겨요. 48시간 안에는 설정 > 휴지통에서 되살릴 수 있어요.',
       [
         { text: '취소', style: 'cancel' },
         {
@@ -510,25 +522,31 @@ export default function BucketListScreen() {
       onDismiss={() => hideHomeCard(seasonKey!)}
     />
   );
-  const awaitingHeader =
-    showRecap ||
+  // 찾는 동안에는 안내 카드를 숨긴다 (결과가 화면 밖으로 밀리지 않게).
+  // 평가를 기다리는 것은 목록에도 일지에도 없으니 찾는 말에 맞는 것만 남긴다
+  const awaitingFound = query.trim()
+    ? awaiting.filter((it) => matchesQuery(it, query))
+    : awaiting;
+  const awaitingHeader = query.trim() ? (
+    showAwaiting && awaitingFound.length > 0 ? (
+      <AwaitingReviews items={awaitingFound} className="" />
+    ) : undefined
+  ) : showRecap ||
     showSeason ||
     showBackup ||
     showAwaiting ||
     showUpcoming ||
     inProgress.length > 0 ? (
-      <View className="gap-3">
-        {bigRecap ? recapCard : null}
-        {seasonCard}
-        {bigRecap ? null : recapCard}
-        {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
-        {showAwaiting ? (
-          <AwaitingReviews items={awaiting} className="" />
-        ) : null}
-        {showUpcoming ? <UpcomingCard upcoming={upcoming} /> : null}
-        <InProgressSection items={inProgress} />
-      </View>
-    ) : undefined;
+    <View className="gap-3">
+      {bigRecap ? recapCard : null}
+      {seasonCard}
+      {bigRecap ? null : recapCard}
+      {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
+      {showAwaiting ? <AwaitingReviews items={awaiting} className="" /> : null}
+      {showUpcoming ? <UpcomingCard upcoming={upcoming} /> : null}
+      <InProgressSection items={inProgress} />
+    </View>
+  ) : undefined;
   const listEmpty =
     activeExtras.length > 0 ? (
       <EmptyState
@@ -540,7 +558,11 @@ export default function BucketListScreen() {
     ) : query.trim() ? (
       <EmptyState
         title={`'${query.trim()}'에 맞는 게 없어요`}
-        description="다른 말로 찾아보거나 카테고리를 바꿔봐요."
+        description={
+          doneMatches > 0
+            ? '이미 해낸 것이면 위의 일지에서 볼 수 있어요.'
+            : '다른 말로 찾아보거나 카테고리를 바꿔봐요.'
+        }
       />
     ) : (
       <EmptyState
@@ -590,7 +612,7 @@ export default function BucketListScreen() {
       <SyncStaleNotice sync={sync} />
 
       {/* 다음에 해 볼 것 하나 (뽑기 → 기록) */}
-      {tip && !selection.selecting ? (
+      {tip && !selection.selecting && !searchOpen ? (
         <HomeTipCard tip={tip} together={together} />
       ) : null}
 
@@ -741,7 +763,7 @@ export default function BucketListScreen() {
                   variant="search"
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="제목, 메모, 장소로 찾기"
+                  placeholder="제목, 메모, 장소, 할 것으로 찾기"
                   autoFocus
                   returnKeyType="search"
                 />
@@ -757,6 +779,24 @@ export default function BucketListScreen() {
                 </Text>
               </Pressable>
             </View>
+          ) : null}
+          {doneMatches > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.navigate({
+                  pathname: '/done',
+                  // at: 같은 말로 다시 눌러도 일지가 알아채게
+                  params: { q: query.trim(), at: String(Date.now()) },
+                })
+              }
+              className="mx-5 mt-3 h-11 flex-row items-center justify-between rounded-xl px-4 bg-accent active:opacity-70"
+            >
+              <Text weight="600" size={13}>
+                {`일지에서도 ${doneMatches}개 찾았어요`}
+              </Text>
+              <Icon as={ChevronRight} size={16} className="text-primary" />
+            </Pressable>
           ) : null}
           {activeExtras.length > 0 ? (
             <View className="flex-row flex-wrap items-center gap-2 px-5 pt-3">

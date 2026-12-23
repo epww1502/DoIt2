@@ -19,7 +19,7 @@ export type OutboxEntry = {
   itemId: string;
   op: OutboxOp;
   /** 올라가면 같은 공간 사람들에게 보낼 알림 */
-  notify?: 'added' | 'done' | 'reviewed';
+  notify?: 'added' | 'done' | 'reviewed' | 'goal';
   /** review: 새로 고른 내 사진 수 (평가 알림을 안 보낼 때 '사진 n장을 올렸어요'로 알린다) */
   newPhotos?: number;
   /** 올리는 사이에 또 바뀌었는지 알아보는 번호 */
@@ -46,7 +46,7 @@ type OutboxState = {
   queueUpsert: (
     spaceId: string,
     itemIds: string[],
-    notify?: 'added' | 'done',
+    notify?: 'added' | 'done' | 'goal',
     withTodos?: boolean,
     fields?: string[]
   ) => void;
@@ -93,7 +93,11 @@ export const useOutboxStore = create<OutboxState>()(
             itemId,
             op: 'upsert',
             // 처음 담은 알림('added')이 아직 안 나갔으면 그대로 둔다
-            notify: prev?.notify ?? notify,
+            // 날짜 정함(goal)보다 해냄(done) 알림이 먼저다. 그 밖에는 먼저 쌓인 것을 지킨다
+            notify:
+              prev?.notify === 'goal'
+                ? (notify ?? prev.notify)
+                : (prev?.notify ?? notify),
             // 앞서 할 것까지 올리기로 했으면 그대로 둔다
             withTodos: Boolean(prev?.withTodos || withTodos),
             // 통째로 올리기로 한 변경(새 항목)이 아직 안 올라갔으면 계속 통째로, 아니면 바뀐 칸을 모은다

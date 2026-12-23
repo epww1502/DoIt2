@@ -63,11 +63,11 @@ export function matchesExtras(
 }
 
 /** 띄어쓰기·대소문자 상관없이 비교하려고 */
-function normalize(text: string) {
+export function normalize(text: string) {
   return text.toLowerCase().replace(/\s+/g, '');
 }
 
-/** 검색어가 제목·메모·위치·장소 이름·카테고리 중 하나에 들어 있는지 */
+/** 검색어가 제목·메모·장소·카테고리, 할 것, 링크 제목, 후기 중 하나에 들어 있는지 */
 export function matchesQuery(item: BucketItem, query: string) {
   const q = normalize(query);
   if (!q) return true;
@@ -78,6 +78,10 @@ export function matchesQuery(item: BucketItem, query: string) {
     item.place?.name ?? '',
     item.place?.address ?? '',
     getCategory(item.category).label,
+    ...itemTodos(item).flatMap((t) => [t.text, t.place?.name ?? '']),
+    ...(item.links ?? []).map((l) => l.title ?? ''),
+    item.done?.review ?? '',
+    ...(item.reviews ?? []).map((r) => r.review),
   ];
   return fields.some((f) => normalize(f).includes(q));
 }

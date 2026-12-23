@@ -23,6 +23,8 @@ import { LinksField } from '@/components/bucket/LinksField';
 import { MAX_TODOS, TodoListField } from '@/components/bucket/TodoListField';
 import { PlaceField } from '@/components/bucket/PlaceField';
 import { useKeyboardAwareForm } from '@/hooks/useKeyboardHeight';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import { findDuplicate } from '@/lib/bucket/duplicate';
 import { deletePhoto } from '@/lib/bucket/photo';
 import {
   CATEGORIES_BY_KIND,
@@ -138,10 +140,29 @@ export default function BucketFormScreen() {
   const discardNewPhoto = (photo: RecordPhoto) => {
     if (photo.uri && !savedUris.has(photo.uri)) deletePhoto(photo.uri);
   };
-  const cancel = () => {
-    for (const photo of photos) discardNewPhoto(photo);
-    router.back();
-  };
+
+  // 처음과 달라진 게 있으면 나가기 전에 묻는다 (빈 할 것 줄은 안 쓴 것으로 본다)
+  const form = JSON.stringify([
+    kind,
+    title.trim(),
+    category,
+    setting,
+    location.trim(),
+    place,
+    memo.trim(),
+    links,
+    goal,
+    repeat,
+    photos,
+    todos.filter((t) => t.text.trim() !== ''),
+  ]);
+  const [initialForm] = useState(form);
+  const leave = useLeaveGuard({
+    dirty: form !== initialForm,
+    onDiscard: () => {
+      for (const photo of photos) discardNewPhoto(photo);
+    },
+  });
 
   // 장소 검색 화면에서 고르고 돌아오면 받아서 채운다
   const takePicked = usePlacePickStore((state) => state.take);
@@ -380,8 +401,35 @@ export default function BucketFormScreen() {
 
   // 빠르게 두 번 눌러도 한 번만 담는다 (화면이 닫히는 동안 또 눌릴 수 있다)
   const saved = useRef(false);
-  const save = () => {
+  const save = (evenIfSame = false) => {
     if (!canSave || saved.current) return;
+    // 새로 담을 때 같은 것이 이미 있으면 한 번 알려준다
+    const same =
+      editing || evenIfSame
+        ? null
+        : findDuplicate(useBucketStore.getState().items, { title, place });
+    if (same) {
+      showAlert(
+        '이미 담아 뒀어요',
+        same.by === 'title'
+          ? `'${same.item.title}'이(가) 목록에 있어요.`
+          : `같은 장소로 담은 '${same.item.title}'이(가) 있어요.`,
+        [
+          { text: '취소', style: 'cancel' },
+          {
+            text: '담아 둔 것 보기',
+            // 쓰던 내용은 그대로 두고 위에 연다
+            onPress: () =>
+              router.push({
+                pathname: '/item/[id]',
+                params: { id: same.item.id },
+              }),
+          },
+          { text: '그래도 담기', onPress: () => save(true) },
+        ]
+      );
+      return;
+    }
     saved.current = true;
     const input = {
       kind,
@@ -409,15 +457,12 @@ export default function BucketFormScreen() {
     if (goal && goal.remind.length > 0) {
       void ensureReminderPermission(true).catch(() => {});
     }
-    router.back();
+    leave();
   };
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
-      <NavBar
-        title={editing ? '버킷리스트 수정' : '버킷리스트 담기'}
-        onBack={cancel}
-      />
+      <NavBar title={editing ? '버킷리스트 수정' : '버킷리스트 담기'} />
       {/* 키보드 높이만큼 아래를 비워서 입력칸과 버튼을 키보드 위로 올린다 */}
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
@@ -592,7 +637,7 @@ export default function BucketFormScreen() {
               photosLoading ? '사진 받는 중…' : editing ? '저장하기' : '담기'
             }
             disabled={!canSave}
-            onPress={save}
+            onPress={() => save()}
           />
         </BottomBar>
       </View>

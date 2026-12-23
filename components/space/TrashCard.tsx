@@ -10,14 +10,19 @@ import { useBucketStore } from '@/store/useBucketStore';
 /** 설정: 휴지통으로 가는 칸. 지운 게 있으면 몇 개인지 */
 export function TrashCard() {
   const spaceId = useBucketStore((s) => s.spaceId);
-  const [count, setCount] = useState(0);
+  const localCount = useBucketStore((s) => s.localTrash.length);
+  const [serverCount, setServerCount] = useState(0);
+  const count = spaceId ? serverCount : localCount;
 
   useFocusEffect(
     useCallback(() => {
-      if (!spaceId) return;
+      if (!spaceId) {
+        useBucketStore.getState().purgeLocalTrash();
+        return;
+      }
       let alive = true;
       void countTrash(spaceId).then((n) => {
-        if (alive) setCount(n);
+        if (alive) setServerCount(n);
       });
       return () => {
         alive = false;
@@ -25,7 +30,6 @@ export function TrashCard() {
     }, [spaceId])
   );
 
-  if (!spaceId) return null;
   return (
     <Pressable
       accessibilityRole="button"

@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
 import {
   GOAL_REMIND_META,
+  isResting,
   type BucketItem,
   type GoalRemind,
 } from '@/lib/bucket/types';
@@ -101,8 +102,8 @@ export function planReminders(
   }
 
   if (options.weekend) {
-    // 추천 후보: 아직 안 한 항목 전부 (공간 구분 없이)
-    const candidates = sources.flatMap((s) =>
+    // 추천 후보: 아직 안 한 항목 전부 (공간 구분 없이). 매년 하기로 쉬는 것은 그날 기준으로 뺀다
+    const todo = sources.flatMap((s) =>
       s.items.filter((it) => !it.done).map((it) => ({ source: s, item: it }))
     );
     let friday = dayjs(now).day(5).hour(19).minute(0).second(0);
@@ -110,6 +111,7 @@ export function planReminders(
     for (let i = 0; i < WEEKEND_WEEKS; i++) {
       const date = friday.add(i, 'week');
       const key = date.format('YYYY-MM-DD');
+      const candidates = todo.filter((c) => !isResting(c.item, key));
       const pick =
         candidates.length > 0
           ? candidates[seedOf(key) % candidates.length]

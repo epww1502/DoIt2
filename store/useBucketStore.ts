@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { type LocalTrashed, splitTrash } from '@/lib/bucket/localTrash';
 import { deletePhoto } from '@/lib/bucket/photo';
 import { mergeUploadedItem } from '@/lib/bucket/uploadMerge';
 import {
@@ -64,6 +65,8 @@ type BucketState = {
   items: BucketItem[];
   /** 다른 공간 항목 사본 (공간을 바꿀 때 바로 보여주려고) */
   cache: Record<string, BucketItem[]>;
+  /** '나만 보기'에서 지운 것 (48시간. 공간 휴지통은 서버에 있다) */
+  localTrash: LocalTrashed[];
   /** 지금 공간 목록을 서버에서 받는 중인지, 실패했는지 (휴대폰에 저장하지 않는다) */
   sync: { status: 'idle' | 'loading' | 'error'; error: unknown };
 
@@ -83,8 +86,14 @@ type BucketState = {
    */
   checkTodo: (itemId: string, todoId: string, done: boolean) => void;
   addTodo: (itemId: string, text: string) => void;
-  /** 여러 개를 한 번에 지운다 (사진도 같이) */
+  /** 여러 개를 한 번에 휴지통으로 옮긴다 (사진은 휴지통에서 사라질 때 지운다) */
   removeItems: (ids: string[]) => void;
+  /** '나만 보기' 휴지통에서 되살린다. 시간이 지나 없으면 false */
+  restoreLocal: (id: string) => boolean;
+  /** '나만 보기' 휴지통에서 영영 지운다 (사진 파일도) */
+  removeLocalForever: (ids: string[]) => void;
+  /** '나만 보기' 휴지통에서 48시간 지난 것을 치운다 */
+  purgeLocalTrash: () => void;
   /**
    * 사진이 새로 바뀌었으면 서버에 올린 뒤 저장한다.
    * 공간: record의 사진은 기록에 함께 붙은 예전 사진, myPhotos는 내가 올린 사진 (내 평가에 붙는다)
@@ -146,6 +155,8 @@ type V2Item = Omit<BucketItem, 'setting'>;
 type Persisted = {
   spaceId: string | null;
   cache: Record<string, BucketItem[]>;
+  /** 예전에 저장한 데이터에는 없다 */
+  localTrash?: LocalTrashed[];
 };
 
 /**
@@ -210,6 +221,11 @@ function deletePhotos(photos: RecordPhoto[], spaceId: string | null) {
   if (spaceId) {
     useOutboxStore.getState().queuePhotoRemoval(photos.map((p) => p.path));
   }
+}
+
+/** 항목에 딸린 휴대폰 사진 파일을 모두 지운다 ('나만 보기' 항목) */
+function deleteLocalPhotos(item: BucketItem) {
+  deletePhotos([...recordPhotos(item.done), ...itemPhotos(item)], null);
 }
 
 /** 기록의 사진을 휴대폰과 (공간이면) 서버에서 지운다 */
@@ -281,7 +297,7 @@ export const useBucketStore = create<BucketState>()(
       /** fields: 바뀐 칸들 (그 칸만 서버에서 고친다). 안 주면 통째로 올린다 (새로 담은 항목) */
       const pushItems = (
         items: BucketItem[],
-        notify?: 'added' | 'done',
+        notify?: 'added' | 'done' | 'goal',
         withTodos = false,
         fields?: string[]
       ) => {
@@ -413,6 +429,11 @@ export const useBucketStore = create<BucketState>()(
               .filter((r) => r.entry.notify === 'added')
               .map((r) => r.item.id);
             if (ids.length > 0) notifySpace(spaceId, 'added', ids);
+            // 날짜를 정했으면 상대도 바로 알게 (몇 월 며칠인지는 서버가 항목에서 읽는다)
+            for (const r of ready) {
+              if (r.entry.notify === 'goal')
+                notifySpace(spaceId, 'goal', [r.item.id]);
+            }
           }
         }
 
@@ -479,7 +500,10 @@ export const useBucketStore = create<BucketState>()(
           }
           outbox.settle([entry]);
           // 별점을 남겼을 때만 알린다 (건너뛰기는 조용히)
-          if (entry.notify && entry.notify !== 'added' && mine?.rating) {
+          if (
+            (entry.notify === 'done' || entry.notify === 'reviewed') &&
+            mine?.rating
+          ) {
             notifySpace(spaceId, entry.notify, [item.id]);
           } else if (mine && entry.newPhotos) {
             // 평가 알림이 안 갔는데 사진을 더 올렸으면 사진 알림 (그 사이 지운 건 빼고 센다)
@@ -563,6 +587,7 @@ export const useBucketStore = create<BucketState>()(
         spaceId: null,
         items: [],
         cache: {},
+        localTrash: [],
         sync: { status: 'idle', error: null },
 
         addItem: (input) => get().addItems([input])[0],
@@ -608,7 +633,17 @@ export const useBucketStore = create<BucketState>()(
               key !== 'todos' &&
               JSON.stringify(before[key]) !== JSON.stringify(after[key])
           );
-          pushItems([next], undefined, todosChanged, changed);
+          // 날짜를 새로 정했거나 옮겼을 때만 알린다 (알림 시점만 바꾼 것은 조용히)
+          const goalMoved =
+            !!next.goal &&
+            (next.goal.date !== prev.goal?.date ||
+              (next.goal.until ?? null) !== (prev.goal?.until ?? null));
+          pushItems(
+            [next],
+            goalMoved ? 'goal' : undefined,
+            todosChanged,
+            changed
+          );
         },
 
         checkTodo: (itemId, todoId, done) => {
@@ -627,6 +662,19 @@ export const useBucketStore = create<BucketState>()(
           const idSet = new Set(ids);
           const targets = get().items.filter((it) => idSet.has(it.id));
           const { spaceId } = get();
+          if (!spaceId) {
+            // 나만 보기: 사진까지 그대로 폰 휴지통에 48시간 둔다
+            const deletedAt = new Date().toISOString();
+            set({
+              items: get().items.filter((it) => !idSet.has(it.id)),
+              localTrash: [
+                ...targets.map((item) => ({ item, deletedAt })),
+                ...get().localTrash,
+              ],
+            });
+            get().purgeLocalTrash();
+            return;
+          }
           for (const t of targets) {
             const photos = [
               ...recordPhotos(t.done),
@@ -634,19 +682,51 @@ export const useBucketStore = create<BucketState>()(
               // 사람마다 올린 기록 사진도 (항목이 지워지면 평가도 같이 지워진다)
               ...(t.reviews ?? []).flatMap(reviewPhotos),
             ];
-            if (spaceId) {
-              // 공간: 휴지통에 48시간 남으니 서버 사진은 그대로 둔다 (정리는 휴지통이 한다).
-              // 휴대폰 사본은 서버에 올라간 것만 지운다 (되살리면 서버에서 다시 받는다)
-              for (const p of photos) if (p.path) deletePhoto(p.uri);
-            } else {
-              deletePhotos(photos, null);
-            }
+            // 공간: 휴지통에 48시간 남으니 서버 사진은 그대로 둔다 (정리는 휴지통이 한다).
+            // 휴대폰 사본은 서버에 올라간 것만 지운다 (되살리면 서버에서 다시 받는다)
+            for (const p of photos) if (p.path) deletePhoto(p.uri);
           }
           set({ items: get().items.filter((it) => !idSet.has(it.id)) });
 
-          if (!spaceId) return;
           useOutboxStore.getState().queueDelete(spaceId, ids);
           flushSoon();
+        },
+
+        restoreLocal: (id) => {
+          get().purgeLocalTrash();
+          const { spaceId, items, cache, localTrash } = get();
+          const found = localTrash.find((t) => t.item.id === id);
+          if (!found) return false;
+          // 원래 있던 자리로 (담은 순서)
+          const put = (list: BucketItem[]) =>
+            [...list, found.item].sort(
+              (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+            );
+          set({
+            localTrash: localTrash.filter((t) => t !== found),
+            ...(spaceId === null
+              ? { items: put(items) }
+              : {
+                  cache: { ...cache, [LOCAL_KEY]: put(cache[LOCAL_KEY] ?? []) },
+                }),
+          });
+          return true;
+        },
+
+        removeLocalForever: (ids) => {
+          const gone = new Set(ids);
+          const { localTrash } = get();
+          for (const t of localTrash) {
+            if (gone.has(t.item.id)) deleteLocalPhotos(t.item);
+          }
+          set({ localTrash: localTrash.filter((t) => !gone.has(t.item.id)) });
+        },
+
+        purgeLocalTrash: () => {
+          const { kept, expired } = splitTrash(get().localTrash, Date.now());
+          if (expired.length === 0) return;
+          for (const t of expired) deleteLocalPhotos(t.item);
+          set({ localTrash: kept });
         },
 
         recordDone: async (id, record, myPhotos) => {
@@ -840,12 +920,16 @@ export const useBucketStore = create<BucketState>()(
         },
 
         resetAll: () => {
-          const { items, cache } = get();
-          for (const it of [...items, ...Object.values(cache).flat()]) {
+          const { items, cache, localTrash } = get();
+          for (const it of [
+            ...items,
+            ...Object.values(cache).flat(),
+            ...localTrash.map((t) => t.item),
+          ]) {
             for (const photo of recordPhotos(it.done)) deletePhoto(photo.uri);
             for (const photo of itemPhotos(it)) deletePhoto(photo.uri);
           }
-          set({ spaceId: null, items: [], cache: {} });
+          set({ spaceId: null, items: [], cache: {}, localTrash: [] });
           useOutboxStore.getState().clear();
         },
 
@@ -1084,7 +1168,10 @@ export const useBucketStore = create<BucketState>()(
       partialize: (state): Persisted => ({
         spaceId: state.spaceId,
         cache: { ...state.cache, [cacheKey(state.spaceId)]: state.items },
+        localTrash: state.localTrash,
       }),
+      // 앱을 켤 때 시간이 지난 '나만 보기' 휴지통을 치운다
+      onRehydrateStorage: () => (state) => state?.purgeLocalTrash(),
       merge: (persisted, current) => {
         const p = persisted as Persisted | undefined;
         if (!p) return current;
@@ -1093,6 +1180,7 @@ export const useBucketStore = create<BucketState>()(
           spaceId: p.spaceId,
           cache: p.cache,
           items: p.cache[cacheKey(p.spaceId)] ?? [],
+          localTrash: p.localTrash ?? [],
         };
       },
       migrate: (persisted, version): Persisted => {
