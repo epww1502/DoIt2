@@ -3,6 +3,8 @@
  */
 import dayjs from 'dayjs';
 
+import { upcomingDates, withIeyo } from '@/lib/anniversary/dates';
+import type { Anniversary } from '@/lib/anniversary/types';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
 import {
   GOAL_REMIND_META,
@@ -20,6 +22,8 @@ const HORIZON_DAYS = 120;
 const WEEKEND_WEEKS = 4;
 /** 정한 날(기간이면 마지막 날) 다음 날 이 시각에 '기록 남길까요?' */
 const AFTER_HOUR = 20;
+/** 기념일 하나에 몇 번치 걸어 둘지 (매주 모임이 예약 자리를 다 쓰지 않게) */
+const ANNIVERSARY_DATES = 3;
 
 export type ReminderSource = {
   /** null이면 '나만 보기' */
@@ -27,6 +31,7 @@ export type ReminderSource = {
   /** 알림 제목에 쓸 공간 이름 (예: ✨ 우리의 버킷리스트) */
   title: string;
   items: BucketItem[];
+  anniversaries?: Anniversary[];
 };
 
 function shortTitle(title: string) {
@@ -38,6 +43,12 @@ function goalMessage(remind: GoalRemind, title: string) {
   if (remind === 'week') return `${t} 목표 날짜까지 일주일 남았어요`;
   if (remind === 'day') return `내일이 ${t} 목표 날이에요`;
   return `오늘이 ${t} 목표 날이에요!`;
+}
+
+function anniversaryMessage(remind: GoalRemind, label: string) {
+  if (remind === 'week') return `${label}까지 일주일 남았어요`;
+  if (remind === 'day') return `내일은 ${withIeyo(label)}`;
+  return `오늘은 ${withIeyo(label)}! 🎉`;
 }
 
 /** 날짜로 정해지는 숫자 (같은 금요일엔 같은 추천이 나오게) */
@@ -56,7 +67,34 @@ export function planReminders(
   const horizon = now + HORIZON_DAYS * 24 * 60 * 60 * 1000;
   const plan: LocalInboxEntry[] = [];
 
+  const today = dayjs(now).format('YYYY-MM-DD');
+
   for (const source of sources) {
+    for (const ann of source.anniversaries ?? []) {
+      if (ann.remind.length === 0) continue;
+      for (const day of upcomingDates(ann, today, ANNIVERSARY_DATES)) {
+        for (const remind of ann.remind) {
+          const meta = GOAL_REMIND_META[remind];
+          const at = dayjs(day.date)
+            .subtract(meta.daysBefore, 'day')
+            .hour(meta.hour)
+            .minute(0)
+            .second(0)
+            .valueOf();
+          if (at <= now || at > horizon) continue;
+          plan.push({
+            // 돌아오는 날마다 다른 id라야 지난번 것과 '읽음'이 섞이지 않는다
+            id: `ann:${ann.id}:${day.date}:${remind}`,
+            kind: 'anniversary',
+            at,
+            title: source.title,
+            body: anniversaryMessage(remind, day.label),
+            spaceId: source.spaceId,
+            itemId: null,
+          });
+        }
+      }
+    }
     for (const item of source.items) {
       if (!item.goal || item.done) continue;
       for (const remind of item.goal.remind) {

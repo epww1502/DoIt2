@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import {
+  Cake,
   CalendarCheck,
   CalendarHeart,
   Camera,
@@ -36,6 +37,7 @@ const KIND_ICON: Record<InboxEntry['kind'], LucideIcon> = {
   commented: MessageCircle,
   goal: Flag,
   weekend: CalendarHeart,
+  anniversary: Cake,
   photos: Camera,
   liked: Heart,
   wanted: HandHeart,
@@ -57,7 +59,7 @@ function timeLabel(at: number) {
 }
 
 /**
- * 알림센터: 같은 공간 사람의 소식(담기·기록·평가)과 폰 안 알림(목표 날짜·주말 추천).
+ * 알림센터: 같은 공간 사람의 소식(담기·기록·평가)과 폰 안 알림(목표 날짜·주말 추천·기념일).
  * 안 읽은 알림은 배경을 깔아 구분하고, 누르면 그 알림만 읽음. 위 '모두 읽음'으로 한 번에.
  */
 export default function NotificationsScreen() {
@@ -113,7 +115,7 @@ export default function NotificationsScreen() {
           <EmptyState
             title="아직 알림이 없어요"
             description={
-              '같은 공간 사람이 담거나 기록하면,\n목표 날짜가 다가오면 여기에 모여요.'
+              '같은 공간 사람이 담거나 기록하면,\n목표 날짜나 기념일이 다가오면 여기에 모여요.'
             }
           />
         )
@@ -145,6 +147,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
           spaceId: entry.spaceId,
           itemId: entry.itemId,
           pickDates: entry.kind === 'wanted',
+          kind: entry.kind,
         });
       }}
       // 안 읽은 알림은 테마색을 아주 연하게 깔아 구분한다

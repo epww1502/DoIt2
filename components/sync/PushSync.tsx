@@ -9,6 +9,7 @@ import { spacesSettled, useSpaceStore } from '@/store/useSpaceStore';
 /** 알림을 누르면 그 공간으로 바꾸고 (하나면) 그 항목을 연다 */
 export async function openFromNotification(data: PushData) {
   const { spaceId, itemId } = data;
+  const anniversary = data.kind === 'anniversary';
   if (data.screen === 'inquiries') {
     // 관리자 모드를 거쳐야 PIN을 묻는다
     router.push('/admin');
@@ -24,7 +25,7 @@ export async function openFromNotification(data: PushData) {
     const { status, spaces } = useSpaceStore.getState();
     const mine =
       spaceId === null
-        ? Boolean(itemId) // '나만 보기' 항목의 알림 (목표 날짜·주말 추천)
+        ? Boolean(itemId) || anniversary // '나만 보기'의 알림 (목표 날짜·주말 추천·기념일)
         : spaces.some((s) => s.id === spaceId) ||
           (status !== 'ready' && spaceId in useBucketStore.getState().cache);
     if (mine) {
@@ -48,7 +49,9 @@ export async function openFromNotification(data: PushData) {
       .pull()
       .catch(() => {});
   }
-  if (itemId) {
+  if (anniversary) {
+    router.push('/anniversary');
+  } else if (itemId) {
     router.push({
       pathname: '/item/[id]',
       // 날짜를 묻는 알림이면 되는 날 고르는 창까지 연다

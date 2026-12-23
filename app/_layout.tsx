@@ -22,6 +22,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WantAskHost } from '@/components/bucket/WantAskHost';
 import { UpdateReadyBanner } from '@/components/sync/UpdateReadyBanner';
 import { PushSync } from '@/components/sync/PushSync';
+import { AnniversarySync } from '@/components/sync/AnniversarySync';
 import { ReminderSync } from '@/components/sync/ReminderSync';
 import { SpaceSync } from '@/components/sync/SpaceSync';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
@@ -117,8 +118,10 @@ function RootLayoutInner() {
       <ConnectionSync />
       {/* 알림 등록·알림 눌러 열기 (화면 없음) */}
       <PushSync />
-      {/* 목표 날짜·주말 추천 알림을 폰 안에서 예약 (화면 없음) */}
+      {/* 목표 날짜·주말 추천·기념일 알림을 폰 안에서 예약 (화면 없음) */}
       <ReminderSync />
+      {/* 기념일을 받아 둔다: 화면을 안 열어도 알림이 걸리게 (화면 없음) */}
+      <AnniversarySync />
       {/* 알림센터: 같은 공간 소식 받기 (화면 없음) */}
       <InboxSync />
       {/* 기간이 지난 웹 공유 링크의 사진 지우기 (화면 없음) */}
@@ -179,6 +182,13 @@ function RootLayoutInner() {
             />
             <Stack.Screen
               name="item/redo"
+              options={{ animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen name="anniversary/index" />
+            <Stack.Screen name="anniversary/new" />
+            <Stack.Screen name="anniversary/edit" />
+            <Stack.Screen
+              name="anniversary/plan"
               options={{ animation: 'slide_from_bottom' }}
             />
             <Stack.Screen name="space/index" />

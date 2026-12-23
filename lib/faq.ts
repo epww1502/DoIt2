@@ -156,6 +156,16 @@ export const FAQ_GROUPS: FaqGroup[] = [
     title: '홈 화면과 알림',
     items: [
       {
+        id: 'anniversary',
+        question: '사귄 날이나 생일은 어디에 넣어요?',
+        answer:
+          "목록의 + 버튼에서 '기념일 추가'를 눌러요. 100일마다, 매년, 매달 셋째 주 토요일, 2주마다처럼 돌아오는 날을 정하면 다가올 때 알려줘요. 하나는 목록 맨 위에 보이게 할 수 있어요.",
+        paths: [
+          [TAB_LIST, { label: '+ 버튼' }, { label: '기념일 추가' }],
+          [{ label: '기념일 모아보기', href: '/anniversary' }],
+        ],
+      },
+      {
         id: 'widget',
         question: '홈 화면 위젯은 어떻게 넣어요?',
         answer:

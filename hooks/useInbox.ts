@@ -18,6 +18,7 @@ export type InboxEntry = {
     | 'commented'
     | 'goal'
     | 'weekend'
+    | 'anniversary'
     | 'photos'
     | 'liked'
     | 'wanted'
@@ -78,7 +79,11 @@ export function useInboxEntries(): InboxEntry[] {
 /** 알림 하나 읽음 (서버 알림이든 폰 안 알림이든) */
 export function markEntryRead(entry: InboxEntry) {
   if (!entry.unread) return;
-  if (entry.kind === 'goal' || entry.kind === 'weekend') {
+  if (
+    entry.kind === 'goal' ||
+    entry.kind === 'weekend' ||
+    entry.kind === 'anniversary'
+  ) {
     useLocalInboxStore.getState().markRead(entry.id);
   } else {
     void useInboxStore.getState().markRead(entry.id);

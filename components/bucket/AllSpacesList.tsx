@@ -1,10 +1,20 @@
 import { router } from 'expo-router';
-import { Search } from 'lucide-react-native';
+import { Heart, ListPlus, Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Fab, Icon, InlineError, Text, TextField } from '@/components/atoms';
+import {
+  FabMenu,
+  Icon,
+  InlineError,
+  Text,
+  TextField,
+} from '@/components/atoms';
+import {
+  HomeAnniversaries,
+  pickHomeAnniversaries,
+} from '@/components/anniversary/HomeAnniversaries';
 import { AddToSheet } from '@/components/space/AddToSheet';
 import { SpaceSwitcher } from '@/components/space/SpaceSwitcher';
 import { SpaceTag } from '@/components/space/SpaceTag';
@@ -16,6 +26,7 @@ import {
   useAllSpaceList,
   useAllSpacesSync,
 } from '@/hooks/useAllSpaces';
+import { useAnniversaries } from '@/hooks/useAnniversaries';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
@@ -68,7 +79,11 @@ export function AllSpacesList() {
   const [filter, setFilter] = useState<BucketFilter>(ALL_FILTER);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [adding, setAdding] = useState(false);
+  /** 무엇을 담으려고 공간을 고르는 중인지 */
+  const [adding, setAdding] = useState<'/item/new' | '/anniversary/new' | null>(
+    null
+  );
+  const anniversaries = useAnniversaries();
 
   const today = todayKey();
   const todo = useMemo(
@@ -94,6 +109,9 @@ export function AllSpacesList() {
     [placed, today]
   );
   const clash = useMemo(() => clashDays(placed, today)[0], [placed, today]);
+
+  const home = pickHomeAnniversaries(anniversaries, today);
+  const showAnniversary = home.big !== null || home.lines.length > 0;
 
   const loading = others.status === 'loading' || sync.kind === 'loading';
   const failed = spaces.filter((s) => others.failed.includes(s.id));
@@ -181,11 +199,14 @@ export function AllSpacesList() {
         )}
         contentContainerStyle={{ paddingBottom: tabBarSpace + 88 }}
         ListHeaderComponent={
-          upcoming.total > 0 && !searching ? (
-            <UpcomingCard
-              upcoming={upcoming}
-              note={clash ? clashLabel(clash) : undefined}
-            />
+          !searching && (upcoming.total > 0 || showAnniversary) ? (
+            <View className="gap-3">
+              <HomeAnniversaries placed={anniversaries} today={today} />
+              <UpcomingCard
+                upcoming={upcoming}
+                note={clash ? clashLabel(clash) : undefined}
+              />
+            </View>
           ) : undefined
         }
         ListFooterComponent={
@@ -209,7 +230,7 @@ export function AllSpacesList() {
               title="아직 담은 게 없어요"
               description="어느 공간에든 담으면 여기에 모여요."
               actionLabel="담기"
-              onAction={() => setAdding(true)}
+              onAction={() => setAdding('/item/new')}
             />
           ) : (
             <EmptyState
@@ -223,19 +244,29 @@ export function AllSpacesList() {
           )
         }
       />
-      <View className="absolute right-5" style={{ bottom: tabBarSpace + 12 }}>
-        <Fab
-          accessibilityLabel="버킷리스트 담기"
-          onPress={() => setAdding(true)}
-        />
-      </View>
+      <FabMenu
+        accessibilityLabel="새로 담기"
+        bottom={tabBarSpace + 12}
+        items={[
+          {
+            label: '기념일 추가',
+            icon: Heart,
+            onPress: () => setAdding('/anniversary/new'),
+          },
+          {
+            label: '버킷리스트 담기',
+            icon: ListPlus,
+            onPress: () => setAdding('/item/new'),
+          },
+        ]}
+      />
       <AddToSheet
-        visible={adding}
-        onClose={() => setAdding(false)}
+        visible={adding !== null}
+        onClose={() => setAdding(null)}
         onPick={(spaceId) => {
-          setAdding(false);
+          setAdding(null);
           enterSpaceOf(spaceId);
-          router.push('/item/new');
+          if (adding) router.push(adding);
         }}
       />
     </View>
