@@ -20,6 +20,8 @@ const WET_CODES = new Set([
   ...THUNDERSTORM,
 ]);
 
+export type RainIntensity = 'light' | 'normal' | 'heavy';
+
 export type TodayWeather = {
   /** 오늘 최대 강수 확률(%) */
   rainChance: number;
@@ -27,6 +29,8 @@ export type TodayWeather = {
   currentCode: number;
   /** 비 오는 날로 볼지 */
   isRainy: boolean;
+  /** 지금 비·눈이 얼마나 오는지 */
+  intensity: RainIntensity;
   /** 화면에 보여줄 짧은 설명 */
   summary: string;
   emoji: string;
@@ -47,8 +51,45 @@ export function describe(code: number): { summary: string; emoji: string } {
   return { summary: '알 수 없음', emoji: '🌡️' };
 }
 
+/** 이보다 적으면 약한 비, 많으면 많은 비 (한 시간에 mm) */
+const NORMAL_RAIN_MM = 1;
+const HEAVY_RAIN_MM = 5;
+
+/** 지금 내리는 양 → 세기. 아직 안 오고 예보만 있으면 약하게 본다 */
+export function rainIntensity(
+  precipitation: number,
+  intervalSeconds: number
+): RainIntensity {
+  const perHour = (precipitation * 3600) / intervalSeconds;
+  if (perHour >= HEAVY_RAIN_MM) return 'heavy';
+  return perHour >= NORMAL_RAIN_MM ? 'normal' : 'light';
+}
+
+export type WeatherScene = 'snow' | 'rain';
+
+/** 추천·목록 탭에 보여줄 날씨 그림. 화면의 '오늘 눈'·'오늘 비'와 늘 같다. 맑거나 흐리면 null */
+export function weatherSceneOf(
+  weather: Pick<TodayWeather, 'summary'>
+): WeatherScene | null {
+  switch (weather.summary) {
+    case '눈':
+      return 'snow';
+    case '비':
+    case '이슬비':
+    case '뇌우':
+      return 'rain';
+    default:
+      return null;
+  }
+}
+
 type OpenMeteoResponse = {
-  current?: { weather_code?: number; precipitation?: number };
+  /** precipitation은 앞선 interval초 동안 내린 양(mm) */
+  current?: {
+    weather_code?: number;
+    precipitation?: number;
+    interval?: number;
+  };
   daily?: {
     precipitation_probability_max?: (number | null)[];
     weather_code?: (number | null)[];
@@ -142,5 +183,12 @@ function toTodayWeather(data: OpenMeteoResponse): TodayWeather {
     WET_CODES.has(currentCode) ? currentCode : dailyCode
   );
 
-  return { rainChance, currentCode, isRainy, summary, emoji };
+  return {
+    rainChance,
+    currentCode,
+    isRainy,
+    intensity: rainIntensity(currentRain, data.current?.interval || 900),
+    summary,
+    emoji,
+  };
 }

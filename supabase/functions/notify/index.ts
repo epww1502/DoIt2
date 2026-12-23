@@ -13,8 +13,9 @@
 //   (평가가 막 바뀌었을 때만. 알림함에는 예전 앱도 알아보게 kind 'reviewed'로 남긴다)
 // - { spaceId, event: 'liked', itemIds: [string], photoPath: string }  사진에 하트를 누름
 //   (그 사진을 올린 사람에게만, 하트를 막 눌렀을 때만. kind 'reviewed')
-// - { spaceId, event: 'wanted', itemIds: [string] }  '하고 싶어요'를 누름
-//   (막 눌렀을 때만, 같은 사람이 같은 항목으로 12시간 안에 또 보내지 않는다. kind 'added')
+// - { spaceId, event: 'wanted', itemIds: string[] }  '하고 싶어요'를 누름 (이어 누른 것은 한 번에)
+//   (막 눌렀을 때만, 같은 사람이 같은 항목으로 12시간 안에 또 보내지 않는다. kind 'added'.
+//    하나면 부른 사람이 되는 날을 골라 뒀는지 보고 '○일 중 언제 할까요?'라고 묻는다. 날짜를 정한 항목이면 묻지 않는다)
 // - { spaceId, event: 'dates', itemIds: [string], day? }  같이 갈 날을 고름
 //   (막 골랐을 때만. 그 날 모두 되면 '다 되는 날' 알림(같은 날은 한 번), 아니면 같은 사람이 12시간에 한 번. kind 'added')
 // - { spaceId, event: 'goal', itemIds: [string] }  날짜를 정함 (목표 날짜)
@@ -122,6 +123,18 @@ function dayText(day: unknown) {
   return `${m}월 ${d}일 (${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`;
 }
 
+/** 물어볼 날들: '12월 26일 (토), 27일 (일)'. 넷부터는 '12월 26일 (토) 외 3일' */
+function daysText(days: string[]) {
+  if (days.length > 3) return `${dayText(days[0])} 외 ${days.length - 1}일`;
+  return days
+    .map((day, i) =>
+      i > 0 && day.slice(0, 7) === days[i - 1].slice(0, 7)
+        ? dayText(day)!.replace(/^\d+월 /, '')
+        : dayText(day)
+    )
+    .join(', ');
+}
+
 /** 날짜를 정했다는 알림의 끝말. 되는 날을 고른 알림과 가려낼 때도 쓴다 */
 const DECIDED = '정했어요 📅';
 
@@ -205,18 +218,55 @@ Deno.serve(async (req) => {
     others = [owner];
   }
 
-  // 하고 싶어요: 방금 누른 것만 (지금 몇 명인지도 같이)
+  // 하고 싶어요: 방금 누른 것 중 얼마 전에 알리지 않은 것만 (지금 몇 명인지와 내가 되는 날도 같이)
   let wantCount = 0;
+  let wantDays: string[] = [];
+  const wantIds = new Set<string>();
   if (event === 'wanted') {
-    const { data: wants } = await admin
-      .from('item_wants')
-      .select('user_id, created_at')
-      .eq('item_id', itemIds[0]);
-    const mine = wants?.find((w) => w.user_id === actor);
-    if (!mine || Date.now() - new Date(mine.created_at).getTime() >= FRESH_MS) {
-      return json({ sent: 0 });
+    const [{ data: wants }, { data: recent }, { data: votes }] =
+      await Promise.all([
+        admin
+          .from('item_wants')
+          .select('item_id, user_id, created_at')
+          .in('item_id', itemIds),
+        admin
+          .from('notifications')
+          .select('item_id')
+          .eq('space_id', spaceId)
+          .in('item_id', itemIds)
+          .eq('detail', 'wanted')
+          .eq('actor_id', actor)
+          .gte(
+            'created_at',
+            new Date(Date.now() - WANTED_QUIET_MS).toISOString()
+          ),
+        admin
+          .from('item_date_votes')
+          .select('item_id, day')
+          .in('item_id', itemIds)
+          .eq('user_id', actor)
+          .gte('day', koreanToday())
+          .order('day'),
+      ]);
+    const told = new Set((recent ?? []).map((n) => n.item_id));
+    for (const w of wants ?? []) {
+      const at = new Date(w.created_at).getTime();
+      if (
+        w.user_id === actor &&
+        Date.now() - at < FRESH_MS &&
+        !told.has(w.item_id)
+      ) {
+        wantIds.add(w.item_id);
+      }
     }
-    wantCount = wants!.length;
+    if (wantIds.size === 0) return json({ sent: 0 });
+    if (wantIds.size === 1) {
+      const [only] = wantIds;
+      wantCount = (wants ?? []).filter((w) => w.item_id === only).length;
+      wantDays = (votes ?? [])
+        .filter((v) => v.item_id === only)
+        .map((v) => v.day);
+    }
   }
 
   // 같이 갈 날: 방금 고른 것만. 고른 날에 공간 사람이 모두 되는지도 본다
@@ -275,13 +325,15 @@ Deno.serve(async (req) => {
   const isFresh = (at: string | undefined) =>
     !!at && Date.now() - new Date(at).getTime() < FRESH_MS;
   const fresh = (items ?? []).filter((it) =>
-    event === 'liked' || event === 'wanted' || event === 'dates'
-      ? true
-      : event === 'reviewed' || event === 'photos'
-        ? isFresh(reviewOf.get(it.id)?.updated_at)
-        : event === 'commented'
-          ? isFresh(commentOf.get(it.id)?.created_at)
-          : isFresh(it.updated_at)
+    event === 'wanted'
+      ? wantIds.has(it.id)
+      : event === 'liked' || event === 'dates'
+        ? true
+        : event === 'reviewed' || event === 'photos'
+          ? isFresh(reviewOf.get(it.id)?.updated_at)
+          : event === 'commented'
+            ? isFresh(commentOf.get(it.id)?.created_at)
+            : isFresh(it.updated_at)
   );
   if (fresh.length === 0) return json({ sent: 0 });
 
@@ -297,6 +349,8 @@ Deno.serve(async (req) => {
     ]);
   const first = fresh[0];
   let message: string;
+  /** 누르면 되는 날 고르는 창까지 연다 (새 앱만 본다) */
+  let pickDates = false;
   const rating = reviewOf.get(first.id)?.rating ?? 0;
   const stars = rating > 0 ? ` ${'★'.repeat(rating)}` : '';
   if (event === 'done') {
@@ -321,10 +375,22 @@ Deno.serve(async (req) => {
   } else if (event === 'liked') {
     message = `${name}님이 ${quote(first.title)}에 올린 사진에 하트를 눌렀어요 ❤️`;
   } else if (event === 'wanted') {
-    message =
-      wantCount >= 2
-        ? `${name}님도 ${quote(first.title)}을(를) 하고 싶어해요 🙌 지금 ${wantCount}명이에요`
-        : `${name}님이 ${quote(first.title)}을(를) 하고 싶어해요 🙌`;
+    const goal = first.goal as { date?: string; until?: string | null } | null;
+    const decided = (goal?.until ?? goal?.date ?? '') >= koreanToday();
+    pickDates = fresh.length === 1 && !decided && !first.done;
+    if (fresh.length > 1) {
+      message = `${name}님이 ${quote(first.title)} 외 ${fresh.length - 1}개를 하고 싶대요! 언제 할지 같이 정해요`;
+    } else {
+      message = `${name}님${wantCount >= 2 ? '도' : '이'} ${quote(first.title)} 하고 싶대요!`;
+      if (pickDates) {
+        message +=
+          wantDays.length > 1
+            ? ` ${daysText(wantDays)} 중 언제 할까요?`
+            : wantDays.length === 1
+              ? ` ${dayText(wantDays[0])} 어때요?`
+              : ' 언제 할지 같이 정해요';
+      }
+    }
   } else if (event === 'dates') {
     if (allDay) {
       message = `🎉 모두 되는 날이 생겼어요: ${quote(first.title)} ${dayText(allDay)}`;
@@ -354,15 +420,15 @@ Deno.serve(async (req) => {
   const title = space ? `${space.emoji} ${space.name}` : 'DoIt2';
   const itemId = fresh.length === 1 ? first.id : null;
 
-  // 하고 싶어요: 같은 사람이 같은 항목으로 얼마 전에 보냈으면 그만 (알림 문구에 이름·제목이 들어 있다)
-  if (event === 'wanted') {
+  // 하고 싶어요 여러 개: 항목 없이 남아서 위에서 못 거른다. 같은 문구면 또 보내지 않는다
+  if (event === 'wanted' && !itemId) {
     const since = new Date(Date.now() - WANTED_QUIET_MS).toISOString();
     const { data: recent } = await admin
       .from('notifications')
       .select('id')
       .eq('space_id', spaceId)
-      .eq('item_id', first.id)
-      .eq('detail', 'wanted')
+      .is('item_id', null)
+      .eq('body', message)
       .eq('actor_id', actor)
       .gte('created_at', since)
       .limit(1);
@@ -474,7 +540,7 @@ Deno.serve(async (req) => {
     sound: 'default',
     channelId: 'default',
     // 누르면 이 공간의 그 항목으로
-    data: { spaceId, itemId },
+    data: pickDates ? { spaceId, itemId, pickDates } : { spaceId, itemId },
   }));
 
   // Expo는 한 번에 100개까지 받는다

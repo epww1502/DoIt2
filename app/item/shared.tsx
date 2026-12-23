@@ -23,6 +23,7 @@ import {
 } from '@/lib/supabase/share';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
 
@@ -169,11 +170,13 @@ function SaveShared({
               { text: '닫기', style: 'cancel' },
               {
                 text: '보러 가기',
-                onPress: () =>
+                onPress: () => {
+                  useSettingsStore.getState().setAllSpaces(false);
                   void useBucketStore
                     .getState()
                     .switchSpace(target)
-                    .catch(() => {}),
+                    .catch(() => {});
+                },
               },
             ]
           : undefined

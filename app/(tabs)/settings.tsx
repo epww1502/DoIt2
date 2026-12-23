@@ -51,6 +51,7 @@ import {
 } from '@/lib/push';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import { type PickStyle, useSettingsStore } from '@/store/useSettingsStore';
+import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
@@ -72,9 +73,12 @@ export default function SettingsScreen() {
   const { mode, setMode } = useThemeMode();
   const pickStyle = useSettingsStore((s) => s.pickStyle);
   const setPickStyle = useSettingsStore((s) => s.setPickStyle);
+  const weatherScene = useSettingsStore((s) => s.weatherScene);
+  const setWeatherScene = useSettingsStore((s) => s.setWeatherScene);
   const haptics = useSettingsStore((s) => s.haptics);
   const setHaptics = useSettingsStore((s) => s.setHaptics);
   const tabBarSpace = useTabBarSpace();
+  const tabBarScroll = useTabBarScroll();
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -84,6 +88,7 @@ export default function SettingsScreen() {
         right={<AdminButton />}
       />
       <ScrollView
+        {...tabBarScroll}
         contentContainerClassName="gap-4 px-5 pt-3"
         contentContainerStyle={{ paddingBottom: tabBarSpace + 24 }}
       >
@@ -157,6 +162,13 @@ export default function SettingsScreen() {
                 onChange={setPickStyle}
               />
             </View>
+            <Separator />
+            <ToggleRow
+              title="눈·비 오는 날 배경"
+              description="눈이나 비가 오면 강아지가 나와서 뛰어놀아요"
+              value={weatherScene}
+              onChange={setWeatherScene}
+            />
             <Separator />
             <ToggleRow
               title="진동"

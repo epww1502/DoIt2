@@ -22,6 +22,8 @@ import { ItemPhotosField } from '@/components/bucket/ItemPhotosField';
 import { LinksField } from '@/components/bucket/LinksField';
 import { MAX_TODOS, TodoListField } from '@/components/bucket/TodoListField';
 import { PlaceField } from '@/components/bucket/PlaceField';
+import { PERSONAL } from '@/components/space/SpaceSwitcher';
+import { enterSpaceOf, useAllSpacesOn } from '@/hooks/useAllSpaces';
 import { useKeyboardAwareForm } from '@/hooks/useKeyboardHeight';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { findDuplicate } from '@/lib/bucket/duplicate';
@@ -48,6 +50,7 @@ import {
 import { KIND_ICON } from '@/components/bucket/kindIcons';
 import type { SegmentedOption } from '@/components/atoms/Segmented';
 import { useBucketItem, useBucketStore } from '@/store/useBucketStore';
+import { useSpaceStore } from '@/store/useSpaceStore';
 import { usePlacePickStore } from '@/store/usePlacePickStore';
 import { ensureReminderPermission } from '@/lib/reminders';
 import { fillFromTitle } from '@/lib/ai';
@@ -104,6 +107,10 @@ export default function BucketFormScreen() {
   const { keyboardHeight, scrollRef, onScroll, ensureFocusedVisible } =
     useKeyboardAwareForm();
   const editing = useBucketItem(id);
+  // 전체 보기에서는 지금 공간이 화면에 안 보이니, 어디에 담기는지 보여주고 바꿀 수 있게 한다
+  const showTarget = useAllSpacesOn() && !id;
+  const targetId = useBucketStore((state) => state.spaceId);
+  const spaces = useSpaceStore((state) => state.spaces);
   const addItem = useBucketStore((state) => state.addItem);
   const updateItem = useBucketStore((state) => state.updateItem);
 
@@ -472,6 +479,25 @@ export default function BucketFormScreen() {
           contentContainerClassName="gap-6 px-5 pb-8 pt-2"
           keyboardShouldPersistTaps="handled"
         >
+          {showTarget ? (
+            <View>
+              <FieldLabel>담을 공간</FieldLabel>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerClassName="gap-2"
+              >
+                {[...spaces, { id: null, name: PERSONAL.name }].map((s) => (
+                  <Chip
+                    key={s.id ?? 'local'}
+                    label={s.name}
+                    selected={s.id === targetId}
+                    onPress={() => enterSpaceOf(s.id)}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
           <Segmented
             options={KIND_OPTIONS}
             value={kind}

@@ -15,6 +15,7 @@ export { IconCircle } from './IconCircle';
 export { NavBar } from './NavBar';
 export { Segmented } from './Segmented';
 export { Separator } from './Separator';
+export { StepSlider } from './StepSlider';
 export { Skeleton } from './Skeleton';
 export { Text } from './Text';
 export { TextField } from './TextField';

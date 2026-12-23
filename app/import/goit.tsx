@@ -38,6 +38,7 @@ import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { GoitNotFoundError, loadGoitTrip } from '@/lib/supabase/goit';
 import { cn } from '@/lib/utils';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
 /** 고잇투 링크로 앱을 켰으면 돌아갈 화면이 없어서 첫 화면으로 간다 */
@@ -285,11 +286,13 @@ function SaveTrip({
               { text: '닫기', style: 'cancel' },
               {
                 text: '보러 가기',
-                onPress: () =>
+                onPress: () => {
+                  useSettingsStore.getState().setAllSpaces(false);
                   void useBucketStore
                     .getState()
                     .switchSpace(target)
-                    .catch(() => {}),
+                    .catch(() => {});
+                },
               },
             ]
           : undefined

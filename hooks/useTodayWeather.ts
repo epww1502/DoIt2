@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
+import { create } from 'zustand';
 
 import { isNetworkError } from '@/lib/connection';
 import { reportError } from '@/lib/errorReport';
@@ -139,71 +140,83 @@ async function loadWeather(
   }
 }
 
+/** 화면끼리 같이 쓰는 날씨. 탭마다 위치와 날씨를 따로 묻지 않게 한 곳에 둔다 */
+const useWeather = create<{ state: WeatherState }>(() => ({
+  state: { status: 'loading' },
+}));
+const setState = (state: WeatherState) => useWeather.setState({ state });
+
+/** 마지막으로 날씨를 받은(받으려 한) 시각 */
+let loadedAt = 0;
+/** 날씨를 받는 중인 요청 수 */
+let loading = 0;
+/** '날씨 켜기'를 눌러 권한을 묻고 날씨를 받는 중 */
+let asking = false;
+
+/**
+ * 날씨를 받아서 바꾼다 (받는 동안은 지금 보이는 날씨를 그대로 둔다).
+ * 이미 날씨가 보이는데 이번에 실패하면 예전 날씨를 그대로 둔다.
+ */
+async function fetchAndApply(ask = false) {
+  loadedAt = Date.now();
+  loading += 1;
+  try {
+    const next = await loadWeather(ask, () => {
+      // 막 허용했으면 위치를 찾는 동안 '확인하고 있어요'로 바꿔 눌린 걸 알려준다
+      const { status } = useWeather.getState().state;
+      if (status === 'ask' || status === 'denied')
+        setState({ status: 'loading' });
+    });
+    if (
+      next.status === 'error' &&
+      useWeather.getState().state.status === 'ready'
+    )
+      return;
+    setState(next);
+  } finally {
+    loading -= 1;
+  }
+}
+
+const isStale = () => Date.now() - loadedAt > WEATHER_STALE_MS;
+
+/** '다시 시도' 버튼: 불러오는 중으로 바꾸고 다시 받는다 */
+function reload() {
+  setState({ status: 'loading' });
+  void fetchAndApply();
+}
+
+/** '날씨 켜기' 버튼: 이때만 위치 권한을 묻는다 */
+function turnOn() {
+  if (asking) return;
+  asking = true;
+  void fetchAndApply(true).finally(() => {
+    asking = false;
+  });
+}
+
 /**
  * 지금 위치의 오늘 날씨. 위치 권한이 없으면 'ask'나 'denied' (저절로 묻지는 않는다).
- * 화면이 처음 열릴 때 받고, 앱으로 돌아왔을 때 30분이 지났거나
+ * 이 훅을 쓰는 화면이 처음 열릴 때 받고, 앱으로 돌아왔을 때 30분이 지났거나
  * 지난번에 못 받았으면(권한 거부·오류) 다시 받는다.
  */
 export function useTodayWeather() {
-  const [state, setState] = useState<WeatherState>({ status: 'loading' });
-  /** 마지막으로 날씨를 받은(받으려 한) 시각 */
-  const loadedAt = useRef(0);
-  /** '날씨 켜기'를 눌러 권한을 묻고 날씨를 받는 중 */
-  const asking = useRef(false);
-  // 앱 복귀 이벤트에서 지금 상태를 보려고 따로 들고 있는다
-  const stateRef = useRef(state);
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
-
-  /**
-   * 날씨를 받아서 바꾼다 (받는 동안은 지금 보이는 날씨를 그대로 둔다).
-   * 이미 날씨가 보이는데 이번에 실패하면 예전 날씨를 그대로 둔다.
-   */
-  const fetchAndApply = useCallback(async (ask = false) => {
-    loadedAt.current = Date.now();
-    const next = await loadWeather(ask, () =>
-      // 막 허용했으면 위치를 찾는 동안 '확인하고 있어요'로 바꿔 눌린 걸 알려준다
-      setState((prev) =>
-        prev.status === 'ask' || prev.status === 'denied'
-          ? { status: 'loading' }
-          : prev
-      )
-    );
-    if (next.status === 'error' && stateRef.current.status === 'ready') return;
-    setState(next);
-  }, []);
+  const state = useWeather((s) => s.state);
 
   useEffect(() => {
-    void fetchAndApply();
+    if (loading === 0 && isStale()) void fetchAndApply();
 
     const sub = AppState.addEventListener('change', (appState) => {
       // 권한 창이 닫힐 때도 여기로 온다. 묻는 중이면 그쪽이 이어서 받는다
-      if (appState !== 'active' || asking.current) return;
+      // 여러 화면이 쓰고 있어도 한 번만 받는다
+      if (appState !== 'active' || asking || loading > 0) return;
+      const { status } = useWeather.getState().state;
       const failed =
-        stateRef.current.status === 'ask' ||
-        stateRef.current.status === 'denied' ||
-        stateRef.current.status === 'error';
-      const stale = Date.now() - loadedAt.current > WEATHER_STALE_MS;
-      if (failed || stale) void fetchAndApply();
+        status === 'ask' || status === 'denied' || status === 'error';
+      if (failed || isStale()) void fetchAndApply();
     });
     return () => sub.remove();
-  }, [fetchAndApply]);
-
-  // '다시 시도' 버튼: 불러오는 중으로 바꾸고 다시 받는다
-  const reload = useCallback(() => {
-    setState({ status: 'loading' });
-    void fetchAndApply();
-  }, [fetchAndApply]);
-
-  // '날씨 켜기' 버튼: 이때만 위치 권한을 묻는다
-  const turnOn = useCallback(() => {
-    if (asking.current) return;
-    asking.current = true;
-    void fetchAndApply(true).finally(() => {
-      asking.current = false;
-    });
-  }, [fetchAndApply]);
+  }, []);
 
   return { state, reload, turnOn };
 }

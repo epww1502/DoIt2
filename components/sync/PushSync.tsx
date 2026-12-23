@@ -49,7 +49,11 @@ export async function openFromNotification(data: PushData) {
       .catch(() => {});
   }
   if (itemId) {
-    router.push({ pathname: '/item/[id]', params: { id: itemId } });
+    router.push({
+      pathname: '/item/[id]',
+      // 날짜를 묻는 알림이면 되는 날 고르는 창까지 연다
+      params: data.pickDates ? { id: itemId, pick: '1' } : { id: itemId },
+    });
   } else {
     router.navigate('/');
   }

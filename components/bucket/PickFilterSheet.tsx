@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppSwitch, Segmented, Text } from '@/components/atoms';
+import { AppSwitch, Segmented, StepSlider, Text } from '@/components/atoms';
+import type { MyPosition } from '@/hooks/useMyPosition';
+import { DISTANCE_STEPS } from '@/lib/bucket/distance';
 import type { BucketSetting } from '@/lib/bucket/types';
 
 import { StarRating } from './StarRating';
@@ -17,20 +19,35 @@ export type PickFilter = {
   minRating: number;
   /** 비 오는 곳의 실외도 뽑기 */
   includeOutdoor: boolean;
+  /** 내 위치에서 이 거리(km) 안만. null이면 전체 */
+  maxKm: number | null;
+  /** 거리를 고를 때 장소를 안 정한 것도 뽑기 */
+  includeNoPlace: boolean;
 };
+
+export const maxKmLabel = (maxKm: number | null) =>
+  maxKm === null ? '전체' : `${maxKm}km 안`;
 
 /** 기본값과 다른 조건 수 (필터 버튼 배지) */
 export function activePickFilterCount(f: PickFilter) {
   return (
     (f.setting !== 'all' ? 1 : 0) +
     (f.includeDone ? 1 : 0) +
-    (f.includeOutdoor ? 1 : 0)
+    (f.includeOutdoor ? 1 : 0) +
+    (f.maxKm !== null ? 1 : 0)
   );
 }
 
 /** 켜진 조건을 한 줄로 ("실내 · 해본 것도 (4점 이상)") */
 export function pickFilterSummary(f: PickFilter) {
   const parts: string[] = [];
+  if (f.maxKm !== null) {
+    parts.push(
+      f.includeNoPlace
+        ? maxKmLabel(f.maxKm)
+        : `${maxKmLabel(f.maxKm)} (장소 있는 것만)`
+    );
+  }
   if (f.setting !== 'all')
     parts.push(f.setting === 'indoor' ? '실내만' : '실외만');
   if (f.includeDone) {
@@ -53,6 +70,8 @@ const DEFAULT: PickFilter = {
   includeDone: false,
   minRating: 1,
   includeOutdoor: false,
+  maxKm: null,
+  includeNoPlace: true,
 };
 
 type PickFilterSheetProps = {
@@ -60,6 +79,14 @@ type PickFilterSheetProps = {
   value: PickFilter;
   /** 오늘 비 때문에 뺄 실외가 있을 때만 '비 와도 실외 포함'을 보여준다 */
   rainMatters: boolean;
+  /** 거리를 잴 내 위치 */
+  position: MyPosition;
+  /** 위치 권한을 묻고 내 위치를 찾는다 */
+  onLocate: () => void;
+  /** 이 조건이면 몇 개 중에서 뽑는지 */
+  countOf: (filter: PickFilter) => number;
+  /** 장소를 안 정해서 거리를 못 재는 항목 수 */
+  noPlaceCount: number;
   onApply: (next: PickFilter) => void;
   onClose: () => void;
 };
@@ -84,6 +111,10 @@ export function PickFilterSheet(props: PickFilterSheetProps) {
 function SheetBody({
   value,
   rainMatters,
+  position,
+  onLocate,
+  countOf,
+  noPlaceCount,
   onApply,
   onClose,
 }: PickFilterSheetProps) {
@@ -91,6 +122,7 @@ function SheetBody({
   const [draft, setDraft] = useState<PickFilter>(value);
   const patch = (next: Partial<PickFilter>) =>
     setDraft((d) => ({ ...d, ...next }));
+  const count = countOf(draft);
 
   return (
     <View className="flex-1 justify-end">
@@ -119,6 +151,52 @@ function SheetBody({
                 value={draft.setting}
                 onChange={(setting) => patch({ setting })}
               />
+            </View>
+
+            <View className="gap-1">
+              <View className="flex-row items-center justify-between">
+                <Text weight="600" size={14} className="text-muted-foreground">
+                  거리
+                </Text>
+                {/* 글이 바뀔 때 폭이 예전 그대로라 잘리지 않게 남는 자리를 다 쓴다 */}
+                <Text
+                  weight="700"
+                  size={15}
+                  className="flex-1 text-right text-primary"
+                >
+                  {maxKmLabel(draft.maxKm)}
+                </Text>
+              </View>
+              <StepSlider
+                count={DISTANCE_STEPS.length}
+                value={DISTANCE_STEPS.indexOf(draft.maxKm)}
+                onChange={(i) => patch({ maxKm: DISTANCE_STEPS[i] })}
+                accessibilityLabel="내 위치에서 거리"
+                valueText={maxKmLabel(draft.maxKm)}
+                disabled={!position.here}
+              />
+              {position.here ? (
+                <View className="flex-row justify-between px-1">
+                  <Text variant="muted" size={12}>
+                    1km
+                  </Text>
+                  <Text variant="muted" size={12}>
+                    전체
+                  </Text>
+                </View>
+              ) : (
+                <LocationNotice position={position} onLocate={onLocate} />
+              )}
+              {position.here && draft.maxKm !== null && noPlaceCount > 0 ? (
+                <View className="mt-3">
+                  <SwitchRow
+                    title="장소 없는 것도 포함"
+                    description={`장소를 안 정해서 거리를 모르는 것 ${noPlaceCount}개`}
+                    value={draft.includeNoPlace}
+                    onChange={(includeNoPlace) => patch({ includeNoPlace })}
+                  />
+                </View>
+              ) : null}
             </View>
 
             <View className="gap-3">
@@ -173,12 +251,55 @@ function SheetBody({
               className="h-12 flex-1 items-center justify-center rounded-xl bg-primary active:opacity-70"
             >
               <Text weight="600" size={15} className="text-primary-foreground">
-                적용하기
+                {`적용하기 · ${count}개`}
               </Text>
             </Pressable>
           </View>
         </View>
       </SheetPanel>
+    </View>
+  );
+}
+
+/** 내 위치를 아직 모를 때 조절바 아래: 왜 필요한지와 켜는 버튼 */
+function LocationNotice({
+  position,
+  onLocate,
+}: {
+  position: MyPosition;
+  onLocate: () => void;
+}) {
+  const { status } = position;
+  if (status === 'loading' || status === 'idle') {
+    return (
+      <Text variant="muted" size={12}>
+        내 위치를 찾고 있어요…
+      </Text>
+    );
+  }
+  const [message, label] =
+    status === 'denied'
+      ? ['위치 권한이 없어요', '설정 열기']
+      : status === 'error'
+        ? ['내 위치를 찾지 못했어요', '다시 시도']
+        : ['가까운 것만 뽑으려면 위치가 필요해요', '위치 켜기'];
+  return (
+    <View className="flex-row items-center justify-between gap-3">
+      <Text variant="muted" size={12} className="shrink">
+        {message}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={8}
+        onPress={() =>
+          status === 'denied' ? void Linking.openSettings() : onLocate()
+        }
+        className="active:opacity-60"
+      >
+        <Text weight="600" size={13} className="text-primary">
+          {label}
+        </Text>
+      </Pressable>
     </View>
   );
 }

@@ -8,7 +8,14 @@ import type { Upcoming } from '@/lib/bucket/upcoming';
 import { goalDday } from './goalDday';
 
 /** 버킷리스트 맨 위: 다가오는 일정 한 줄 (누르면 날짜순 모아보기로) */
-export function UpcomingCard({ upcoming }: { upcoming: Upcoming }) {
+export function UpcomingCard({
+  upcoming,
+  note,
+}: {
+  upcoming: Upcoming;
+  /** 가까운 일정 대신 보여줄 말 (전체 보기: 겹치는 날) */
+  note?: string;
+}) {
   if (upcoming.total === 0) return null;
   const { next, overdue } = upcoming;
   const detail = next
@@ -27,8 +34,10 @@ export function UpcomingCard({ upcoming }: { upcoming: Upcoming }) {
           다가오는 일정 · {upcoming.total}
         </Text>
         <Text variant="muted" size={12} numberOfLines={1}>
-          {detail}
-          {next && overdue.length > 0 ? ` · 지난 것 ${overdue.length}개` : ''}
+          {note ?? detail}
+          {(note || next) && overdue.length > 0
+            ? ` · 지난 것 ${overdue.length}개`
+            : ''}
         </Text>
       </View>
       <Icon as={ChevronRight} size={16} className="text-muted-foreground" />

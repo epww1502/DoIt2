@@ -8,6 +8,7 @@ import { Button, NavBar, Text, TextField } from '@/components/atoms';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { useBucketStore } from '@/store/useBucketStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
 /** 계정 코드 글자 수 (대시 빼고) */
@@ -36,6 +37,7 @@ export default function RestoreAccountScreen() {
     setError(null);
     try {
       await restoreAccount(code);
+      useSettingsStore.getState().setAllSpaces(false);
       if (useSpaceStore.getState().status === 'error') {
         // 계정은 불러왔지만 공간 목록을 아직 못 받았다
         await useBucketStore.getState().switchSpace(null);
