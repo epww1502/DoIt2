@@ -1,10 +1,11 @@
+import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
-import { Button, Text } from '@/components/atoms';
+import { Button, IconCircle, Text } from '@/components/atoms';
 
 type EmptyStateProps = {
   /** 없으면 아이콘 없이 글자만 */
-  emoji?: string;
+  icon?: LucideIcon;
   title: string;
   description: string;
   actionLabel?: string;
@@ -18,7 +19,7 @@ type EmptyStateProps = {
 };
 
 export function EmptyState({
-  emoji,
+  icon,
   title,
   description,
   actionLabel,
@@ -30,8 +31,8 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <View className="flex-1 items-center justify-center gap-2 px-8 py-16">
-      {emoji ? <Text size={48}>{emoji}</Text> : null}
-      <Text weight="700" size={18} className={emoji ? 'mt-2' : undefined}>
+      {icon ? <IconCircle icon={icon} /> : null}
+      <Text weight="700" size={18} className={icon ? 'mt-2' : undefined}>
         {title}
       </Text>
       <Text variant="muted" className="text-center">

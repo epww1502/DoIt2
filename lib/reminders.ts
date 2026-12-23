@@ -32,6 +32,14 @@ export async function ensureReminderPermission(ask: boolean) {
   return (await Notifications.requestPermissionsAsync()).granted;
 }
 
+/** 알림 권한이 없지만 물어볼 수는 있는지 (이미 거절했거나 알림을 못 쓰는 앱이면 false) */
+export async function canAskReminderPermission() {
+  if (!isPushSupported()) return false;
+  const Notifications = await loadNotifications();
+  const current = await Notifications.getPermissionsAsync();
+  return !current.granted && current.canAskAgain;
+}
+
 async function ensureChannel() {
   if (Platform.OS !== 'android') return;
   const Notifications = await loadNotifications();

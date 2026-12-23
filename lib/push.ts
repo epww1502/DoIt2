@@ -142,6 +142,17 @@ export type PushData = {
   screen?: string | null;
 };
 
+/** 꺼져 있던 앱을 알림을 눌러 켰는지 (onNotificationOpen이 처리하기 전까지) */
+export async function openedFromNotification() {
+  if (!isPushSupported()) return false;
+  try {
+    const Notifications = await loadNotifications();
+    return (await Notifications.getLastNotificationResponseAsync()) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 알림을 누르면 부를 함수를 건다. 앱이 꺼져 있다가 알림으로 켜진 경우도 처리한다.
  * 돌려준 함수를 부르면 해제된다.

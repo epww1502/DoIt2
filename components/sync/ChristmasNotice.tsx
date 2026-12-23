@@ -11,6 +11,7 @@ import {
   openedForSomething,
 } from '@/lib/christmas';
 import { showAlert, useDialogStore } from '@/lib/dialog';
+import { trackStep } from '@/lib/steps';
 import { useBucketStore, useBucketStoreHydrated } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -92,6 +93,7 @@ export function ChristmasNotice() {
         useSettingsStore
           .getState()
           .hideHomeCard(christmasNoticeKey(new Date()));
+      trackStep('season_notice', 'shown');
       showAlert(
         '이번 크리스마스, 뭐 할지 정했어요?',
         '혼자여도, 함께여도 좋은\n크리스마스 추천을 모아 뒀어요.',
@@ -100,13 +102,21 @@ export function ChristmasNotice() {
             text: '보러 가기',
             onPress: () => {
               close();
+              trackStep('season_notice', 'open');
               router.push({
                 pathname: '/item/ai',
                 params: { mode: 'suggest', season: '1' },
               });
             },
           },
-          { text: '닫기', style: 'cancel', onPress: close },
+          {
+            text: '닫기',
+            style: 'cancel',
+            onPress: () => {
+              close();
+              trackStep('season_notice', 'close');
+            },
+          },
         ],
         { christmas: true }
       );

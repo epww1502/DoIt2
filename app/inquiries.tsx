@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { Inbox } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -52,7 +53,7 @@ function InquiryList({ onRetry }: { onRetry: () => void }) {
         <ErrorState title="문의를 불러오지 못했어요" onRetry={onRetry} />
       ) : state.data.length === 0 ? (
         <EmptyState
-          emoji="📭"
+          icon={Inbox}
           title="아직 받은 문의가 없어요"
           description="도움말의 문의하기로 누가 보내면 여기에 모여요."
         />

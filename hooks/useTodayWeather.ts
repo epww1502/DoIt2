@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 
 import { isNetworkError } from '@/lib/connection';
 import { reportError } from '@/lib/errorReport';
+import { locationStep } from '@/lib/locationPermission';
 import {
   fetchTodayWeather,
   type LatLng,
@@ -31,6 +32,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number) {
 
 export type WeatherState =
   | { status: 'loading' }
+  /** 아직 위치를 물어보지 않았다 (버튼을 누르면 묻는다) */
+  | { status: 'ask' }
   | { status: 'denied' }
   /** reason: 내 위치를 못 찾았는지(location), 날씨를 못 받았는지(weather) */
   | { status: 'error'; reason: 'location' | 'weather' }
@@ -97,16 +100,26 @@ async function findPosition(): Promise<LatLng | null> {
   return null;
 }
 
-/** 위치 권한 → 현재 위치 → 오늘 날씨 */
-async function loadWeather(): Promise<WeatherState> {
-  let granted = false;
+/**
+ * 위치 권한 → 현재 위치 → 오늘 날씨.
+ * ask일 때만 권한을 묻는다. 아니면 묻지 않고 'ask' 상태로 둔다 (이유를 알기 전에 창이 뜨지 않게).
+ */
+async function loadWeather(
+  ask: boolean,
+  onGranted: () => void
+): Promise<WeatherState> {
+  let step: ReturnType<typeof locationStep>;
   try {
-    ({ granted } = await Location.requestForegroundPermissionsAsync());
+    step = locationStep(await Location.getForegroundPermissionsAsync());
+    if (step === 'ask' && ask) {
+      step = locationStep(await Location.requestForegroundPermissionsAsync());
+    }
   } catch (e) {
     void reportError('alert', e, '오늘 날씨: 위치 권한');
     return { status: 'error', reason: 'location' };
   }
-  if (!granted) return { status: 'denied' };
+  if (step !== 'go') return { status: step };
+  onGranted();
 
   const position = await findPosition();
   if (!position) return { status: 'error', reason: 'location' };
@@ -127,7 +140,7 @@ async function loadWeather(): Promise<WeatherState> {
 }
 
 /**
- * 지금 위치의 오늘 날씨. 위치 권한이 없으면 'denied'.
+ * 지금 위치의 오늘 날씨. 위치 권한이 없으면 'ask'나 'denied' (저절로 묻지는 않는다).
  * 화면이 처음 열릴 때 받고, 앱으로 돌아왔을 때 30분이 지났거나
  * 지난번에 못 받았으면(권한 거부·오류) 다시 받는다.
  */
@@ -135,6 +148,8 @@ export function useTodayWeather() {
   const [state, setState] = useState<WeatherState>({ status: 'loading' });
   /** 마지막으로 날씨를 받은(받으려 한) 시각 */
   const loadedAt = useRef(0);
+  /** '날씨 켜기'를 눌러 권한을 묻고 날씨를 받는 중 */
+  const asking = useRef(false);
   // 앱 복귀 이벤트에서 지금 상태를 보려고 따로 들고 있는다
   const stateRef = useRef(state);
   useEffect(() => {
@@ -145,9 +160,16 @@ export function useTodayWeather() {
    * 날씨를 받아서 바꾼다 (받는 동안은 지금 보이는 날씨를 그대로 둔다).
    * 이미 날씨가 보이는데 이번에 실패하면 예전 날씨를 그대로 둔다.
    */
-  const fetchAndApply = useCallback(async () => {
+  const fetchAndApply = useCallback(async (ask = false) => {
     loadedAt.current = Date.now();
-    const next = await loadWeather();
+    const next = await loadWeather(ask, () =>
+      // 막 허용했으면 위치를 찾는 동안 '확인하고 있어요'로 바꿔 눌린 걸 알려준다
+      setState((prev) =>
+        prev.status === 'ask' || prev.status === 'denied'
+          ? { status: 'loading' }
+          : prev
+      )
+    );
     if (next.status === 'error' && stateRef.current.status === 'ready') return;
     setState(next);
   }, []);
@@ -156,8 +178,10 @@ export function useTodayWeather() {
     void fetchAndApply();
 
     const sub = AppState.addEventListener('change', (appState) => {
-      if (appState !== 'active') return;
+      // 권한 창이 닫힐 때도 여기로 온다. 묻는 중이면 그쪽이 이어서 받는다
+      if (appState !== 'active' || asking.current) return;
       const failed =
+        stateRef.current.status === 'ask' ||
         stateRef.current.status === 'denied' ||
         stateRef.current.status === 'error';
       const stale = Date.now() - loadedAt.current > WEATHER_STALE_MS;
@@ -172,5 +196,14 @@ export function useTodayWeather() {
     void fetchAndApply();
   }, [fetchAndApply]);
 
-  return { state, reload };
+  // '날씨 켜기' 버튼: 이때만 위치 권한을 묻는다
+  const turnOn = useCallback(() => {
+    if (asking.current) return;
+    asking.current = true;
+    void fetchAndApply(true).finally(() => {
+      asking.current = false;
+    });
+  }, [fetchAndApply]);
+
+  return { state, reload, turnOn };
 }

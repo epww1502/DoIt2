@@ -40,6 +40,7 @@ import { errorMessage } from '@/lib/errors';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { searchKakaoPlaces } from '@/lib/kakao';
 import { cn } from '@/lib/utils';
+import { trackStep } from '@/lib/steps';
 import { useBucketStore } from '@/store/useBucketStore';
 
 const MAX_TEXT = 500;
@@ -261,6 +262,10 @@ export default function AiAddScreen() {
       )
     );
     addItems(picked.map((d, i) => suggestionToInput(d, places[i], newTodoId)));
+    const fromSeasons = seasonItems.filter((d) =>
+      seasonSelected.has(d.title)
+    ).length;
+    if (fromSeasons > 0) trackStep('season_added', `${fromSeasons}`);
     hapticSuccess();
     router.back();
     showAlert(`${picked.length}개를 담았어요`);

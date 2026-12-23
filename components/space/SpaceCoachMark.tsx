@@ -1,6 +1,14 @@
-import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { Text } from '@/components/atoms';
+import { usePrimaryColor } from '@/store/useSettingsStore';
 
 export type TargetRect = {
   x: number;
@@ -10,7 +18,7 @@ export type TargetRect = {
 };
 
 type SpaceCoachMarkProps = {
-  /** 비춰 줄 곳 (화면 기준 위치). 공간 바꾸기 버튼 */
+  /** 비춰 줄 곳 (앱 화면 맨 위부터 잰 위치). 공간 바꾸기 버튼 */
   target: TargetRect;
   /** 함께 쓰는 중인지 (알려 주는 말이 달라진다) */
   together: boolean;
@@ -18,12 +26,11 @@ type SpaceCoachMarkProps = {
 };
 
 /** 비추는 칸을 버튼보다 조금 넉넉하게 */
-const PAD = 6;
-const DIM = 'rgba(0,0,0,0.6)';
+const PAD = 4;
 
 /**
  * 시작 화면을 마친 뒤 한 번, 공간 바꾸기 버튼만 밝게 남기고 "여기서 추가할 수 있어요"를 알려 준다.
- * 버튼 둘레를 어두운 네 칸으로 덮어서 버튼 자리만 뚫려 보이게 한다. 어디를 눌러도 닫힌다.
+ * 어두운 막에 버튼과 같은 둥근 모양을 뚫는다. 어디를 눌러도 닫힌다.
  */
 export function SpaceCoachMark({
   target,
@@ -31,10 +38,14 @@ export function SpaceCoachMark({
   onClose,
 }: SpaceCoachMarkProps) {
   const { width, height } = useWindowDimensions();
+  const primary = usePrimaryColor();
   const left = Math.max(target.x - PAD, 0);
   const top = Math.max(target.y - PAD, 0);
   const right = Math.min(target.x + target.width + PAD, width);
   const bottom = Math.min(target.y + target.height + PAD, height);
+  // 버튼(rounded-full)처럼 양 끝이 반원인 알약 모양
+  const r = (bottom - top) / 2;
+  const hole = `M${left + r} ${top}H${right - r}A${r} ${r} 0 0 1 ${right - r} ${bottom}H${left + r}A${r} ${r} 0 0 1 ${left + r} ${top}Z`;
 
   return (
     <Modal
@@ -51,59 +62,16 @@ export function SpaceCoachMark({
         onPress={onClose}
         className="flex-1"
       >
-        {/* 위 · 왼쪽 · 오른쪽 · 아래 */}
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: 0,
-            height: top,
-            backgroundColor: DIM,
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            top,
-            width: left,
-            height: bottom - top,
-            backgroundColor: DIM,
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            left: right,
-            right: 0,
-            top,
-            height: bottom - top,
-            backgroundColor: DIM,
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: bottom,
-            bottom: 0,
-            backgroundColor: DIM,
-          }}
-        />
-        {/* 뚫린 자리의 테두리 */}
-        <View
-          pointerEvents="none"
-          className="rounded-lg border-2 border-primary"
-          style={{
-            position: 'absolute',
-            left,
-            top,
-            width: right - left,
-            height: bottom - top,
-          }}
-        />
+        {/* 화면 전체를 덮고 버튼 모양만 뚫는다 (evenodd: 겹친 안쪽은 칠하지 않는다) */}
+        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Path
+            d={`M0 0H${width}V${height * 2}H0Z ${hole}`}
+            fill="#000"
+            fillOpacity={0.6}
+            fillRule="evenodd"
+          />
+          <Path d={hole} fill="none" stroke={primary} strokeWidth={2} />
+        </Svg>
         {/* 말풍선: 버튼 바로 아래, 오른쪽에 맞춘다 */}
         <View
           pointerEvents="none"

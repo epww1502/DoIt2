@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ImagePlus,
+  SearchX,
   X,
 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
@@ -134,7 +135,7 @@ export default function RecordFormScreen() {
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar />
         <EmptyState
-          emoji="🫥"
+          icon={SearchX}
           title="찾을 수 없어요"
           description="이미 지운 항목일 수 있어요."
         />

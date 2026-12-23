@@ -2,6 +2,8 @@ import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { openedFromNotification } from '@/lib/push';
+
 /** 새 업데이트가 있는지 묻는 데 기다리는 시간 */
 const CHECK_TIMEOUT_MS = 4000;
 /** 켤 때: 새 업데이트를 받는 데 기다리는 시간 (넘으면 이번엔 지금 버전으로 켜고, 다 받으면 아래 띠로 알린다) */
@@ -58,7 +60,11 @@ export function useStartupUpdate() {
   useEffect(() => {
     if (skip) return;
     let cancelled = false;
-    void applyUpdate(STARTUP_FETCH_TIMEOUT_MS).finally(() => {
+    void (async () => {
+      // 알림을 눌러 켰으면 볼 것이 있어서 온 것이라 기다리게 하지 않는다. 받아 두기만 하고 띠로 알린다
+      if (await openedFromNotification()) void applyUpdate();
+      else await applyUpdate(STARTUP_FETCH_TIMEOUT_MS);
+    })().finally(() => {
       if (!cancelled) setDone(true);
     });
     return () => {

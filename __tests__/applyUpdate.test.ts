@@ -11,6 +11,8 @@ jest.mock('expo-updates', () => ({
   isEnabled: true,
 }));
 
+jest.mock('@/lib/push', () => ({ openedFromNotification: jest.fn() }));
+
 /** ms 뒤에 value로 끝나는 약속 */
 const after = <T>(ms: number, value: T) =>
   new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));

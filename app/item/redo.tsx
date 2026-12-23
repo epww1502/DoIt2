@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
-import { Check } from 'lucide-react-native';
+import { Check, Footprints } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -110,7 +110,7 @@ export default function RedoScreen() {
       />
       {done.length === 0 ? (
         <EmptyState
-          emoji="👣"
+          icon={Footprints}
           title="아직 해본 게 없어요"
           description={`${together ? '함께한 ' : ''}기록이 생기면 여기서 다시 담을 수 있어요.`}
         />
