@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
+import { CalendarDays } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
@@ -7,7 +8,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 
-import { NavBar, Text } from '@/components/atoms';
+import { Icon, NavBar, Text } from '@/components/atoms';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
@@ -18,6 +19,7 @@ import { goalEnd } from '@/lib/bucket/calendarEvent';
 import type { BucketItem } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
+import { weatherIcon } from '@/constants/weatherIcon';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
 
@@ -58,7 +60,7 @@ export default function UpcomingScreen() {
           <SyncEmpty sync={sync} />
         ) : (
           <EmptyState
-            emoji="🗓️"
+            icon={CalendarDays}
             title="아직 잡힌 일정이 없어요"
             description="항목에 목표 날짜를 정하면 여기에 날짜순으로 모여요."
           />
@@ -162,9 +164,16 @@ function UpcomingRow({
             {goalDday(item.goal!.date)}
           </Text>
           {first ? (
-            <Text size={12} className="text-muted-foreground">
-              {first.emoji} {first.max}° / {first.min}°
-            </Text>
+            <View className="flex-row items-center gap-1">
+              <Icon
+                as={weatherIcon(first.emoji)}
+                size={14}
+                className="text-primary"
+              />
+              <Text size={12} className="text-muted-foreground">
+                {first.max}° / {first.min}°
+              </Text>
+            </View>
           ) : null}
         </View>
       </View>

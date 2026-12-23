@@ -14,28 +14,38 @@ export async function openFromNotification(data: PushData) {
     router.push('/admin');
     return;
   }
-  // 꺼져 있던 앱을 알림으로 켰으면 공간 목록을 아직 못 받았다. 그대로 판단하면 공간을 바꾸지 않고
-  // 항목 화면만 열어서, 다른 공간의 항목은 '찾을 수 없어요'가 된다
-  if (spaceId) await spacesSettled();
-  if (
-    spaceId &&
-    useSpaceStore.getState().spaces.some((s) => s.id === spaceId)
-  ) {
-    if (useBucketStore.getState().spaceId !== spaceId) {
-      await useBucketStore
-        .getState()
-        .switchSpace(spaceId)
-        .catch(() => {});
+  // 화면부터 연다. 서버 답을 기다렸다 열면 누르고 몇 초 동안 아무 일도 없는 것처럼 보인다.
+  // 폰에 저장해 둔 항목은 바로 보이고, 없으면 항목 화면이 '불러오고 있어요'를 보여주며 기다린다
+  if (spaceId !== undefined && spaceId !== useBucketStore.getState().spaceId) {
+    // 이 폰에서 본 적 없는 공간이면 내 공간이 맞는지 목록을 받아 확인한다
+    if (spaceId && !(spaceId in useBucketStore.getState().cache)) {
+      await spacesSettled();
+    }
+    const { status, spaces } = useSpaceStore.getState();
+    const mine =
+      spaceId === null
+        ? Boolean(itemId) // '나만 보기' 항목의 알림 (목표 날짜·주말 추천)
+        : spaces.some((s) => s.id === spaceId) ||
+          (status !== 'ready' && spaceId in useBucketStore.getState().cache);
+    if (mine) {
+      // 로그인 전이거나 연결이 안 되면 바꾸기만 한다. 준비되면 SpaceSync가 그 공간 목록을 받는다
+      if (status !== 'ready') useBucketStore.getState().showSpace(spaceId);
+      else
+        void useBucketStore
+          .getState()
+          .switchSpace(spaceId)
+          .catch(() => {});
     }
   } else if (
-    spaceId === null &&
+    spaceId &&
     itemId &&
-    useBucketStore.getState().spaceId !== null
+    useSpaceStore.getState().status === 'ready' &&
+    !useBucketStore.getState().items.some((it) => it.id === itemId)
   ) {
-    // '나만 보기' 항목의 알림 (목표 날짜·주말 추천)
-    await useBucketStore
+    // 방금 누가 담은 항목이라 아직 폰에 없다
+    void useBucketStore
       .getState()
-      .switchSpace(null)
+      .pull()
       .catch(() => {});
   }
   if (itemId) {

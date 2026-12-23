@@ -94,7 +94,11 @@ export default function PickScreen() {
   const [includeOutdoor, setIncludeOutdoor] = useState(false);
   /** 이미 함께한 것도 다시 뽑을지 */
   const [includeDone, setIncludeDone] = useState(false);
-  const { state: weatherState, reload: reloadWeather } = useTodayWeather();
+  const {
+    state: weatherState,
+    reload: reloadWeather,
+    turnOn: turnOnWeather,
+  } = useTodayWeather();
   /** 실내만 / 실외만 뽑기 */
   const [settingFilter, setSettingFilter] =
     useState<PickFilter['setting']>('all');
@@ -258,6 +262,7 @@ export default function PickScreen() {
           <WeatherBanner
             state={weatherState}
             onReload={reloadWeather}
+            onTurnOn={turnOnWeather}
             rainMatters={rainMatters}
             includeOutdoor={includeOutdoor}
             excludedCount={excludedCount}

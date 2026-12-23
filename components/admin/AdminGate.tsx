@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react-native';
 import { router } from 'expo-router';
 import {
   type ReactNode,
@@ -366,7 +367,7 @@ export function AdminGate({
         </View>
       ) : !status.admin ? (
         <EmptyState
-          emoji="🔒"
+          icon={Lock}
           title="관리자만 볼 수 있어요"
           description="이 계정에는 관리자 권한이 없어요."
         />

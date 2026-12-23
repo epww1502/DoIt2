@@ -1,5 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Clock, MapPin, Search } from 'lucide-react-native';
+import {
+  Clock,
+  List,
+  Map as MapIcon,
+  MapPin,
+  Search,
+  SearchX,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -47,9 +55,13 @@ type SearchState =
 type SearchView = 'list' | 'map';
 
 // 지도가 먼저 (처음 열면 지도로)
-const VIEW_OPTIONS: { value: SearchView; label: string }[] = [
-  { value: 'map', label: '🗺️ 지도' },
-  { value: 'list', label: '📋 목록' },
+const VIEW_OPTIONS: {
+  value: SearchView;
+  label: string;
+  icon: LucideIcon;
+}[] = [
+  { value: 'map', label: '지도', icon: MapIcon },
+  { value: 'list', label: '목록', icon: List },
 ];
 
 /** 카카오 장소 검색 (목록/지도). ?q= 로 첫 검색어를 받을 수 있다 */
@@ -153,7 +165,7 @@ export default function SearchPlaceScreen() {
   } else if (!trimmed || state.status === 'idle') {
     empty = (
       <EmptyState
-        emoji="🔎"
+        icon={Search}
         title="가게나 장소 이름을 검색해요"
         description="예) 성수 파스타, 서울숲, 롯데월드"
       />
@@ -176,7 +188,7 @@ export default function SearchPlaceScreen() {
   } else {
     empty = (
       <EmptyState
-        emoji="🫥"
+        icon={SearchX}
         title="검색 결과가 없어요"
         description="다른 이름으로 검색해봐요."
       />

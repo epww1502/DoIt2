@@ -22,6 +22,7 @@ describe('설정 저장', () => {
         'pickTried',
         'pickTipDismissed',
         'recordTipDismissed',
+        'weekendTipDismissed',
         'reviewAsked',
       ])
     );

@@ -7,6 +7,7 @@ import {
   MapPin,
   MoreHorizontal,
   Repeat,
+  SearchX,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
@@ -37,6 +38,7 @@ import {
 import { ItemIcon } from '@/components/bucket/ItemIcon';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { DonePhotoGallery } from '@/components/bucket/DonePhoto';
+import { QuickFill } from '@/components/bucket/QuickFill';
 import { LinkCard } from '@/components/bucket/LinkCard';
 import { RecordAlbum } from '@/components/bucket/RecordAlbum';
 import { TodoChecklist } from '@/components/bucket/TodoChecklist';
@@ -99,7 +101,7 @@ export default function BucketDetailScreen() {
           <SyncEmpty sync={sync} />
         ) : (
           <EmptyState
-            emoji="🫥"
+            icon={SearchX}
             title="찾을 수 없어요"
             description="이미 지운 항목일 수 있어요."
           />
@@ -258,6 +260,9 @@ export default function BucketDetailScreen() {
 
         {/* 시작하기를 눌렀으면 며칠째인지 */}
         <StartedCard item={item} />
+
+        {/* 아직 안 정한 날짜·장소를 바로 넣기 (아직 안 한 것만) */}
+        {!done ? <QuickFill item={item} /> : null}
 
         {/* 할 것 체크리스트 (없으면 '+ 할 것 추가'만) */}
         <TodoChecklist item={item} onRecord={goRecord} />

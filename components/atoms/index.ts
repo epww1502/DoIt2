@@ -11,6 +11,7 @@ export {
 export { Chip } from './Chip';
 export { Fab } from './Fab';
 export { Icon } from './Icon';
+export { IconCircle } from './IconCircle';
 export { NavBar } from './NavBar';
 export { Segmented } from './Segmented';
 export { Separator } from './Separator';

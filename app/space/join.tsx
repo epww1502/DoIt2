@@ -1,9 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Ticket } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, NavBar, Text, TextField } from '@/components/atoms';
+import {
+  Button,
+  IconCircle,
+  NavBar,
+  Text,
+  TextField,
+} from '@/components/atoms';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { enterSpace } from '@/components/space/spaceFlow';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
@@ -86,9 +93,7 @@ export default function JoinSpaceScreen() {
           contentContainerClassName="gap-4 px-5 pb-8 pt-6"
           keyboardShouldPersistTaps="handled"
         >
-          <Text size={48} className="text-center">
-            🎟️
-          </Text>
+          <IconCircle icon={Ticket} />
           <Text weight="700" size={20} className="text-center">
             받은 초대 코드를 넣어주세요
           </Text>

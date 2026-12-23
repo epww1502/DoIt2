@@ -33,6 +33,7 @@ import {
   startBookPdf,
   takeSheet,
 } from '@/lib/yearBookFiles';
+import { trackStep } from '@/lib/steps';
 import { useBucketStore } from '@/store/useBucketStore';
 import { usePrimaryColor } from '@/store/useSettingsStore';
 import { useSpace } from '@/store/useSpaceStore';
@@ -169,6 +170,7 @@ export default function YearBookScreen() {
           );
           return;
         }
+        trackStep('recap_export', 'book_save');
         showAlert(
           files.length > 1
             ? `이미지 ${files.length}장을 앨범에 저장했어요`
@@ -177,12 +179,14 @@ export default function YearBookScreen() {
         );
       } else {
         await shareBookFile(files[0], year);
+        trackStep('recap_export', `book_${action}`);
         // 공유 창과 겹치지 않게 닫힌 뒤에 알린다
         if (note && !left.current) showAlert('사진이 조금 빠졌어요', note);
       }
     } catch (e) {
       if (left.current) return;
       console.warn('[year-book]', action, e);
+      trackStep('recap_export_failed', `book_${action}`);
       showAlert(
         action === 'save' ? '저장하지 못했어요' : '만들지 못했어요',
         '잠시 뒤에 다시 해보세요.'

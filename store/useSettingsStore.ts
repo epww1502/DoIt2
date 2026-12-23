@@ -91,6 +91,9 @@ type SettingsState = {
   /** '다녀왔다면 기록해 보세요' 안내를 닫았는지 */
   recordTipDismissed: boolean;
   dismissRecordTip: () => void;
+  /** 주말 추천 알림을 받을지 물은 안내에 답했거나 닫았는지 */
+  weekendTipDismissed: boolean;
+  dismissWeekendTip: () => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -141,6 +144,8 @@ export const useSettingsStore = create<SettingsState>()(
       setReviewAsked: (reviewAsked) => set({ reviewAsked }),
       recordTipDismissed: false,
       dismissRecordTip: () => set({ recordTipDismissed: true }),
+      weekendTipDismissed: false,
+      dismissWeekendTip: () => set({ weekendTipDismissed: true }),
       setSpaceTipPending: (spaceTipPending) => set({ spaceTipPending }),
       homeCardsHidden: [],
       hideHomeCard: (key) =>
@@ -192,6 +197,7 @@ export const useSettingsStore = create<SettingsState>()(
         pickTried: state.pickTried,
         pickTipDismissed: state.pickTipDismissed,
         recordTipDismissed: state.recordTipDismissed,
+        weekendTipDismissed: state.weekendTipDismissed,
         reviewAsked: state.reviewAsked,
       }),
     }

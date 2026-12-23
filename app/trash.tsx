@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { RotateCcw } from 'lucide-react-native';
+import { RotateCcw, Trash2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -145,7 +145,7 @@ export default function TrashScreen() {
           }
           ListEmptyComponent={
             <EmptyState
-              emoji="🗑️"
+              icon={Trash2}
               title="휴지통이 비어 있어요"
               description={`버킷리스트를 지우면 ${TRASH_HOURS}시간 동안 여기서 되살릴 수 있어요`}
             />

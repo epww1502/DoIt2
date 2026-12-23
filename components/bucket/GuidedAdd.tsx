@@ -1,9 +1,11 @@
+import { House, Trees } from 'lucide-react-native';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Button, Chip, Text, TextField } from '@/components/atoms';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { FieldLabel } from '@/components/bucket/FieldLabel';
+import { KIND_ICON } from '@/components/bucket/kindIcons';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { hapticSelect } from '@/lib/haptics';
 import {
@@ -127,13 +129,13 @@ export function GuidedAdd({ together, onDone, onCancel }: GuidedAddProps) {
           <StepLabel n={1}>가고 싶은 곳인가요, 해보고 싶은 일인가요?</StepLabel>
           <View className="flex-row flex-wrap gap-2">
             <Chip
-              emoji={KIND_META.place.emoji}
+              icon={KIND_ICON.place}
               label={`${KIND_META.place.label} · 가고 싶은 곳`}
               selected={kind === 'place'}
               onPress={() => chooseKind('place')}
             />
             <Chip
-              emoji={KIND_META.activity.emoji}
+              icon={KIND_ICON.activity}
               label={`${KIND_META.activity.label} · 해보고 싶은 일`}
               selected={kind === 'activity'}
               onPress={() => chooseKind('activity')}
@@ -197,7 +199,7 @@ export function GuidedAdd({ together, onDone, onCancel }: GuidedAddProps) {
               {(['indoor', 'outdoor'] as const).map((value) => (
                 <Chip
                   key={value}
-                  emoji={SETTING_META[value].emoji}
+                  icon={value === 'indoor' ? House : Trees}
                   label={SETTING_META[value].label}
                   selected={setting === value}
                   onPress={() => chooseSetting(value)}

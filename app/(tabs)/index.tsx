@@ -74,6 +74,7 @@ import { HomeSeasonCard } from '@/components/bucket/HomeSeasonCard';
 import { YearEndHomeCard } from '@/components/bucket/YearEndHomeCard';
 import { HomeTipCard } from '@/components/bucket/HomeTipCard';
 import { InviteCard } from '@/components/space/InviteCard';
+import { useWeekendAsk } from '@/hooks/useWeekendAsk';
 import { homeTip } from '@/lib/onboarding';
 import { trackStep } from '@/lib/steps';
 import {
@@ -231,7 +232,9 @@ export default function BucketListScreen() {
     if (!spaceTipPending) return;
     // 화면이 넘어오는 움직임이 끝난 뒤에 자리를 잰다
     const timer = setTimeout(() => {
-      switcherRef.current?.measureInWindow((x, y, width, height) => {
+      // measureInWindow는 안드로이드에서 상태바 높이를 뺀 값을 준다. 안내는 상태바 밑까지 덮으므로
+      // 앱 화면 맨 위부터 잰 값(pageX·pageY)을 쓴다
+      switcherRef.current?.measure((_x, _y, width, height, x, y) => {
         if (width > 0 && height > 0) setTipTarget({ x, y, width, height });
       });
     }, 600);
@@ -242,6 +245,7 @@ export default function BucketListScreen() {
   const pickTipDismissed = useSettingsStore((s) => s.pickTipDismissed);
   const recordTipDismissed = useSettingsStore((s) => s.recordTipDismissed);
   const guided = useSettingsStore((s) => s.guided);
+  const weekendAsk = useWeekendAsk();
   const tip = homeTip({
     guided,
     todoCount: todo.length,
@@ -249,6 +253,7 @@ export default function BucketListScreen() {
     pickTried,
     pickTipDismissed,
     recordTipDismissed,
+    weekendAsk,
   });
   // 이 폰에서 방금 새 기록을 남겼을 때만 센다. 기록 수가 늘어난 것만 보면 앱을 켜서 목록을 불러올 때,
   // 서버에서 받을 때, 공간을 바꿀 때도 늘어난 것으로 보인다 (그래서 켤 때마다 다시 세고 다시 물었다)
@@ -482,11 +487,13 @@ export default function BucketListScreen() {
       onDismiss={() => hideHomeCard(recapKey)}
     />
   );
-  const openSeason = () =>
+  const openSeason = () => {
+    trackStep('season_open', season?.collection.key);
     router.push({
       pathname: '/item/ai',
       params: { mode: 'suggest', season: '1' },
     });
+  };
   const seasonCard = !showSeason ? null : season!.collection.key === 'xmas' ? (
     <ChristmasHomeCard
       title={season!.collection.homeTitle}

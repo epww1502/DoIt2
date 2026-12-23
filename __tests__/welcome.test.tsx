@@ -23,6 +23,8 @@ jest.mock('@/components/atoms', () => {
   const { Pressable, Text } = jest.requireActual('react-native');
   const el = mockReact.createElement;
   return {
+    Icon: () => null,
+    IconCircle: () => null,
     Text,
     Button: (props: { label: string; onPress?: () => void }) =>
       el(Pressable, props, el(Text, null, props.label)),
@@ -116,7 +118,7 @@ it('연인과 → 고르기 → 공간 만들고 담기 → 초대 → 시작', 
   mockCreateSpace.mockResolvedValue({
     id: 's1',
     name: '우리 둘',
-    emoji: '🧑‍🤝‍🧑',
+    emoji: '💕',
     invite_code: 'AB12CD',
     is_personal: false,
   });
@@ -130,7 +132,7 @@ it('연인과 → 고르기 → 공간 만들고 담기 → 초대 → 시작', 
   await press(r, '바다 보러 가기');
   await press(r, '같이 요리하기');
   await press(r, '2개 담고 시작하기');
-  expect(mockCreateSpace).toHaveBeenCalledWith('우리 둘', '🧑‍🤝‍🧑', false);
+  expect(mockCreateSpace).toHaveBeenCalledWith('우리 둘', '💕', false);
   expect(mockSwitchSpace).toHaveBeenCalledWith('s1');
   expect(
     (mockAddItems.mock.calls[0][0] as { title: string }[]).map((i) => i.title)

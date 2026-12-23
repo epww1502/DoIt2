@@ -1,3 +1,4 @@
+import { Smartphone } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
@@ -63,7 +64,7 @@ export default function SpaceScreen() {
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar title="공간" />
         <EmptyState
-          emoji="📱"
+          icon={Smartphone}
           title="지금은 '나만 보기'예요"
           description="공간을 만들면 친구, 연인, 가족과 함께 쓸 수 있어요."
           actionLabel="새 공간 만들기"

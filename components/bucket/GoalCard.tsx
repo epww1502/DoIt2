@@ -1,9 +1,10 @@
 import dayjs from 'dayjs';
-import { CalendarPlus, Flag } from 'lucide-react-native';
+import { CalendarPlus, Flag, Umbrella } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ActionSheet, Icon, Text } from '@/components/atoms';
+import { weatherIcon } from '@/constants/weatherIcon';
 import { goalDday } from '@/components/bucket/goalDday';
 import { useGoalWeather } from '@/hooks/useGoalWeather';
 import { goalEvent, goalLabel } from '@/lib/bucket/calendarEvent';
@@ -125,7 +126,11 @@ function WeatherRow({ days }: { days: DayWeather[] }) {
               {dayjs(d.date).format('M/D (dd)')}
             </Text>
           ) : null}
-          <Text size={single ? 18 : 14}>{d.emoji}</Text>
+          <Icon
+            as={weatherIcon(d.emoji)}
+            size={single ? 20 : 16}
+            className="text-primary"
+          />
           <Text weight="600" size={13} className="flex-1">
             {d.label}
           </Text>
@@ -133,9 +138,12 @@ function WeatherRow({ days }: { days: DayWeather[] }) {
             {d.max}° / {d.min}°
           </Text>
           {d.rain !== null ? (
-            <Text size={12} className="w-12 text-right text-muted-foreground">
-              ☔ {d.rain}%
-            </Text>
+            <View className="w-14 flex-row items-center justify-end gap-1">
+              <Icon as={Umbrella} size={12} className="text-muted-foreground" />
+              <Text size={12} className="text-muted-foreground">
+                {d.rain}%
+              </Text>
+            </View>
           ) : null}
         </View>
       ))}

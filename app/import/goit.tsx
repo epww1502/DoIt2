@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check } from 'lucide-react-native';
+import { Check, Luggage } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,10 +9,12 @@ import {
   Badge,
   Button,
   Icon,
+  IconCircle,
   NavBar,
   Text,
   TextField,
 } from '@/components/atoms';
+import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { FieldLabel } from '@/components/bucket/FieldLabel';
 import { SpaceAvatar } from '@/components/space/SpaceAvatar';
@@ -125,9 +127,7 @@ export default function GoitImportScreen() {
           contentContainerClassName="gap-4 px-5 pb-8 pt-6"
           keyboardShouldPersistTaps="handled"
         >
-          <Text size={48} className="text-center">
-            🧳
-          </Text>
+          <IconCircle icon={Luggage} />
           <Text weight="700" size={20} className="text-center">
             고잇투 링크 붙여넣기
           </Text>
@@ -436,7 +436,7 @@ function SaveTrip({
                     )}
                   >
                     <View className="h-11 w-11 items-center justify-center rounded-full bg-accent">
-                      <Text size={20}>{category.emoji}</Text>
+                      <CategoryIcon category={category.key} size={20} />
                     </View>
                     <View className="flex-1 gap-0.5">
                       <View className="flex-row items-center gap-1.5">

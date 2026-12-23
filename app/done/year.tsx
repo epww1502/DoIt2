@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { BookHeart, Star } from 'lucide-react-native';
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -29,6 +29,7 @@ import { KIND_META, recordPhotos, type BucketItem } from '@/lib/bucket/types';
 import { recapColor, recapTheme } from '@/lib/bucket/recapTheme';
 import type { YearRecap } from '@/lib/bucket/yearRecap';
 import { showAlert } from '@/lib/dialog';
+import { trackStep } from '@/lib/steps';
 import { useBucketStore } from '@/store/useBucketStore';
 import { usePrimaryColor } from '@/store/useSettingsStore';
 import { useSpace } from '@/store/useSpaceStore';
@@ -64,6 +65,10 @@ export default function YearRecapScreen() {
   const theme = recapTheme(year, now);
   const color = recapColor(theme, primary);
   const [opened, setOpened] = useState(presentOpened);
+  const hasRecap = recap !== null;
+  useEffect(() => {
+    if (hasRecap) trackStep('recap_open', theme);
+  }, [hasRecap, theme]);
 
   const cards = useMemo<CardKey[]>(() => {
     if (!recap) return [];
@@ -148,8 +153,10 @@ export default function YearRecapScreen() {
         mimeType: 'image/png',
         dialogTitle: `${year}년 돌아보기 공유하기`,
       });
+      trackStep('recap_export', 'card_share');
     } catch (e) {
       console.warn('[year-recap]', e);
+      trackStep('recap_export_failed', 'card_share');
       showAlert('공유하지 못했어요', '잠시 뒤에 다시 해보세요.');
     } finally {
       setBusy(null);
@@ -170,9 +177,11 @@ export default function YearRecapScreen() {
         return;
       }
       await MediaLibrary.Asset.create(await capture());
+      trackStep('recap_export', 'card_save');
       showAlert('사진 앨범에 저장했어요');
     } catch (e) {
       console.warn('[year-recap] save', e);
+      trackStep('recap_export_failed', 'card_save');
       showAlert('저장하지 못했어요', '잠시 뒤에 다시 해보세요.');
     } finally {
       setBusy(null);

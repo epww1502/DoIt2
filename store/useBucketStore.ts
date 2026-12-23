@@ -112,6 +112,8 @@ type BucketState = {
 
   /** 보고 있는 공간을 바꾼다. 캐시를 먼저 보여주고 서버에서 받아온다 */
   switchSpace: (spaceId: string | null) => Promise<void>;
+  /** 서버에 묻지 않고, 폰에 저장해 둔 그 공간 목록으로 바꾸기만 한다 */
+  showSpace: (spaceId: string | null) => void;
   /** '나만 보기'에 있던 항목·사진을 공간으로 옮긴다 (처음 공간을 만들거나 들어갈 때) */
   moveLocalTo: (spaceId: string) => Promise<void>;
   /** 이 폰에 있는 모든 목록·기록·사진을 지운다 (계정 삭제 때) */
@@ -821,16 +823,19 @@ export const useBucketStore = create<BucketState>()(
           });
         },
 
-        switchSpace: async (spaceId) => {
+        showSpace: (spaceId) => {
           const { spaceId: current, items, cache } = get();
-          if (current !== spaceId) {
-            set({
-              spaceId,
-              items: cache[cacheKey(spaceId)] ?? [],
-              cache: { ...cache, [cacheKey(current)]: items },
-              sync: { status: 'idle', error: null },
-            });
-          }
+          if (current === spaceId) return;
+          set({
+            spaceId,
+            items: cache[cacheKey(spaceId)] ?? [],
+            cache: { ...cache, [cacheKey(current)]: items },
+            sync: { status: 'idle', error: null },
+          });
+        },
+
+        switchSpace: async (spaceId) => {
+          get().showSpace(spaceId);
           if (spaceId) await get().pull();
         },
 

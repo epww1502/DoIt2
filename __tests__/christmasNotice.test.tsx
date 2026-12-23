@@ -5,6 +5,7 @@ import TestRenderer from 'react-test-renderer';
 import { ChristmasNotice } from '@/components/sync/ChristmasNotice';
 import { checkRequiredUpdate } from '@/lib/appVersion';
 import { showAlert, useDialogStore } from '@/lib/dialog';
+import { trackStep } from '@/lib/steps';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
@@ -18,6 +19,7 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   usePathname: () => mockPath,
 }));
+jest.mock('@/lib/steps', () => ({ trackStep: jest.fn() }));
 jest.mock('@/lib/appVersion', () => ({
   checkRequiredUpdate: jest.fn(async () => null),
 }));
@@ -46,6 +48,7 @@ async function openApp(before?: () => void) {
 }
 
 beforeEach(async () => {
+  jest.mocked(trackStep).mockClear();
   jest.useFakeTimers({ now: new Date('2026-12-21T09:00:00+09:00') });
   await useSettingsStore.persist.rehydrate();
   mockPath = '/';
@@ -73,6 +76,10 @@ describe('앱을 열 때 뜨는 크리스마스 안내', () => {
     const [dialog] = useDialogStore.getState().queue;
     useDialogStore.getState().shift();
     void dialog.buttons.find((b) => b.style === 'cancel')?.onPress?.();
+    expect(jest.mocked(trackStep).mock.calls).toEqual([
+      ['season_notice', 'shown'],
+      ['season_notice', 'close'],
+    ]);
     act(() => tree?.unmount());
     await openApp();
     expect(shown()).toEqual([]);
