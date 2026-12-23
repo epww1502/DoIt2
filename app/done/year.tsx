@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { Star } from 'lucide-react-native';
+import { BookHeart, Star } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import {
@@ -15,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Icon, NavBar, Text } from '@/components/atoms';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
+import { RecapArt } from '@/components/bucket/RecapArt';
+import { RecapPresent } from '@/components/christmas/RecapPresent';
 import { PhotoImage } from '@/components/bucket/DonePhoto';
 import { openPhotoViewer } from '@/store/usePhotoViewerStore';
 import { shortWon } from '@/lib/bucket/cost';
@@ -24,6 +26,7 @@ import { FONT_WEIGHTS } from '@/constants/fonts';
 import { useTogether } from '@/hooks/useTogether';
 import { useYearRecap } from '@/hooks/useYearRecap';
 import { KIND_META, recordPhotos, type BucketItem } from '@/lib/bucket/types';
+import { recapColor, recapTheme } from '@/lib/bucket/recapTheme';
 import type { YearRecap } from '@/lib/bucket/yearRecap';
 import { showAlert } from '@/lib/dialog';
 import { useBucketStore } from '@/store/useBucketStore';
@@ -35,6 +38,11 @@ const WHITE = '#FFFFFF';
 const INK = '#191F28';
 const MUTED = '#8B95A1';
 const LINE = '#EEF0F3';
+/** 자리를 꽉 채운다 (PhotoImage의 기본 4:3 비율이 남으면 사진 옆이 빈다) */
+const FILL = { width: '100%', height: '100%', aspectRatio: undefined } as const;
+
+/** 선물 상자는 앱을 켜 둔 동안 한 번만 연다 (다시 들어오면 바로 카드) */
+let presentOpened = false;
 
 type CardKey = 'intro' | 'firstLast' | 'best' | 'most' | 'photos' | 'summary';
 
@@ -48,15 +56,22 @@ export default function YearRecapScreen() {
   const space = useSpace(spaceId);
   const sync = useListSync();
   const primary = usePrimaryColor();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const { year, recap } = useYearRecap();
+
+  // 카드를 넘겨 보는 동안 날이 바뀌어도 그대로 둔다
+  const [now] = useState(() => new Date());
+  const theme = recapTheme(year, now);
+  const color = recapColor(theme, primary);
+  const [opened, setOpened] = useState(presentOpened);
 
   const cards = useMemo<CardKey[]>(() => {
     if (!recap) return [];
     const list: CardKey[] = ['intro'];
     if (recap.total >= 2) list.push('firstLast');
     if (recap.best) list.push('best');
-    list.push('most');
+    // 하나둘뿐일 때 '가장 많이'는 어색해서 뺀다
+    if (recap.total >= 3) list.push('most');
     if (recap.photos.length > 0) list.push('photos');
     list.push('summary');
     return list;
@@ -66,8 +81,10 @@ export default function YearRecapScreen() {
   const cardRefs = useRef<(ViewInstance | null)[]>([]);
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
 
-  // 카드 크기: 화면 폭에 맞추고, 너무 길면 높이에 맞춘다
-  const cardWidth = Math.min(width - 40, (height - 260) / 1.4);
+  // 카드 크기: 화면 폭에 맞추고, 너무 길면 카드 자리의 높이에 맞춘다.
+  // 자리를 잰 뒤에 그린다 (그린 뒤에 커지면 사진이 처음 폭에 머물러 한쪽이 빈다)
+  const [room, setRoom] = useState(0);
+  const cardWidth = Math.min(width - 40, (room - 16) / 1.4);
   const cardHeight = Math.round(cardWidth * 1.4);
 
   if (!recap || !year) {
@@ -82,6 +99,22 @@ export default function YearRecapScreen() {
             description={`${together ? '함께 ' : ''}해낸 기록이 생기면 한 해를 돌아볼 수 있어요.`}
           />
         )}
+      </SafeAreaView>
+    );
+  }
+
+  if (theme === 'xmas' && !opened) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-background">
+        <NavBar title={`${year}년 돌아보기`} />
+        <RecapPresent
+          year={year}
+          together={together}
+          onOpen={() => {
+            presentOpened = true;
+            setOpened(true);
+          }}
+        />
       </SafeAreaView>
     );
   }
@@ -146,14 +179,20 @@ export default function YearRecapScreen() {
     }
   };
 
-  const props: CardProps = { recap, primary, together, owner };
+  const props: CardProps = {
+    recap,
+    primary: color,
+    together,
+    owner,
+  };
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title={`${year}년 돌아보기`} />
-      <View className="flex-1 justify-center">
+      <View className="flex-1 justify-center pb-3">
         <FlatList
-          data={cards}
+          onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
+          data={room > 0 ? cards : []}
           keyExtractor={(key) => key}
           horizontal
           pagingEnabled
@@ -174,11 +213,14 @@ export default function YearRecapScreen() {
                   borderRadius: 28,
                   overflow: 'hidden',
                   backgroundColor:
-                    key === 'intro' || key === 'summary' ? primary : WHITE,
+                    key === 'intro' || key === 'summary' ? color : WHITE,
                   borderWidth: key === 'intro' || key === 'summary' ? 0 : 1,
                   borderColor: LINE,
                 }}
               >
+                {key === 'intro' || key === 'summary' ? (
+                  <RecapArt theme={theme} width={cardWidth} />
+                ) : null}
                 <RecapCard cardKey={key} {...props} />
               </View>
             </View>
@@ -197,6 +239,17 @@ export default function YearRecapScreen() {
         <Text variant="muted" size={12} className="pt-3 text-center">
           옆으로 넘겨 보고, 마음에 드는 카드를 저장하거나 공유해요
         </Text>
+        {/* 카드 한 장이 아니라 해낸 것 전부를 한 번에 */}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/done/year-book')}
+          className="mt-3 flex-row items-center gap-1.5 self-center rounded-full px-4 py-2.5 bg-accent active:opacity-70"
+        >
+          <Icon as={BookHeart} size={16} className="text-primary" />
+          <Text size={14} weight="600" className="text-primary">
+            {`해낸 것 ${recap.total}개 모두 이미지·PDF로 ›`}
+          </Text>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           hitSlop={8}
@@ -231,6 +284,7 @@ export default function YearRecapScreen() {
 
 type CardProps = {
   recap: YearRecap;
+  /** 카드 바탕과 강조색 (때에 따라 초록·남색, 평소에는 테마색) */
   primary: string;
   together: boolean;
   /** '우리 둘 공간의' / '나의' */
@@ -286,12 +340,19 @@ function FirstLastCard({ recap, primary }: CardProps) {
       <CardText size={14} color={primary} weight="700">
         시작과 지금
       </CardText>
-      <Moment label="올해 처음 해낸 것" item={recap.first} primary={primary} />
+      {/* 1월에는 지난해를 보므로 '올해'라고 쓰지 않는다 */}
+      <Moment
+        label={`${recap.year}년 처음 해낸 것`}
+        item={recap.first}
+        primary={primary}
+      />
       <View style={{ height: 1, backgroundColor: LINE }} />
       <Moment label="가장 최근에 해낸 것" item={recap.last} primary={primary} />
-      <CardText size={13} color={MUTED} weight="500">
-        {`그 사이 ${Math.max(0, recap.total - 2)}개를 더 해냈어요`}
-      </CardText>
+      {recap.total > 2 ? (
+        <CardText size={13} color={MUTED} weight="500">
+          {`그 사이 ${recap.total - 2}개를 더 해냈어요`}
+        </CardText>
+      ) : null}
     </View>
   );
 }
@@ -370,7 +431,7 @@ function BestCard({ recap, primary }: CardProps) {
           }
           style={{ width: '100%', height: '48%' }}
         >
-          <PhotoImage photo={photo} style={{ width: '100%', height: '100%' }} />
+          <PhotoImage photo={photo} style={FILL} />
         </Pressable>
       ) : (
         <View
@@ -386,7 +447,7 @@ function BestCard({ recap, primary }: CardProps) {
       )}
       <View style={{ flex: 1, padding: 24, gap: 8 }}>
         <CardText size={14} color={primary} weight="700">
-          올해 최고의 순간
+          {`${recap.year}년 최고의 순간`}
         </CardText>
         <CardText size={24} color={INK} weight="800" lines={2}>
           {best.title}
@@ -411,7 +472,7 @@ function MostCard({ recap, primary, together }: CardProps) {
   return (
     <View style={{ flex: 1, padding: 28, gap: 22, justifyContent: 'center' }}>
       <CardText size={14} color={primary} weight="700">
-        {together ? '올해 우리는' : '올해 나는'}
+        {`${recap.year}년 ${together ? '우리는' : '나는'}`}
       </CardText>
       {recap.topArea ? (
         <Fact
@@ -486,7 +547,7 @@ function PhotosCard({ recap, primary }: CardProps) {
     <View style={{ flex: 1, padding: 18, gap: 12 }}>
       <View style={{ paddingHorizontal: 6, paddingTop: 6, gap: 2 }}>
         <CardText size={14} color={primary} weight="700">
-          올해의 사진
+          {`${recap.year}년의 사진`}
         </CardText>
         <CardText size={13} color={MUTED} weight="500">
           {`기록에 남긴 사진 중 ${photos.length}장`}
@@ -525,10 +586,7 @@ function PhotosCard({ recap, primary }: CardProps) {
               overflow: 'hidden',
             }}
           >
-            <PhotoImage
-              photo={photo}
-              style={{ width: '100%', height: '100%' }}
-            />
+            <PhotoImage photo={photo} style={FILL} />
           </Pressable>
         ))}
       </View>
@@ -537,15 +595,18 @@ function PhotosCard({ recap, primary }: CardProps) {
 }
 
 function SummaryCard({ recap, together, owner }: CardProps) {
-  const tiles: [string, string][] = [
-    ['해낸 것', `${recap.total}`],
-    ['탐방한 곳', `${recap.places}`],
-    ['성공한 도전', `${recap.activities}`],
+  // 0이나 빈 칸은 보여 주지 않는다 (못 한 것이 아니라 해낸 것만)
+  const tiles = (
     [
-      '평균 별점',
-      recap.averageRating > 0 ? recap.averageRating.toFixed(1) : '-',
-    ],
-  ];
+      ['해낸 것', `${recap.total}`],
+      ['탐방한 곳', `${recap.places}`],
+      ['성공한 도전', `${recap.activities}`],
+      [
+        '평균 별점',
+        recap.averageRating > 0 ? recap.averageRating.toFixed(1) : '-',
+      ],
+    ] as [string, string][]
+  ).filter(([, value]) => value !== '0' && value !== '-');
   return (
     <View style={{ flex: 1, padding: 28, justifyContent: 'space-between' }}>
       <View style={{ gap: 4 }}>
@@ -590,9 +651,12 @@ function SummaryCard({ recap, together, owner }: CardProps) {
             ? `${recap.days}번의 날 · ${together ? '함께 ' : ''}쓴 돈 ${shortWon(recap.spent)}`
             : `${recap.days}번의 날을 기록했어요`}
         </CardText>
-        <CardText size={12} color={WHITE} weight="700">
-          DoIt2 · 두잇투
-        </CardText>
+        {/* 폭을 넉넉히 준다 (글자 폭에 딱 맞추면 안드로이드에서 끝 글자가 잘린다) */}
+        <View style={{ flex: 1, minWidth: 100 }}>
+          <CardText size={12} color={WHITE} weight="700" align="right">
+            DoIt2 · 두잇투
+          </CardText>
+        </View>
       </View>
     </View>
   );
@@ -621,12 +685,14 @@ function CardText({
   color,
   weight,
   lines,
+  align,
 }: {
   children: string;
   size: number;
   color: string;
   weight: keyof typeof FONT_WEIGHTS;
   lines?: number;
+  align?: 'right';
 }) {
   return (
     <RNText
@@ -636,6 +702,7 @@ function CardText({
         fontSize: size,
         lineHeight: Math.round(size * 1.3),
         color,
+        textAlign: align,
       }}
     >
       {children}

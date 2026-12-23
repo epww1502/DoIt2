@@ -30,6 +30,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTogether } from '@/hooks/useTogether';
+import { useYearRecap } from '@/hooks/useYearRecap';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { showAlert } from '@/lib/dialog';
 import {
@@ -70,6 +71,7 @@ import {
 import { SpaceSwitcher } from '@/components/space/SpaceSwitcher';
 import { ChristmasHomeCard } from '@/components/christmas/ChristmasHomeCard';
 import { HomeSeasonCard } from '@/components/bucket/HomeSeasonCard';
+import { YearEndHomeCard } from '@/components/bucket/YearEndHomeCard';
 import { HomeTipCard } from '@/components/bucket/HomeTipCard';
 import { InviteCard } from '@/components/space/InviteCard';
 import { homeTip } from '@/lib/onboarding';
@@ -110,6 +112,8 @@ import {
 } from '@/lib/bucket/search';
 import { itemStatus } from '@/lib/bucket/reviews';
 import { seasonPicks } from '@/lib/bucket/templates';
+import { recapTheme } from '@/lib/bucket/recapTheme';
+import { recapCardYear } from '@/lib/bucket/yearRecap';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 
@@ -450,6 +454,34 @@ export default function BucketListScreen() {
     seasonKey !== null &&
     !homeCardsHidden.includes(seasonKey) &&
     !selection.selecting;
+  // 연말~1월 중순: 한 해 돌아보기
+  const { year: recapOf, recap } = useYearRecap();
+  const cardYear = recapCardYear(recapOf, new Date());
+  const recapKey = `recap:${cardYear}`;
+  const showRecap =
+    cardYear !== null &&
+    recap !== null &&
+    !homeCardsHidden.includes(recapKey) &&
+    !selection.selecting;
+  const recapTitle = `${cardYear}년 ${together ? '우리 ' : ''}돌아보기`;
+  // 큰 카드는 하나만: 크리스마스까지는 얇게, 그 뒤로는 돌아보기가 큰 카드가 된다
+  const bigRecap = recapTheme(cardYear, new Date()) === 'yearend';
+  const recapCard = !showRecap ? null : bigRecap ? (
+    <YearEndHomeCard
+      title={recapTitle}
+      total={recap.total}
+      onPress={() => router.push('/done/year')}
+      onDismiss={() => hideHomeCard(recapKey)}
+    />
+  ) : (
+    <HomeSeasonCard
+      icon={Gift}
+      title={recapTitle}
+      subtitle="한 해를 선물처럼 포장해 뒀어요"
+      onPress={() => router.push('/done/year')}
+      onDismiss={() => hideHomeCard(recapKey)}
+    />
+  );
   const openSeason = () =>
     router.push({
       pathname: '/item/ai',
@@ -472,13 +504,16 @@ export default function BucketListScreen() {
     />
   );
   const awaitingHeader =
+    showRecap ||
     showSeason ||
     showBackup ||
     showAwaiting ||
     showUpcoming ||
     inProgress.length > 0 ? (
       <View className="gap-3">
+        {bigRecap ? recapCard : null}
         {seasonCard}
+        {bigRecap ? null : recapCard}
         {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
         {showAwaiting ? (
           <AwaitingReviews items={awaiting} className="" />
@@ -590,8 +625,12 @@ export default function BucketListScreen() {
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace }}
         >
-          {showSeason ? (
-            <View className="gap-3 px-5 pb-4">{seasonCard}</View>
+          {showRecap || showSeason ? (
+            <View className="gap-3 px-5 pb-4">
+              {bigRecap ? recapCard : null}
+              {seasonCard}
+              {bigRecap ? null : recapCard}
+            </View>
           ) : null}
           {showAwaiting ? <AwaitingReviews items={awaiting} /> : null}
           <EmptyState
