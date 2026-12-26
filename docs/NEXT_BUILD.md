@@ -69,20 +69,20 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 
 ## 0.3.1 준비 상태 (2026-12-27, 브랜치 `feature/0.3.1`)
 
-기념일(PR 31)이 OTA로 나간 뒤에 빌드한다. 이 브랜치는 PR 31 위에 쌓여 있어서, PR 31을 머지한 뒤 main 위로 다시 올린다.
+기념일(PR 31)보다 먼저 나간다. 2026-12-27에 이 브랜치에서 기념일과 함께한 날 위젯을 떼어 내고 main에 바로 맞췄다. 위젯은 `feature/anniversary-widget`에 있다.
 
-- 끝난 것: 버전 0.3.1, 스토어 새 버전 알림(`StoreUpdateNotice`), Sentry 빼기, 라이브러리 버전 맞추기(`expo-doctor` 20/20, 위젯 패치는 `expo-widgets+58.0.35.patch`),
-  사진 여러 장 고르기 패치(`expo-image-picker+58.0.10.patch`, 아이폰), 함께한 날 위젯(`DoItTogether`).
+- 끝난 것: 버전 0.3.1, Sentry 빼기, 라이브러리 버전 맞추기(`expo-doctor` 20/20, 위젯 패치는 `expo-widgets+58.0.35.patch`),
+  사진 여러 장 고르기 패치(`expo-image-picker+58.0.10.patch`, 아이폰).
 - PR 24에서 가져온 것 (2026-12-27): 사진을 공유해서 담기(아이폰 3장, 안드로이드 한 장·여러 장, `saveSharedPhoto`),
   미리 넣어 둔 모듈 `expo-background-task`·`expo-task-manager`(위젯·알림 백그라운드 새로 고침)와 `lottie-react-native`(애니메이션). 모듈은 아직 쓰는 코드가 없다.
   안드로이드 앱 크기 줄이기(R8, `expo-build-properties`)는 앱이 꺼질 위험이 있어 이번에 넣지 않았다. PR 24는 닫았다.
 - 탭바와 + 버튼 흐림 (2026-12-27, `expo-blur`, `components/atoms/Glass.tsx`): 아이폰은 둘 다 흐린다. 안드로이드 12 이상은 탭바만 흐리고
   (탭 화면마다 `BlurTargetView`로 감싼다), + 버튼은 흐릴 화면 안에 있어서 반투명이다. 안드로이드 12 미만은 둘 다 지금의 반투명.
 - 미리 넣어 둔 모듈 더: `expo-linear-gradient`(그라데이션), `expo-video`(기록에 짧은 영상). 아직 쓰는 코드가 없다.
-- **새 버전 알림 켜기**: 서버에 `supabase/migrations/20261227120000_app_latest_version.sql`을 적용하고, 그 스토어에서 0.3.1을 받을 수 있게 된 뒤
+- **새 버전 알림 켜기**: 알림 코드(`StoreUpdateNotice`)는 아직 PR 31에만 있다. 떼어서 main에 먼저 넣은 뒤, 서버에 `supabase/migrations/20261227120000_app_latest_version.sql`을 적용하고, 그 스토어에서 0.3.1을 받을 수 있게 된 뒤
   `update public.app_versions set latest_version = '0.3.1', updated_at = now() where platform = 'android';` (아이폰은 `'ios'`). 비워 두면 알리지 않는다.
   0.3.0 사람에게도 보이려면 이 알림 코드가 0.3.0용 OTA로 먼저 나가 있어야 한다.
-- 폰에서 볼 것: 새 위젯 추가와 누르기, 사진 여러 장(iCloud 사진 섞어서), 갤러리·카톡에서 사진 공유 → 담기(한 장, 여러 장), 새 버전 알림('업데이트'·'나중에'), `expo-router`가 올라갔으니 주요 화면 한 번씩.
+- 폰에서 볼 것: 사진 여러 장(iCloud 사진 섞어서), 갤러리·카톡에서 사진 공유 → 담기(한 장, 여러 장), 새 버전 알림('업데이트'·'나중에'), `expo-router`가 올라갔으니 주요 화면 한 번씩.
 
 ## 다음 빌드 (0.3.1) 때 넣을 것
 
@@ -126,7 +126,7 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 - **라이브러리 버전 맞추기**: `npx expo install --fix`. 2026-12-26 기준 20개가 권장 버전보다 낮다 (Expo 58.0 → 58.1, `expo-router` 58.0 → 58.1, React Native 0.88.1 → 0.88.2 등).
   `expo-widgets`를 올리면 `patches/expo-widgets+58.0.35.patch`를 새 버전에 맞춰 다시 만든다. `expo-router`가 올라가니 주요 화면을 한 번씩 눌러 본다.
 - **사진 여러 장 고르기**: 하나라도 못 불러오면 모두 빠지는 것 고치기 (아이폰 iCloud 사진에서 주로 생김). `expo-image-picker`의 `handleMultipleMedia`가 하나만 실패해도 선택 전체를 거절하므로 patch-package 패치로 실패한 것만 뺀다.
-- **기념일 새 위젯** ("함께한 지 987일"): 기념일(PR 31)이 먼저 나가 있어야 한다. 빌드 때 PR 31이 아직이면 위젯만 빼고 빌드한다.
+- **기념일 새 위젯** ("함께한 지 987일"): 기념일이 0.3.1 뒤로 밀려서 이번 빌드에서 뺐다. 0.3.1 다음 빌드에 넣는다.
 - **Sentry 빼기** (2026-12-26 결정): 90일 동안 잡은 것이 아이폰 네이티브 충돌 1건뿐이다. 화면 코드 오류는 앱 자체 오류 기록(`lib/errorReport.ts`)이 서버에 남긴다.
   - 걷어 낼 것: `@sentry/react-native` 패키지와 `app.json` 플러그인, `app.config.js`의 Sentry 부분, `metro.config.js`의 `getSentryExpoConfig`, `lib/sentry.ts`와 그것을 부르는 곳(`app/_layout.tsx`, `lib/errorReport.ts`, `components/sync/SpaceSync.tsx`), `package.json`의 `sourcemaps` 스크립트와 `update` 스크립트의 소스맵 단계, `scripts/upload-sourcemaps.js`.
   - 0.3.0 앱에는 Sentry 모듈이 들어 있으니, 걷어 낸 화면 코드가 OTA로 0.3.0에 가도 문제는 없다 (보내지 않을 뿐). 그래도 빌드와 같이 합친다.
