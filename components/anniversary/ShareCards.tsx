@@ -101,6 +101,8 @@ function T({
   return (
     <RNText
       numberOfLines={lines}
+      // 카드는 폭에 맞춰 그린 그림이라 휴대폰 글씨 크기 설정을 따르지 않는다 (커지면 겹친다)
+      allowFontScaling={false}
       style={{
         ...fontStyle(weight),
         fontSize: size,
