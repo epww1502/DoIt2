@@ -10,6 +10,7 @@ import {
   type BucketItem,
   type GoalRemind,
 } from '@/lib/bucket/types';
+import { remindableSpecialDates } from '@/lib/specialDays';
 import type { LocalInboxEntry } from '@/store/useLocalInboxStore';
 
 /** 한 번에 걸어 두는 예약 수 (안드로이드 한도보다 넉넉히 적게) */
@@ -50,7 +51,7 @@ function seedOf(key: string) {
 /** 지금 걸어야 할 예약 목록 */
 export function planReminders(
   sources: ReminderSource[],
-  options: { weekend: boolean; now?: number }
+  options: { weekend: boolean; specialDays?: boolean; now?: number }
 ): LocalInboxEntry[] {
   const now = options.now ?? Date.now();
   const horizon = now + HORIZON_DAYS * 24 * 60 * 60 * 1000;
@@ -126,6 +127,30 @@ export function planReminders(
           : '버킷리스트에 하고 싶은 걸 담아봐요',
         spaceId: pick ? pick.source.spaceId : null,
         itemId: pick ? pick.item.id : null,
+      });
+    }
+  }
+
+  if (options.specialDays) {
+    const { daysBefore, hour } = GOAL_REMIND_META.week;
+    const dates = remindableSpecialDates(
+      dayjs(now).format('YYYY-MM-DD'),
+      dayjs(horizon).add(daysBefore, 'day').format('YYYY-MM-DD')
+    );
+    for (const special of dates) {
+      const at = dayjs(special.date)
+        .subtract(daysBefore, 'day')
+        .hour(hour)
+        .valueOf();
+      if (at <= now || at > horizon) continue;
+      plan.push({
+        id: `day:${special.key}:${special.date}`,
+        kind: 'day',
+        at,
+        title: `${special.title}까지 일주일 남았어요`,
+        body: '그날 뭐 할지 미리 골라 볼까요?',
+        spaceId: null,
+        itemId: null,
       });
     }
   }

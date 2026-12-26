@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { TitleFont } from '@/constants/fonts';
 import type { BucketSort } from '@/lib/bucket/search';
+import type { FeatureTip } from '@/lib/onboarding';
 import {
   DEFAULT_PALETTE,
   paletteHex,
@@ -64,6 +65,9 @@ type SettingsState = {
   /** 금요일 저녁 '이번 주말 뭐 할까?' 알림 */
   weekendReminder: boolean;
   setWeekendReminder: (value: boolean) => void;
+  /** 설날·어버이날 같은 특별한 날을 일정과 달력에 보이고 일주일 전에 알리기 */
+  specialDays: boolean;
+  setSpecialDays: (value: boolean) => void;
   /** 같은 공간 사람이 담거나 기록하면 알림 받기 */
   pushEnabled: boolean;
   setPushEnabled: (value: boolean) => void;
@@ -108,6 +112,11 @@ type SettingsState = {
   /** 주말 추천 알림을 받을지 물은 안내에 답했거나 닫았는지 */
   weekendTipDismissed: boolean;
   dismissWeekendTip: () => void;
+  /** 기능 안내(위젯·공유로 담기 등): 닫은 것들과, 마지막으로 띄운 것과 그날 (lib/onboarding.ts nextFeatureTip) */
+  featureTipsSeen: string[];
+  lastFeatureTip: { tip: FeatureTip; day: string } | null;
+  showFeatureTip: (tip: FeatureTip, day: string) => void;
+  dismissFeatureTip: (tip: FeatureTip) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -143,6 +152,8 @@ export const useSettingsStore = create<SettingsState>()(
       setBucketSort: (bucketSort) => set({ bucketSort }),
       weekendReminder: true,
       setWeekendReminder: (weekendReminder) => set({ weekendReminder }),
+      specialDays: true,
+      setSpecialDays: (specialDays) => set({ specialDays }),
       pushEnabled: true,
       setPushEnabled: (pushEnabled) => set({ pushEnabled }),
       memoryHiddenOn: null,
@@ -168,6 +179,15 @@ export const useSettingsStore = create<SettingsState>()(
       dismissRecordTip: () => set({ recordTipDismissed: true }),
       weekendTipDismissed: false,
       dismissWeekendTip: () => set({ weekendTipDismissed: true }),
+      featureTipsSeen: [],
+      lastFeatureTip: null,
+      showFeatureTip: (tip, day) => set({ lastFeatureTip: { tip, day } }),
+      dismissFeatureTip: (tip) =>
+        set((state) => ({
+          featureTipsSeen: state.featureTipsSeen.includes(tip)
+            ? state.featureTipsSeen
+            : [...state.featureTipsSeen, tip],
+        })),
       setSpaceTipPending: (spaceTipPending) => set({ spaceTipPending }),
       homeCardsHidden: [],
       hideHomeCard: (key) =>
@@ -209,6 +229,7 @@ export const useSettingsStore = create<SettingsState>()(
         awaitingCollapsed: state.awaitingCollapsed,
         bucketSort: state.bucketSort,
         weekendReminder: state.weekendReminder,
+        specialDays: state.specialDays,
         pushEnabled: state.pushEnabled,
         memoryHiddenOn: state.memoryHiddenOn,
         backupNudgeDismissed: state.backupNudgeDismissed,
@@ -224,6 +245,8 @@ export const useSettingsStore = create<SettingsState>()(
         pickTipDismissed: state.pickTipDismissed,
         recordTipDismissed: state.recordTipDismissed,
         weekendTipDismissed: state.weekendTipDismissed,
+        featureTipsSeen: state.featureTipsSeen,
+        lastFeatureTip: state.lastFeatureTip,
         reviewAsked: state.reviewAsked,
       }),
     }

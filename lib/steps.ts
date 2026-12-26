@@ -28,7 +28,7 @@ export type AppStep =
   | 'first_pick'
   /** 처음으로 기록을 남겼다 */
   | 'first_record'
-  /** 첫 화면의 안내를 눌렀다 (detail: pick·weekend, 주말 알림을 허용하면 weekend_on) */
+  /** 첫 화면의 안내를 눌렀다 (detail: pick·weekend, 주말 알림을 허용하면 weekend_on, 기능 안내는 widget_shown·widget_close처럼) */
   | 'tip_tapped'
   // ── 0.3.0 빌드에서 넣은 기능이 실제로 쓰이는지 ──
   /** 다른 앱에서 공유로 넘어와 담기 화면이 열렸다 (detail: map·link·text) */
@@ -46,7 +46,7 @@ export type AppStep =
   /** 스토어 별점 창을 띄웠다 */
   | 'review_asked'
   // ── 계절 모음과 한 해 돌아보기 ──
-  /** 크리스마스 안내 창 (detail: shown·open·close) */
+  /** 크리스마스·새해 안내 창 (detail: shown·open·close) */
   | 'season_notice'
   /** 홈의 계절 카드를 눌렀다 (detail: 모음 이름 xmas·yearend) */
   | 'season_open'
@@ -58,6 +58,8 @@ export type AppStep =
   | 'recap_export'
   /** 돌아보기를 저장·공유하지 못했다 (detail은 recap_export와 같다) */
   | 'recap_export_failed'
+  /** 특별한 날(설날·어버이날)에 하기 좋은 것을 담았다 (detail: 날 이름 seollal·parents) */
+  | 'special_day_added'
   // ── 도움말: 무엇을 찾아봤는지 (많이 열린 질문이 곧 고칠 화면이다) ──
   /** 질문을 펼쳤다 (detail: 질문 id) */
   | 'faq_opened'
