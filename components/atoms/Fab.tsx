@@ -3,10 +3,13 @@ import {
   Pressable,
   StyleSheet,
   type PressableProps,
+  View,
   type ViewStyle,
 } from 'react-native';
 
 import { useSurface } from '@/hooks/useSurface';
+
+import { GlassBackground } from './Glass';
 import { usePrimaryColor } from '@/store/useSettingsStore';
 
 import { Icon } from './Icon';
@@ -18,23 +21,24 @@ type FabProps = Omit<PressableProps, 'children' | 'style'> & {
   solid?: boolean;
 };
 
-/** 오른쪽 아래 + 플로팅 버튼. 탭바와 같은 반투명 바탕에 아이콘만 테마색 */
+/**
+ * 오른쪽 아래 + 플로팅 버튼. 탭바와 같은 흐린 유리 바탕에 아이콘만 테마색.
+ * 버튼이 흐릴 화면 안에 있어서 안드로이드는 흐리지 못하고 반투명으로 보인다
+ */
 export function Fab({ icon = Plus, solid = false, ...props }: FabProps) {
   const primary = usePrimaryColor();
   const surface = useSurface();
   return (
     <Pressable
       accessibilityRole="button"
-      style={[
-        styles.button,
-        {
-          backgroundColor: `${surface.card}${solid ? '' : 'DB'}`,
-          borderColor: `${surface.border}CC`,
-        },
-      ]}
+      style={[styles.button, { borderColor: `${surface.border}CC` }]}
       {...props}
     >
-      <Icon as={icon} size={28} color={primary} />
+      <GlassBackground radius={30} solid={solid} />
+      {/* 웹은 absolute 바탕이 그냥 놓인 아이콘 위에 그려져서 View로 감싸 순서를 지킨다 */}
+      <View>
+        <Icon as={icon} size={28} color={primary} />
+      </View>
     </Pressable>
   );
 }
