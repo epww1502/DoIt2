@@ -124,6 +124,8 @@ function T({
   return (
     <RNText
       numberOfLines={lines}
+      // 카드는 폭에 맞춰 그린 그림이라 휴대폰 글씨 크기 설정을 따르지 않는다 (커지면 겹친다)
+      allowFontScaling={false}
       style={{
         ...fontStyle(weight),
         fontSize: size,
@@ -441,12 +443,15 @@ function Roles({ report, people, s, active, primary }: P) {
         line={roles.line}
       />
       {pair ? (
+        // 화면이 작거나 글씨가 크면 사진이 줄어든다 (아래 막대·설명과 겹치지 않게)
         <View
           style={{
             flexDirection: 'row',
             gap: s(8),
             marginHorizontal: s(14),
             marginTop: s(16),
+            flexShrink: 1,
+            minHeight: 0,
           }}
         >
           {roles.people.map(({ person, role, photo }, i) => (
@@ -471,7 +476,7 @@ function Roles({ report, people, s, active, primary }: P) {
                 photo={photo}
                 tint={colorOf(i)}
                 radius={s(10)}
-                style={{ height: s(110) }}
+                style={{ height: s(110), flexShrink: 1, minHeight: s(16) }}
               />
               <View
                 style={{
@@ -598,11 +603,17 @@ function Roles({ report, people, s, active, primary }: P) {
           })}
         </View>
       ) : null}
+      {/* 맨 아래에 붙이되, 자리가 모자라면 막대 밑으로 밀려 내려간다 */}
       <Motion
         kind="fade"
         active={active}
         delay={2000}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: s(12) }}
+        style={{
+          marginTop: 'auto',
+          paddingTop: s(8),
+          paddingBottom: s(12),
+          paddingHorizontal: s(12),
+        }}
       >
         <T size={s(9.5)} color={MUTED} weight="500">
           {pair
