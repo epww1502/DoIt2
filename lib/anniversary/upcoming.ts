@@ -116,8 +116,7 @@ export function mixUpcoming(
   }
   dated.sort(
     (x, y) =>
-      x.date.localeCompare(y.date) ||
-      ORDER[x.row.type] - ORDER[y.row.type]
+      x.date.localeCompare(y.date) || ORDER[x.row.type] - ORDER[y.row.type]
   );
 
   const groups: MixedGroup[] = [];

@@ -113,7 +113,9 @@ export function AllSpacesList() {
   // 특별한 날만 있어도 보인다 (아직 아무것도 안 담았으면 담기 안내가 먼저)
   const special = useMemo(
     () =>
-      (specialDays && placed.length > 0 ? (upcomingSpecialDates(today)[0] ?? null) : null),
+      specialDays && placed.length > 0
+        ? (upcomingSpecialDates(today)[0] ?? null)
+        : null,
     [specialDays, placed.length, today]
   );
   const clash = useMemo(() => clashDays(placed, today)[0], [placed, today]);

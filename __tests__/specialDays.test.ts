@@ -1,4 +1,7 @@
-import { mixUpcoming, type UpcomingAnniversary } from '@/lib/anniversary/upcoming';
+import {
+  mixUpcoming,
+  type UpcomingAnniversary,
+} from '@/lib/anniversary/upcoming';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { CATEGORIES_BY_KIND, type BucketItem } from '@/lib/bucket/types';
 import { planReminders } from '@/lib/reminderPlan';

@@ -39,7 +39,7 @@ export function UpcomingCard({
       ? `${next.title} · ${goalDday(next.goal!.date)}`
       : anniversary || overdue.length === 0
         ? ''
-      : `날짜가 지난 것 ${overdue.length}개`;
+        : `날짜가 지난 것 ${overdue.length}개`;
   return (
     <Pressable
       accessibilityRole="button"

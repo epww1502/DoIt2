@@ -531,7 +531,8 @@ function SpaceList() {
   const nearAnniv =
     upcomingAnniv.find((e) => !onTop.has(e.anniversary.id)) ??
     (upcoming.next || upcoming.overdue.length || nextSpecial
-      ? undefined : upcomingAnniv[0]);
+      ? undefined
+      : upcomingAnniv[0]);
   // 특별한 날만 있어도 보인다 (아직 아무것도 안 담았으면 담기 안내가 먼저)
   const showUpcoming =
     (upcomingTotal > 0 || (!!nextSpecial && items.length > 0)) &&
