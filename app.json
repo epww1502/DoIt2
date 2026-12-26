@@ -140,14 +140,6 @@
         }
       ],
       [
-        "@sentry/react-native/expo",
-        {
-          "url": "https://sentry.io/",
-          "organization": "youngjoolee",
-          "project": "doit2"
-        }
-      ],
-      [
         "expo-quick-actions/icon/plugin",
         {
           "text_dark_sky": {
