@@ -1,3 +1,4 @@
+import { SPECIAL_DAY_ICON } from '@/constants/specialDayIcon';
 import {
   mixUpcoming,
   type UpcomingAnniversary,
@@ -56,6 +57,12 @@ describe('특별한 날', () => {
     expect(
       specialDayIdeas('seollal', ['떡국  끓여 먹기']).map((i) => i.title)
     ).not.toContain('떡국 끓여 먹기');
+  });
+
+  it('날마다 서로 다른 아이콘이 있다', () => {
+    const icons = SPECIAL_DAYS.map((d) => SPECIAL_DAY_ICON[d.key]);
+    expect(icons.every(Boolean)).toBe(true);
+    expect(new Set(icons).size).toBe(SPECIAL_DAYS.length);
   });
 
   it('추천의 종류는 카테고리와 맞는다', () => {

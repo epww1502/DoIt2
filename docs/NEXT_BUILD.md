@@ -109,7 +109,7 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 - **라이브러리 버전 맞추기**: `npx expo install --fix`. 2026-12-26 기준 20개가 권장 버전보다 낮다 (Expo 58.0 → 58.1, `expo-router` 58.0 → 58.1, React Native 0.88.1 → 0.88.2 등).
   `expo-widgets`를 올리면 `patches/expo-widgets+58.0.29.patch`를 새 버전에 맞춰 다시 만든다. `expo-router`가 올라가니 주요 화면을 한 번씩 눌러 본다.
 - **사진 여러 장 고르기**: 하나라도 못 불러오면 모두 빠지는 것 고치기 (아이폰 iCloud 사진에서 주로 생김). `expo-image-picker`의 `handleMultipleMedia`가 하나만 실패해도 선택 전체를 거절하므로 patch-package 패치로 실패한 것만 뺀다.
-- **기념일 새 위젯** ("함께한 지 987일"): 기념일(PR 31)이 먼저 나가 있어야 한다. 빌드 때 PR 31이 아직이면 위젯만 빼고 빌드한다.
+- **기념일 새 위젯** ("함께한 지 987일"): 기념일이 0.3.1 뒤로 밀려서 이번 빌드에서 뺐다. 0.3.1 다음 빌드에 넣는다.
 - **Sentry 빼기** (2026-12-26 결정): 90일 동안 잡은 것이 아이폰 네이티브 충돌 1건뿐이다. 화면 코드 오류는 앱 자체 오류 기록(`lib/errorReport.ts`)이 서버에 남긴다.
   - 걷어 낼 것: `@sentry/react-native` 패키지와 `app.json` 플러그인, `app.config.js`의 Sentry 부분, `metro.config.js`의 `getSentryExpoConfig`, `lib/sentry.ts`와 그것을 부르는 곳(`app/_layout.tsx`, `lib/errorReport.ts`, `components/sync/SpaceSync.tsx`), `package.json`의 `sourcemaps` 스크립트와 `update` 스크립트의 소스맵 단계, `scripts/upload-sourcemaps.js`.
   - 0.3.0 앱에는 Sentry 모듈이 들어 있으니, 걷어 낸 화면 코드가 OTA로 0.3.0에 가도 문제는 없다 (보내지 않을 뿐). 그래도 빌드와 같이 합친다.
