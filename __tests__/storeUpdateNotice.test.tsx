@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { AppState, Linking } from 'react-native';
 import TestRenderer from 'react-test-renderer';
 
+import { BottomNotice } from '@/components/sync/BottomNotice';
 import { POLICY_DATE } from '@/components/sync/PolicyNotice';
 import { StoreUpdateNotice } from '@/components/sync/StoreUpdateNotice';
 import { checkRequiredUpdate, openStore } from '@/lib/appVersion';
@@ -24,7 +25,15 @@ jest.mock('@/lib/steps', () => ({ trackStep: jest.fn() }));
 
 /** 서버 app_versions 표의 한 줄. null이면 새 칸이 아직 없는 서버처럼 오류를 준다 */
 let mockRow: { latest_version: string | null; store_url: string } | null;
-jest.mock('expo-updates', () => ({ runtimeVersion: '0.3.0' }));
+let mockPending = false;
+jest.mock('expo-updates', () => ({
+  runtimeVersion: '0.3.0',
+  useUpdates: () => ({ isUpdatePending: mockPending }),
+}));
+jest.mock('@/components/sync/BottomNotice', () => ({
+  BottomNotice: () => null,
+}));
+jest.mock('@/components/TabBar', () => ({ useTabBarHeight: () => 78 }));
 jest.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: true,
   supabase: {
@@ -54,10 +63,10 @@ jest.mock('@/store/useSpaceStore', () => {
   return { useSpaceStore: create(() => ({ status: 'ready' })) };
 });
 
-const title = '새 버전이 나왔어요';
 const store = 'https://example.com/store';
-const shown = () => useDialogStore.getState().queue.map((d) => d.title);
 let tree: TestRenderer.ReactTestRenderer | null = null;
+/** 띠가 떠 있는지 */
+const band = () => tree?.root.findAllByType(BottomNotice)[0] ?? null;
 
 /** 앱을 켜고 알림이 뜰 만큼 기다린다 */
 async function openApp(before?: () => void) {
@@ -70,11 +79,8 @@ async function openApp(before?: () => void) {
   });
 }
 
-function press(text: string) {
-  const [dialog] = useDialogStore.getState().queue;
-  useDialogStore.getState().shift();
-  void dialog.buttons.find((b) => b.text === text)?.onPress?.();
-}
+const update = () => act(() => band()?.props.onAction());
+const close = () => act(() => band()?.props.onClose());
 
 beforeEach(async () => {
   jest.mocked(trackStep).mockClear();
@@ -82,6 +88,7 @@ beforeEach(async () => {
   jest.useFakeTimers();
   await useSettingsStore.persist.rehydrate();
   mockPath = '/';
+  mockPending = false;
   mockRow = { latest_version: '0.3.1', store_url: store };
   AppState.currentState = 'active';
   jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
@@ -99,25 +106,30 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('스토어 새 버전 알림', () => {
-  it("'업데이트'를 누르면 스토어를 열고, 같은 버전은 다시 알리지 않는다", async () => {
+describe('스토어 새 버전 띠', () => {
+  it("'업데이트'를 누르면 스토어를 열고 띠를 치운다. 안 받았으면 다음에 켤 때 다시 뜬다", async () => {
     await openApp();
-    expect(shown()).toEqual([title]);
-    press('업데이트');
+    expect(band()).not.toBeNull();
+    update();
     expect(openStore).toHaveBeenCalledWith(store);
+    expect(band()).toBeNull();
     act(() => tree?.unmount());
     await openApp();
-    expect(shown()).toEqual([]);
+    expect(band()).not.toBeNull();
   });
 
-  it("'나중에'를 눌러도 다음 버전이 나오면 다시 알린다", async () => {
+  it('닫으면 그 버전은 다시 안 뜨고, 다음 버전이 나오면 다시 뜬다', async () => {
     await openApp();
-    press('나중에');
+    close();
     expect(openStore).not.toHaveBeenCalled();
+    expect(band()).toBeNull();
+    act(() => tree?.unmount());
+    await openApp();
+    expect(band()).toBeNull();
     act(() => tree?.unmount());
     mockRow = { latest_version: '0.3.2', store_url: store };
     await openApp();
-    expect(shown()).toEqual([title]);
+    expect(band()).not.toBeNull();
   });
 
   it('값이 비었거나, 이미 그 버전이거나, 서버에 칸이 없으면 안 뜬다', async () => {
@@ -128,15 +140,15 @@ describe('스토어 새 버전 알림', () => {
     ]) {
       mockRow = row;
       await openApp();
-      expect(shown()).toEqual([]);
+      expect(band()).toBeNull();
       act(() => tree?.unmount());
     }
   });
 
-  it('꼭 해야 하는 업데이트, 링크로 연 것, 다른 화면, 남은 방침 안내에서는 안 뜬다', async () => {
+  it('꼭 해야 하는 업데이트, 링크로 연 것, 다른 화면, 남은 방침 안내, 받아 둔 OTA가 있으면 안 뜬다', async () => {
     const none = async () => {
       await openApp();
-      expect(shown()).toEqual([]);
+      expect(band()).toBeNull();
       act(() => tree?.unmount());
     };
     jest
@@ -150,20 +162,23 @@ describe('스토어 새 버전 알림', () => {
     mockPath = '/settings';
     await none();
     mockPath = '/';
+    mockPending = true;
+    await none();
+    mockPending = false;
     useSettingsStore.setState({ policyNoticeSeen: null });
     await none();
     // 조건이 맞으면 뜬다 (위가 다른 까닭으로 안 뜬 것이 아닌지)
     useSettingsStore.setState({ policyNoticeSeen: POLICY_DATE });
     await openApp();
-    expect(shown()).toEqual([title]);
+    expect(band()).not.toBeNull();
   });
 
-  it('다른 안내가 떠 있으면 겹치지 않고, 다음에 열 때 뜬다', async () => {
+  it('다른 안내가 떠 있으면 이번에는 넘기고, 다음에 열 때 뜬다', async () => {
     await openApp(() => showAlert('다른 안내'));
-    expect(shown()).toEqual(['다른 안내']);
+    expect(band()).toBeNull();
     act(() => tree?.unmount());
     useDialogStore.setState({ queue: [] });
     await openApp();
-    expect(shown()).toEqual([title]);
+    expect(band()).not.toBeNull();
   });
 });

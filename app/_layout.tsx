@@ -138,8 +138,6 @@ function RootLayoutInner() {
       <IconCleanupNotice />
       {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
       <SeasonNotice />
-      {/* 스토어에 새 버전이 나왔으면 한 번 권한다 (막지는 않는다) */}
-      <StoreUpdateNotice />
       <View className="flex-1 bg-background" style={themeVars}>
         {/* 오프라인 안내 띠: 화면 위를 차지해서 아래 화면을 밀어 내린다 */}
         <OfflineBanner />
@@ -222,6 +220,8 @@ function RootLayoutInner() {
         </SafeAreaProvider>
         {/* 새 버전을 다 받아 두면 아래에 '다시 시작' 띠 */}
         <UpdateReadyBanner />
+        {/* 스토어에 새 버전이 나왔으면 홈 아래에 띠로 권한다 (막지는 않는다) */}
+        <StoreUpdateNotice />
         {/* '하고 싶어요'를 누른 뒤 날짜를 정해 볼지 묻는 토스트와 날 고르는 창 */}
         <WantAskHost />
         {/* 팝업도 테마 변수 안에 둬야 테마색·바탕색을 따라간다 */}

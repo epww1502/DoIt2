@@ -1,11 +1,9 @@
 import * as Updates from 'expo-updates';
-import { Sparkles, X } from 'lucide-react-native';
+import { Sparkles } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon, Text } from '@/components/atoms';
-import { SOFT_SHADOW } from '@/constants/shadow';
+import { BottomNotice } from '@/components/sync/BottomNotice';
 import { RELOAD_OPTIONS } from '@/hooks/useStartupUpdate';
 
 /**
@@ -27,40 +25,13 @@ export function UpdateReadyBanner() {
   if (__DEV__ || !isUpdatePending || closedFor === id) return null;
 
   return (
-    <View
-      pointerEvents="box-none"
-      className="absolute inset-x-4"
-      style={{ bottom: insets.bottom + ABOVE_TAB_BAR }}
-    >
-      <View
-        accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
-        className="flex-row items-center gap-2 rounded-full bg-card py-2 pl-4 pr-2"
-        style={SOFT_SHADOW}
-      >
-        <Icon as={Sparkles} size={16} className="text-primary" />
-        <Text weight="600" size={14} className="flex-1" numberOfLines={1}>
-          새 버전이 준비됐어요
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void Updates.reloadAsync(RELOAD_OPTIONS)}
-          className="h-9 justify-center rounded-full bg-primary px-4"
-        >
-          <Text weight="600" size={13} className="text-primary-foreground">
-            다시 시작
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="닫기"
-          hitSlop={8}
-          onPress={() => setClosedFor(id)}
-          className="h-9 w-9 items-center justify-center"
-        >
-          <Icon as={X} size={16} className="text-muted-foreground" />
-        </Pressable>
-      </View>
-    </View>
+    <BottomNotice
+      icon={Sparkles}
+      text="새 버전이 준비됐어요"
+      action="다시 시작"
+      onAction={() => void Updates.reloadAsync(RELOAD_OPTIONS)}
+      onClose={() => setClosedFor(id)}
+      bottom={insets.bottom + ABOVE_TAB_BAR}
+    />
   );
 }
