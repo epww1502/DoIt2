@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Download,
   Gift,
+  Heart,
   Inbox,
   LayoutGrid,
   List,
@@ -32,13 +33,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTogether } from '@/hooks/useTogether';
 import { useYearRecap } from '@/hooks/useYearRecap';
+import {
+  HomeAnniversaries,
+  pickHomeAnniversaries,
+} from '@/components/anniversary/HomeAnniversaries';
 import { useAllSpacesOn } from '@/hooks/useAllSpaces';
+import { useAnniversaries } from '@/hooks/useAnniversaries';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { showAlert } from '@/lib/dialog';
 import {
   ActionSheet,
   Chip,
-  Fab,
+  FabMenu,
   Icon,
   ProgressBar,
   Text,
@@ -60,6 +66,10 @@ import { BackupCard, useBackupNudge } from '@/components/space/BackupCard';
 import { InProgressSection } from '@/components/bucket/InProgressSection';
 import { UpcomingCard } from '@/components/bucket/UpcomingCard';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
+import { dday } from '@/lib/anniversary/dates';
+import { mixUpcoming, upcomingAnniversaries } from '@/lib/anniversary/upcoming';
+import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
+import { useThemeMode } from '@/contexts/ThemeModeContext';
 import { upcomingSpecialDates } from '@/lib/specialDays';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import {
@@ -150,6 +160,7 @@ function SpaceList() {
   const refreshControl = usePullRefresh();
   const together = useTogether();
   const primary = usePrimaryColor();
+  const { colorScheme } = useThemeMode();
   const doneLabel = together ? '함께한 것' : '해낸 것';
   const items = useBucketStore((state) => state.items);
   // 공간 목록을 아직 못 받았으면 '없음' 대신 불러오는 중·다시 시도
@@ -496,10 +507,56 @@ function SpaceList() {
     () => (specialDays ? (upcomingSpecialDates(today)[0] ?? null) : null),
     [specialDays, today]
   );
+  // 기념일: 맨 위에 두기로 한 것 한 줄, 그날에는 크게
+  const anniversaries = useAnniversaries();
+  const homeAnniversaries = pickHomeAnniversaries(anniversaries, today);
+  // 다가오는 일정 줄에도 기념일을 센다. 요약에는 위에 이미 보이는 기념일을 빼고 가장 가까운 것 하나
+  const upcomingAnniv = useMemo(
+    () =>
+      upcomingAnniversaries(
+        anniversaries.map((p) => p.item),
+        items,
+        today
+      ),
+    [anniversaries, items, today]
+  );
+  const upcomingTotal = useMemo(
+    () => mixUpcoming(upcoming, upcomingAnniv, today).total,
+    [upcoming, upcomingAnniv, today]
+  );
+  const onTop = new Set(
+    [homeAnniversaries.big, ...homeAnniversaries.lines].map((p) => p?.item.id)
+  );
+  // 위에 이미 보이는 것뿐이면 그거라도 (안 그러면 요약이 비어 버린다)
+  const nearAnniv =
+    upcomingAnniv.find((e) => !onTop.has(e.anniversary.id)) ??
+    (upcoming.next || upcoming.overdue.length || nextSpecial
+      ? undefined
+      : upcomingAnniv[0]);
   // 특별한 날만 있어도 보인다 (아직 아무것도 안 담았으면 담기 안내가 먼저)
   const showUpcoming =
-    (upcoming.total > 0 || (!!nextSpecial && items.length > 0)) &&
+    (upcomingTotal > 0 || (!!nextSpecial && items.length > 0)) &&
     !selection.selecting;
+  const showAnniversary =
+    !selection.selecting &&
+    (homeAnniversaries.big !== null || homeAnniversaries.lines.length > 0);
+  const anniversaryCard = showAnniversary ? (
+    <HomeAnniversaries placed={anniversaries} today={today} />
+  ) : null;
+  const addMenu = (
+    <FabMenu
+      accessibilityLabel="새로 담기"
+      bottom={tabBarSpace + 12}
+      items={[
+        {
+          label: '기념일 추가',
+          icon: Heart,
+          onPress: () => router.push('/anniversary/new'),
+        },
+        { label: '버킷리스트 담기', icon: ListPlus, onPress: goNew },
+      ]}
+    />
+  );
   // 그 무렵에만 보이는 안내 (크리스마스·연말 추천 모음). 닫으면 그 해에는 다시 안 보인다
   const homeCardsHidden = useSettingsStore((s) => s.homeCardsHidden);
   const hideHomeCard = useSettingsStore((s) => s.hideHomeCard);
@@ -572,14 +629,32 @@ function SpaceList() {
     showBackup ||
     showAwaiting ||
     showUpcoming ||
+    showAnniversary ||
     inProgress.length > 0 ? (
     <View className="gap-3">
       {recapCard}
       {seasonCard}
       {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
       {showAwaiting ? <AwaitingReviews items={awaiting} className="" /> : null}
+      {anniversaryCard}
       {showUpcoming ? (
-        <UpcomingCard upcoming={upcoming} special={nextSpecial} />
+        <UpcomingCard
+          upcoming={upcoming}
+          total={upcomingTotal}
+          special={nextSpecial}
+          anniversary={
+            nearAnniv
+              ? {
+                  text: `${nearAnniv.label === nearAnniv.anniversary.title ? nearAnniv.label : `${nearAnniv.anniversary.title} ${nearAnniv.label}`} ${dday(nearAnniv.date, today)}`,
+                  date: nearAnniv.date,
+                  color:
+                    ANNIVERSARY_STYLE[nearAnniv.anniversary.kind].ramp[
+                      colorScheme
+                    ].fg,
+                }
+              : null
+          }
+        />
       ) : null}
       <InProgressSection items={inProgress} />
     </View>
@@ -689,57 +764,63 @@ function SpaceList() {
         <SyncEmpty sync={sync} />
       ) : todo.length === 0 ? (
         // 작은 화면에서도 맨 아래 버튼이 떠 있는 탭바에 가리지 않게 스크롤되게 하고 탭바만큼 띄운다
-        <ScrollView
-          {...tabBarScroll}
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace }}
-        >
-          {showRecap || showSeason ? (
-            <View className="gap-3 px-5 pb-4">
-              {recapCard}
-              {seasonCard}
-            </View>
-          ) : null}
-          {showAwaiting ? <AwaitingReviews items={awaiting} /> : null}
-          <EmptyState
-            title={
-              items.length === 0
-                ? '아직 담은 게 없어요'
-                : '버킷리스트를 다 해냈어요!'
-            }
-            description={
-              items.length === 0
-                ? `맛집, 여행지도 좋고\n${together ? '같이 ' : ''}요리하기, 사진 찍기도 좋아요.`
-                : `다음에 ${together ? '같이 ' : ''}할 걸 또 담아봐요.`
-            }
-            actionLabel={
-              items.length === 0 ? '첫 버킷리스트 담기' : '새로 담기'
-            }
-            onAction={goNew}
-            // 뭘 담을지 떠오르지 않을 때: 계절에 맞는 걸 몇 개 골라 준다
-            extraLabel="추천 받기"
-            onExtra={goAiSuggest}
-            // 해본 게 있으면 여러 개 골라 한 번에 다시 담을 수 있다.
-            // 처음 깐 폰이면 대신 쓰던 계정 불러오기
-            secondaryLabel={
-              doneCount > 0
-                ? `${doneLabel} 다시 담기`
-                : canImport
-                  ? '다른 공간에서 가져오기'
-                  : items.length === 0 && isFreshStart
-                    ? '다른 폰에서 쓰던 계정 불러오기'
-                    : '공유받은 목록 가져오기'
-            }
-            onSecondary={
-              doneCount > 0
-                ? goRedo
-                : canImport
-                  ? goImport
-                  : items.length === 0 && isFreshStart
-                    ? () => router.push('/account/restore')
-                    : goShared
-            }
-          />
-        </ScrollView>
+        <>
+          <ScrollView
+            {...tabBarScroll}
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace }}
+          >
+            {anniversaryCard ? (
+              <View className="px-5 pb-3">{anniversaryCard}</View>
+            ) : null}
+            {showRecap || showSeason ? (
+              <View className="gap-3 px-5 pb-4">
+                {recapCard}
+                {seasonCard}
+              </View>
+            ) : null}
+            {showAwaiting ? <AwaitingReviews items={awaiting} /> : null}
+            <EmptyState
+              title={
+                items.length === 0
+                  ? '아직 담은 게 없어요'
+                  : '버킷리스트를 다 해냈어요!'
+              }
+              description={
+                items.length === 0
+                  ? `맛집, 여행지도 좋고\n${together ? '같이 ' : ''}요리하기, 사진 찍기도 좋아요.`
+                  : `다음에 ${together ? '같이 ' : ''}할 걸 또 담아봐요.`
+              }
+              actionLabel={
+                items.length === 0 ? '첫 버킷리스트 담기' : '새로 담기'
+              }
+              onAction={goNew}
+              // 뭘 담을지 떠오르지 않을 때: 계절에 맞는 걸 몇 개 골라 준다
+              extraLabel="추천 받기"
+              onExtra={goAiSuggest}
+              // 해본 게 있으면 여러 개 골라 한 번에 다시 담을 수 있다.
+              // 처음 깐 폰이면 대신 쓰던 계정 불러오기
+              secondaryLabel={
+                doneCount > 0
+                  ? `${doneLabel} 다시 담기`
+                  : canImport
+                    ? '다른 공간에서 가져오기'
+                    : items.length === 0 && isFreshStart
+                      ? '다른 폰에서 쓰던 계정 불러오기'
+                      : '공유받은 목록 가져오기'
+              }
+              onSecondary={
+                doneCount > 0
+                  ? goRedo
+                  : canImport
+                    ? goImport
+                    : items.length === 0 && isFreshStart
+                      ? () => router.push('/account/restore')
+                      : goShared
+              }
+            />
+          </ScrollView>
+          {addMenu}
+        </>
       ) : (
         <>
           <CategoryFilter
@@ -989,12 +1070,7 @@ function SpaceList() {
               onSecondary={() => void shareSelected()}
             />
           ) : bucketView === 'map' ? null : (
-            <View
-              className="absolute right-5"
-              style={{ bottom: tabBarSpace + 12 }}
-            >
-              <Fab accessibilityLabel="버킷리스트 담기" onPress={goNew} />
-            </View>
+            addMenu
           )}
         </>
       )}

@@ -15,6 +15,48 @@ export type Database = {
   };
   public: {
     Tables: {
+      anniversaries: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          date: string;
+          id: string;
+          kind: string;
+          pinned: boolean;
+          remind: Json;
+          rules: Json;
+          space_id: string;
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          date: string;
+          id: string;
+          kind: string;
+          pinned?: boolean;
+          remind?: Json;
+          rules?: Json;
+          space_id: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          date?: string;
+          id?: string;
+          kind?: string;
+          pinned?: boolean;
+          remind?: Json;
+          rules?: Json;
+          space_id?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       app_errors: {
         Row: {
           app_version: string | null;
@@ -89,6 +131,7 @@ export type Database = {
       };
       app_versions: {
         Row: {
+          latest_version: string | null;
           message: string | null;
           min_version: string;
           platform: string;
@@ -96,6 +139,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          latest_version?: string | null;
           message?: string | null;
           min_version: string;
           platform: string;
@@ -103,6 +147,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          latest_version?: string | null;
           message?: string | null;
           min_version?: string;
           platform?: string;
@@ -862,6 +907,8 @@ export type CommentReactionRow =
 export type TrashedItemRow =
   Database['public']['Tables']['trashed_items']['Row'];
 export type ItemWantRow = Database['public']['Tables']['item_wants']['Row'];
+export type AnniversaryRow =
+  Database['public']['Tables']['anniversaries']['Row'];
 export type ItemDateVoteRow =
   Database['public']['Tables']['item_date_votes']['Row'];
 export type PhotoLikeRow = Database['public']['Tables']['photo_likes']['Row'];

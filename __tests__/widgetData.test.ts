@@ -119,3 +119,61 @@ describe('위젯에 넘길 값', () => {
     ]);
   });
 });
+
+describe('위젯의 기념일', () => {
+  const birthday = {
+    id: 'b',
+    kind: 'birthday',
+    title: '지우 생일',
+    date: '1998-11-20',
+    rules: [{ type: 'year' }],
+    remind: [],
+    pinned: false,
+    createdAt: '2026-01-01T00:00:00Z',
+  } as const;
+  const meet = {
+    ...birthday,
+    id: 'm',
+    kind: 'meet',
+    title: '독서 모임',
+    date: '2026-01-01',
+    rules: [{ type: 'week', every: 1, days: [3] }],
+  } as const;
+  const anns = (list: unknown[]) => ({
+    list: list as never[],
+    space: 'local',
+  });
+
+  it('D-day: 기념일이 더 가까우면 기념일 (정기 모임은 빼고)', () => {
+    const items = [
+      item('a', { goal: { date: '2026-11-25' } } as Partial<BucketItem>),
+    ];
+    expect(ddayProps(items, TODAY, anns([birthday, meet]))).toEqual({
+      dday: 'D-3',
+      title: '🎂 지우 생일',
+      date: '11월 20일',
+      url: 'doit2://anniversary/edit?id=b&space=local&from=widget',
+    });
+    // 일정이 더 가까우면 일정
+    const sooner = [
+      item('a', { goal: { date: '2026-11-18' } } as Partial<BucketItem>),
+    ];
+    expect(ddayProps(sooner, TODAY, anns([birthday])).title).toBe('항목 a');
+  });
+
+  it('다음에 할 것: 7일 안이면 맨 위 한 줄, 정한 것은 붙이고 밑에서 뺀다', () => {
+    const plan = item('p', {
+      title: '깜짝 파티',
+      goal: { date: '2026-11-20' },
+    } as Partial<BucketItem>);
+    const props = nextProps([plan, item('x')], TODAY, anns([birthday]));
+    expect(props.items.map((i) => i.title)).toEqual([
+      '🎂 지우 생일 → 깜짝 파티',
+      '항목 x',
+    ]);
+    // 8일 넘게 남았으면 올리지 않는다
+    expect(
+      nextProps([item('x')], '2026-11-01', anns([birthday])).items
+    ).toHaveLength(1);
+  });
+});

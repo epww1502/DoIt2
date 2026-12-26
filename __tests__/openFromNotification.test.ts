@@ -116,4 +116,15 @@ describe('알림을 눌러 열기', () => {
     expect(switchSpace).toHaveBeenCalledWith(null);
     expect(router.push).toHaveBeenCalledWith(item);
   });
+
+  it("'나만 보기' 기념일 알림이면 나만 보기로 바꾸고 모아보기를 연다", async () => {
+    setup('ready', ['a'], { spaceId: 'a' });
+    await openFromNotification({
+      spaceId: null,
+      itemId: null,
+      kind: 'anniversary',
+    });
+    expect(switchSpace).toHaveBeenCalledWith(null);
+    expect(router.push).toHaveBeenCalledWith('/anniversary');
+  });
 });

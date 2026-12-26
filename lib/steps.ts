@@ -58,6 +58,15 @@ export type AppStep =
   | 'recap_export'
   /** 돌아보기를 저장·공유하지 못했다 (detail은 recap_export와 같다) */
   | 'recap_export_failed'
+  // ── 기념일 ──
+  /** '이날 뭐 할까요?'에서 추천을 담았다 (detail: 기념일 종류) */
+  | 'anniversary_idea_added'
+  /** 기념일 자랑 카드를 저장·공유했다 (detail: save·share) */
+  | 'anniversary_share'
+  /** 그날 축하 화면 (detail: shown·plan·share·close) */
+  | 'anniversary_celebrate'
+  /** 스토어 새 버전 알림 (detail: shown·open·later) */
+  | 'store_update_notice'
   /** 특별한 날(설날·어버이날)에 하기 좋은 것을 담았다 (detail: 날 이름 seollal·parents) */
   | 'special_day_added'
   // ── 도움말: 무엇을 찾아봤는지 (많이 열린 질문이 곧 고칠 화면이다) ──
