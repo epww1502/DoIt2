@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
-import { CalendarDays, PartyPopper } from 'lucide-react-native';
+import { CalendarDays } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
@@ -30,6 +30,7 @@ import type { BucketItem } from '@/lib/bucket/types';
 import { buildUpcoming, mixSpecialDates } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
 import { type SpecialDate, upcomingSpecialDates } from '@/lib/specialDays';
+import { specialDayIcon } from '@/constants/specialDayIcon';
 import { weatherIcon } from '@/constants/weatherIcon';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
@@ -221,7 +222,11 @@ function SpecialDayRow({ special }: { special: SpecialDate }) {
       }
       className="flex-row items-center gap-3 rounded-2xl border border-border p-4 active:opacity-80"
     >
-      <Icon as={PartyPopper} size={20} className="text-primary" />
+      <Icon
+        as={specialDayIcon(special.key)}
+        size={20}
+        className="text-primary"
+      />
       <View className="flex-1 gap-0.5">
         <Text weight="600" size={15} numberOfLines={1}>
           {special.title}
