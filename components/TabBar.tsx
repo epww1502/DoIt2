@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GlassBackground, useBlurTarget } from '@/components/atoms/Glass';
 import { PlateDiceIcon } from '@/components/bucket/PlateDiceIcon';
 import { fontStyle } from '@/constants/fonts';
 import { mixHex } from '@/constants/themeSurface';
@@ -66,7 +67,7 @@ export function useTabBarHeight() {
 }
 
 /**
- * 화면 위에 떠 있는 반투명 알약 탭바. 고른 탭은 테마색을 옅게 깐 타원.
+ * 화면 위에 떠 있는 흐린 유리 알약 탭바. 고른 탭은 테마색을 옅게 깐 타원.
  * 목록을 내리면 이름이 사라지며 작아지고, 올리면 돌아온다 (useTabBarScroll)
  */
 export function TabBar({
@@ -83,6 +84,7 @@ export function TabBar({
   const wide = Math.min(width - SIDE * 2, MAX_WIDTH);
   const small = wide - (SMALL_SIDE - SIDE) * 2;
   const count = state.routes.length;
+  const blurTarget = useBlurTarget(state.routes[state.index]?.key);
 
   const position = useSharedValue(state.index);
   useEffect(() => {
@@ -112,16 +114,10 @@ export function TabBar({
     >
       <Animated.View
         accessibilityRole="tablist"
-        style={[
-          styles.pill,
-          {
-            // 뒤의 내용이 은은하게 비친다. 글자가 섞여 읽기 어려울 만큼 투명하지는 않게
-            backgroundColor: `${surface.card}DB`,
-            borderColor: `${surface.border}CC`,
-          },
-          pillStyle,
-        ]}
+        style={[styles.pill, { borderColor: `${surface.border}CC` }, pillStyle]}
       >
+        {/* 뒤의 내용이 뿌옇게 비친다. 흐림이 안 되는 폰은 글자가 섞이지 않을 만큼의 반투명 */}
+        <GlassBackground radius={HEIGHT / 2} target={blurTarget} />
         <Animated.View
           style={[
             styles.chosen,

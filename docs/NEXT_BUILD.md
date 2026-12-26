@@ -76,7 +76,9 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 - PR 24에서 가져온 것 (2026-12-27): 사진을 공유해서 담기(아이폰 3장, 안드로이드 한 장·여러 장, `saveSharedPhoto`),
   미리 넣어 둔 모듈 `expo-background-task`·`expo-task-manager`(위젯·알림 백그라운드 새로 고침)와 `lottie-react-native`(애니메이션). 모듈은 아직 쓰는 코드가 없다.
   안드로이드 앱 크기 줄이기(R8, `expo-build-properties`)는 앱이 꺼질 위험이 있어 이번에 넣지 않았다. PR 24는 닫았다.
-- 남은 것: 탭바와 + 버튼 흐림(`expo-blur`, 오래된 안드로이드는 지금의 반투명).
+- 탭바와 + 버튼 흐림 (2026-12-27, `expo-blur`, `components/atoms/Glass.tsx`): 아이폰은 둘 다 흐린다. 안드로이드 12 이상은 탭바만 흐리고
+  (탭 화면마다 `BlurTargetView`로 감싼다), + 버튼은 흐릴 화면 안에 있어서 반투명이다. 안드로이드 12 미만은 둘 다 지금의 반투명.
+- 미리 넣어 둔 모듈 더: `expo-linear-gradient`(그라데이션), `expo-video`(기록에 짧은 영상). 아직 쓰는 코드가 없다.
 - **새 버전 알림 켜기**: 서버에 `supabase/migrations/20261227120000_app_latest_version.sql`을 적용하고, 그 스토어에서 0.3.1을 받을 수 있게 된 뒤
   `update public.app_versions set latest_version = '0.3.1', updated_at = now() where platform = 'android';` (아이폰은 `'ios'`). 비워 두면 알리지 않는다.
   0.3.0 사람에게도 보이려면 이 알림 코드가 0.3.0용 OTA로 먼저 나가 있어야 한다.
