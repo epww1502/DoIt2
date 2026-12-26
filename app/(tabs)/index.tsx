@@ -74,7 +74,7 @@ import {
 import { SpaceSwitcher } from '@/components/space/SpaceSwitcher';
 import { ChristmasHomeCard } from '@/components/christmas/ChristmasHomeCard';
 import { HomeSeasonCard } from '@/components/bucket/HomeSeasonCard';
-import { YearEndHomeCard } from '@/components/bucket/YearEndHomeCard';
+import { YearReportBanner } from '@/components/bucket/YearReportBanner';
 import { HomeTipCard } from '@/components/bucket/HomeTipCard';
 import { InviteCard } from '@/components/space/InviteCard';
 import { useWeekendAsk } from '@/hooks/useWeekendAsk';
@@ -91,7 +91,11 @@ import {
 } from '@/components/space/SpaceCoachMark';
 import { useSelection } from '@/hooks/useSelection';
 import { useBucketStore } from '@/store/useBucketStore';
-import { type BucketView, useSettingsStore } from '@/store/useSettingsStore';
+import {
+  type BucketView,
+  usePrimaryColor,
+  useSettingsStore,
+} from '@/store/useSettingsStore';
 import {
   CATEGORIES_BY_KIND,
   getCategory,
@@ -116,7 +120,6 @@ import {
 } from '@/lib/bucket/search';
 import { itemStatus } from '@/lib/bucket/reviews';
 import { seasonPicks } from '@/lib/bucket/templates';
-import { recapTheme } from '@/lib/bucket/recapTheme';
 import { recapCardYear } from '@/lib/bucket/yearRecap';
 import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
@@ -144,6 +147,7 @@ function SpaceList() {
   const insets = useSafeAreaInsets();
   const refreshControl = usePullRefresh();
   const together = useTogether();
+  const primary = usePrimaryColor();
   const doneLabel = together ? '함께한 것' : '해낸 것';
   const items = useBucketStore((state) => state.items);
   // 공간 목록을 아직 못 받았으면 '없음' 대신 불러오는 중·다시 시도
@@ -490,21 +494,12 @@ function SpaceList() {
     recap !== null &&
     !homeCardsHidden.includes(recapKey) &&
     !selection.selecting;
-  const recapTitle = `${cardYear}년 ${together ? '우리 ' : ''}돌아보기`;
-  // 큰 카드는 하나만: 크리스마스까지는 얇게, 그 뒤로는 돌아보기가 큰 카드가 된다
-  const bigRecap = recapTheme(cardYear, new Date()) === 'yearend';
-  const recapCard = !showRecap ? null : bigRecap ? (
-    <YearEndHomeCard
-      title={recapTitle}
-      total={recap.total}
-      onPress={() => router.push('/done/year')}
-      onDismiss={() => hideHomeCard(recapKey)}
-    />
-  ) : (
-    <HomeSeasonCard
-      icon={Gift}
-      title={recapTitle}
-      subtitle="한 해를 선물처럼 포장해 뒀어요"
+  const recapCard = !showRecap ? null : (
+    <YearReportBanner
+      year={cardYear!}
+      together={together}
+      photos={recap.photos.map((p) => p.photo)}
+      color={primary}
       onPress={() => router.push('/done/year')}
       onDismiss={() => hideHomeCard(recapKey)}
     />
@@ -548,9 +543,8 @@ function SpaceList() {
     showUpcoming ||
     inProgress.length > 0 ? (
     <View className="gap-3">
-      {bigRecap ? recapCard : null}
+      {recapCard}
       {seasonCard}
-      {bigRecap ? null : recapCard}
       {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
       {showAwaiting ? <AwaitingReviews items={awaiting} className="" /> : null}
       {showUpcoming ? <UpcomingCard upcoming={upcoming} /> : null}
@@ -668,9 +662,8 @@ function SpaceList() {
         >
           {showRecap || showSeason ? (
             <View className="gap-3 px-5 pb-4">
-              {bigRecap ? recapCard : null}
+              {recapCard}
               {seasonCard}
-              {bigRecap ? null : recapCard}
             </View>
           ) : null}
           {showAwaiting ? <AwaitingReviews items={awaiting} /> : null}

@@ -21,7 +21,7 @@ import { askBlock, askReport } from '@/components/space/spaceFlow';
 import { useItemSocial } from '@/hooks/useItemSocial';
 import type { ItemCommentRow } from '@/lib/supabase/database.types';
 import { themeColors } from '@/constants/colors';
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle } from '@/constants/fonts';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
 import { showAlert } from '@/lib/dialog';
 import { showErrorAlert } from '@/lib/errors';
@@ -556,7 +556,7 @@ export function ItemSocial({
             className="max-h-28 flex-1 text-foreground"
             // iOS 여러 줄 입력은 위 여백을 따로 넣어 글자가 아래로 처진다. 여백·줄 높이를 직접 정해 버튼(40)과 맞춘다
             style={{
-              fontFamily: FONT_WEIGHTS['400'],
+              ...fontStyle('400'),
               fontSize: 15,
               lineHeight: 20,
               paddingTop: 10,

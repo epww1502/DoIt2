@@ -19,7 +19,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PlateDiceIcon } from '@/components/bucket/PlateDiceIcon';
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle } from '@/constants/fonts';
 import { mixHex } from '@/constants/themeSurface';
 import { themeColors } from '@/constants/colors';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
@@ -228,7 +228,8 @@ function TabItem({
       <Animated.Text
         numberOfLines={1}
         maxFontSizeMultiplier={1.1}
-        style={[styles.label, { color }, labelStyle]}
+        // 글씨체는 켤 때 고른 것을 그릴 때 읽는다 (StyleSheet는 고르기 전에 만들어진다)
+        style={[styles.label, fontStyle('600'), { color }, labelStyle]}
       >
         {label}
       </Animated.Text>
@@ -261,7 +262,6 @@ const styles = StyleSheet.create({
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   label: {
-    fontFamily: FONT_WEIGHTS['600'],
     fontSize: 11,
     lineHeight: LABEL_HEIGHT,
     marginTop: 1,

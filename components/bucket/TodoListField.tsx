@@ -12,7 +12,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Icon, Text } from '@/components/atoms';
 import { FieldLabel } from '@/components/bucket/FieldLabel';
 import { colors } from '@/constants/colors';
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle } from '@/constants/fonts';
 import { showAlert } from '@/lib/dialog';
 import { newTodoId, type ItemTodo } from '@/lib/bucket/types';
 import { cn } from '@/lib/utils';
@@ -154,7 +154,7 @@ export function TodoListField({
               onFocus={onFocus}
               className="flex-1 text-foreground"
               style={{
-                fontFamily: FONT_WEIGHTS['500'],
+                ...fontStyle('500'),
                 fontSize: 15,
                 paddingVertical: 0,
               }}

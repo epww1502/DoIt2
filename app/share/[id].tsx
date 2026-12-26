@@ -18,7 +18,7 @@ import { photoImageSource, usePhotoState } from '@/components/bucket/DonePhoto';
 import { useReviewCtx } from '@/hooks/useReviewCtx';
 import { viewForMe } from '@/lib/bucket/reviews';
 import { EmptyState } from '@/components/bucket/EmptyState';
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle, type FontWeight } from '@/constants/fonts';
 import { KIND_META, recordPhotos } from '@/lib/bucket/types';
 import { showAlert } from '@/lib/dialog';
 import { useBucketItem, useBucketStore } from '@/store/useBucketStore';
@@ -265,14 +265,14 @@ function CardText({
   children: string;
   size: number;
   color: string;
-  weight: keyof typeof FONT_WEIGHTS;
+  weight: FontWeight;
   lines?: number;
 }) {
   return (
     <RNText
       numberOfLines={lines}
       style={{
-        fontFamily: FONT_WEIGHTS[weight],
+        ...fontStyle(weight),
         fontSize: size,
         lineHeight: Math.round(size * 1.4),
         color,

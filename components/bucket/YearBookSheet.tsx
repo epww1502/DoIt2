@@ -8,7 +8,7 @@ import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { usePhotoState } from '@/components/bucket/DonePhoto';
 import { RecapArt } from '@/components/bucket/RecapArt';
 import { categoryTint } from '@/constants/categoryTint';
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle, type FontWeight } from '@/constants/fonts';
 import {
   BOOK_COVER_HEIGHT,
   BOOK_FOOTER,
@@ -459,7 +459,7 @@ function T({
   children: string;
   size: number;
   color: string;
-  weight: keyof typeof FONT_WEIGHTS;
+  weight: FontWeight;
   lines?: number;
   align?: 'right';
 }) {
@@ -469,7 +469,7 @@ function T({
       allowFontScaling={false}
       numberOfLines={lines}
       style={{
-        fontFamily: FONT_WEIGHTS[weight],
+        ...fontStyle(weight),
         fontSize: size,
         lineHeight: size * 1.3,
         color,

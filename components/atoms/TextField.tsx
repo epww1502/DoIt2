@@ -1,7 +1,7 @@
 import { Search, X } from 'lucide-react-native';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle } from '@/constants/fonts';
 import { colors } from '@/constants/colors';
 import { cn } from '@/lib/utils';
 
@@ -38,7 +38,7 @@ export function TextField({
         placeholderTextColor={colors.gray[400]}
         className="flex-1 text-foreground"
         style={{
-          fontFamily: FONT_WEIGHTS[isSearch ? '400' : '500'],
+          ...fontStyle(isSearch ? '400' : '500'),
           fontSize: isSearch ? 14 : 16,
           paddingVertical: 0,
         }}

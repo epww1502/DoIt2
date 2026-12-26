@@ -139,8 +139,10 @@ export function notifySpace(
 export type PushData = {
   spaceId?: string | null;
   itemId?: string | null;
-  /** '하고 싶어요' 알림: 되는 날 고르는 창까지 연다 */
+  /** '하고 싶어요'·'같이 갈 날을 골랐어요' 알림: 되는 날 고르는 창까지 연다 */
   pickDates?: boolean;
+  /** '모두 되는 날이 생겼어요' 알림: 그 날(YYYY-MM-DD)로 정할지 바로 묻는다 */
+  decideDay?: string | null;
   /** 항목이 아닌 화면으로 가는 알림 (inquiries: 관리자에게 온 새 문의) */
   screen?: string | null;
 };

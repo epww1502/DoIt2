@@ -51,8 +51,12 @@ export async function openFromNotification(data: PushData) {
   if (itemId) {
     router.push({
       pathname: '/item/[id]',
-      // 날짜를 묻는 알림이면 되는 날 고르는 창까지 연다
-      params: data.pickDates ? { id: itemId, pick: '1' } : { id: itemId },
+      // 모두 되는 날이 생긴 알림이면 그 날로 정할지 묻고, 날짜를 묻는 알림이면 되는 날 고르는 창까지 연다
+      params: data.decideDay
+        ? { id: itemId, decide: data.decideDay }
+        : data.pickDates
+          ? { id: itemId, pick: '1' }
+          : { id: itemId },
     });
   } else {
     router.navigate('/');
