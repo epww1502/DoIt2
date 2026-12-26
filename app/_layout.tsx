@@ -26,6 +26,7 @@ import { ReminderSync } from '@/components/sync/ReminderSync';
 import { SpaceSync } from '@/components/sync/SpaceSync';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
 import { SeasonNotice } from '@/components/sync/SeasonNotice';
+import { StoreUpdateNotice } from '@/components/sync/StoreUpdateNotice';
 import { PolicyNotice } from '@/components/sync/PolicyNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
 import { hexToRgbTriple } from '@/constants/palettes';
@@ -137,6 +138,8 @@ function RootLayoutInner() {
       <IconCleanupNotice />
       {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
       <SeasonNotice />
+      {/* 스토어에 새 버전이 나왔으면 한 번 권한다 (막지는 않는다) */}
+      <StoreUpdateNotice />
       <View className="flex-1 bg-background" style={themeVars}>
         {/* 오프라인 안내 띠: 화면 위를 차지해서 아래 화면을 밀어 내린다 */}
         <OfflineBanner />
