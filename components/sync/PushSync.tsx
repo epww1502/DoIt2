@@ -15,6 +15,10 @@ export async function openFromNotification(data: PushData) {
     router.push('/admin');
     return;
   }
+  if (data.specialDay) {
+    router.push({ pathname: '/day/[key]', params: { key: data.specialDay } });
+    return;
+  }
   // 화면부터 연다. 서버 답을 기다렸다 열면 누르고 몇 초 동안 아무 일도 없는 것처럼 보인다.
   // 폰에 저장해 둔 항목은 바로 보이고, 없으면 항목 화면이 '불러오고 있어요'를 보여주며 기다린다
   if (spaceId !== undefined && spaceId !== useBucketStore.getState().spaceId) {

@@ -1,12 +1,13 @@
 /**
  * 다가오는 일정에 기념일을 섞는다. 기념일마다 다음 한 번만, 가까운 것 몇 개만.
- * 그날로 정해 둔 버킷리스트가 있으면 따로 보이지 않고 기념일 줄 밑에 붙는다.
+ * 특별한 날(설날)도 함께 섞는다. 그날로 정해 둔 버킷리스트가 있으면 따로 보이지 않고 기념일 줄 밑에 붙는다.
  */
 import dayjs from 'dayjs';
 
 import { groupOf, type Upcoming } from '@/lib/bucket/upcoming';
 import type { BucketItem } from '@/lib/bucket/types';
 import { DATE_FORMAT } from '@/lib/date';
+import type { SpecialDate } from '@/lib/specialDays';
 
 import { upcomingDates } from './dates';
 import type { Anniversary } from './types';
@@ -71,7 +72,11 @@ export function upcomingAnniversaries(
 
 export type UpcomingRowEntry =
   | { type: 'item'; item: BucketItem }
-  | { type: 'anniversary'; entry: UpcomingAnniversary };
+  | { type: 'anniversary'; entry: UpcomingAnniversary }
+  | { type: 'special'; special: SpecialDate };
+
+/** 같은 날이면 기념일, 특별한 날, 담은 것 순서 */
+const ORDER = { anniversary: 0, special: 1, item: 2 };
 
 export type MixedGroup = {
   key: string;
@@ -86,7 +91,9 @@ export type MixedGroup = {
 export function mixUpcoming(
   upcoming: Upcoming,
   entries: UpcomingAnniversary[],
-  today: string
+  today: string,
+  /** 설날 같은 특별한 날 (담은 일정이 아니라서 total에는 세지 않는다) */
+  specials: SpecialDate[] = []
 ): { groups: MixedGroup[]; total: number } {
   const attached = new Set(entries.flatMap((e) => e.planned));
   type Dated = { date: string; row: UpcomingRowEntry };
@@ -94,18 +101,22 @@ export function mixUpcoming(
   for (const group of upcoming.groups) {
     for (const item of group.items) {
       if (attached.has(item)) continue;
-      dated.push({ date: item.goal!.date, row: { type: 'item', item } });
+      dated.push({
+        // 이미 시작한 기간은 오늘 자리에
+        date: item.goal!.date < today ? today : item.goal!.date,
+        row: { type: 'item', item },
+      });
     }
   }
   for (const entry of entries) {
     dated.push({ date: entry.date, row: { type: 'anniversary', entry } });
   }
-  // 같은 날이면 기념일을 먼저
+  for (const special of specials) {
+    dated.push({ date: special.date, row: { type: 'special', special } });
+  }
   dated.sort(
     (x, y) =>
-      x.date.localeCompare(y.date) ||
-      Number(y.row.type === 'anniversary') -
-        Number(x.row.type === 'anniversary')
+      x.date.localeCompare(y.date) || ORDER[x.row.type] - ORDER[y.row.type]
   );
 
   const groups: MixedGroup[] = [];
@@ -115,6 +126,6 @@ export function mixUpcoming(
     if (last && last.key === key) last.rows.push(row);
     else groups.push({ key, label, rows: [row] });
   }
-  const shown = dated.length + upcoming.overdue.length;
+  const shown = dated.length - specials.length + upcoming.overdue.length;
   return { groups, total: shown };
 }

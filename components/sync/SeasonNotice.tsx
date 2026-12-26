@@ -6,9 +6,9 @@ import { POLICY_DATE } from '@/components/sync/PolicyNotice';
 import { checkRequiredUpdate } from '@/lib/appVersion';
 import { seasonPicks } from '@/lib/bucket/templates';
 import {
-  christmasNoticeDue,
-  christmasNoticeKey,
   openedForSomething,
+  seasonNoticeDue,
+  seasonNoticeKey,
 } from '@/lib/christmas';
 import { showAlert, useDialogStore } from '@/lib/dialog';
 import { trackStep } from '@/lib/steps';
@@ -20,12 +20,12 @@ import { useSpaceStore } from '@/store/useSpaceStore';
 const SETTLE_MS = 1500;
 
 /**
- * 화면 없이, 크리스마스 추천이 있다는 것을 앱을 열었을 때 한 번 알린다 (루트 레이아웃에 한 번).
- * 12월 21일부터 25일까지. 닫거나 누르면 이 폰에서는 그해에 다시 뜨지 않는다.
+ * 화면 없이, 계절 추천(크리스마스, 새해)이 있다는 것을 앱을 열었을 때 한 번 알린다 (루트 레이아웃에 한 번).
+ * 크리스마스는 12월 21~25일, 새해는 12월 29일~1월 1일 (SEASON_NOTICES). 닫거나 누르면 이 폰에서는 그해에 다시 뜨지 않는다.
  * 첫 화면에 그냥 들어왔을 때만 띄우고, 다른 안내가 떴거나 시작 화면·링크·공유·위젯·바로가기로
  * 열렸으면 이번에는 넘기고 다음에 열 때 본다.
  */
-export function ChristmasNotice() {
+export function SeasonNotice() {
   const hydrated = useBucketStoreHydrated();
   const settled = useSpaceStore((s) => s.status !== 'loading');
   const pathname = usePathname();
@@ -69,7 +69,7 @@ export function ChristmasNotice() {
         !spaceTipPending &&
         // 방침 안내가 아직 남았으면 (서버에 연결되면 뜬다) 그것부터
         (status === 'unconfigured' || policyNoticeSeen === POLICY_DATE) &&
-        christmasNoticeDue(new Date(), homeCardsHidden)
+        seasonNoticeDue(new Date(), homeCardsHidden) !== null
       );
     };
 
@@ -85,18 +85,24 @@ export function ChristmasNotice() {
       }
       // 꼭 업데이트해야 하는 앱이면 그 화면이 덮는다
       if (await checkRequiredUpdate()) return;
+      const notice = seasonNoticeDue(
+        new Date(),
+        useSettingsStore.getState().homeCardsHidden
+      );
       const saved = useBucketStore.getState().items.map((it) => it.title);
-      const ready = seasonPicks(saved).some((s) => s.collection.key === 'xmas');
-      if (!ready || !mayShow()) return;
+      const ready =
+        notice !== null &&
+        seasonPicks(saved).some((s) => s.collection.key === notice.collection);
+      if (!notice || !ready || !mayShow()) return;
 
       const close = () =>
         useSettingsStore
           .getState()
-          .hideHomeCard(christmasNoticeKey(new Date()));
+          .hideHomeCard(seasonNoticeKey(notice, new Date()));
       trackStep('season_notice', 'shown');
       showAlert(
-        '이번 크리스마스, 뭐 할지 정했어요?',
-        '혼자여도, 함께여도 좋은\n크리스마스 추천을 모아 뒀어요.',
+        notice.title,
+        notice.body,
         [
           {
             text: '보러 가기',
@@ -118,7 +124,7 @@ export function ChristmasNotice() {
             },
           },
         ],
-        { christmas: true }
+        { christmas: notice.christmas }
       );
     };
 

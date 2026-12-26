@@ -26,7 +26,7 @@ import { AnniversarySync } from '@/components/sync/AnniversarySync';
 import { ReminderSync } from '@/components/sync/ReminderSync';
 import { SpaceSync } from '@/components/sync/SpaceSync';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
-import { ChristmasNotice } from '@/components/sync/ChristmasNotice';
+import { SeasonNotice } from '@/components/sync/SeasonNotice';
 import { AnniversaryCelebration } from '@/components/sync/AnniversaryCelebration';
 import { StoreUpdateNotice } from '@/components/sync/StoreUpdateNotice';
 import { PolicyNotice } from '@/components/sync/PolicyNotice';
@@ -138,7 +138,7 @@ function RootLayoutInner() {
       {/* 옛 버전에서 앱 아이콘이 여러 개로 늘어난 사람에게 한 번 알린다 (안드로이드, 새 빌드부터) */}
       <IconCleanupNotice />
       {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
-      <ChristmasNotice />
+      <SeasonNotice />
       {/* 스토어에 새 버전이 나왔으면 한 번 권한다 (막지는 않는다) */}
       <StoreUpdateNotice />
       {/* 화면 없이: 큰 기념일 날 처음 열면 축하 화면을 한 번 (다른 안내가 끝난 뒤) */}

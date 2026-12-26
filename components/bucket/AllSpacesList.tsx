@@ -34,6 +34,7 @@ import { clashDays, clashLabel } from '@/lib/bucket/allSpaces';
 import { matchesQuery, sortItems } from '@/lib/bucket/search';
 import { isResting } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
+import { upcomingSpecialDates } from '@/lib/specialDays';
 import { todayKey } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
@@ -107,6 +108,15 @@ export function AllSpacesList() {
         today
       ),
     [placed, today]
+  );
+  const specialDays = useSettingsStore((s) => s.specialDays);
+  // 특별한 날만 있어도 보인다 (아직 아무것도 안 담았으면 담기 안내가 먼저)
+  const special = useMemo(
+    () =>
+      specialDays && placed.length > 0
+        ? (upcomingSpecialDates(today)[0] ?? null)
+        : null,
+    [specialDays, placed.length, today]
   );
   const clash = useMemo(() => clashDays(placed, today)[0], [placed, today]);
 
@@ -199,11 +209,12 @@ export function AllSpacesList() {
         )}
         contentContainerStyle={{ paddingBottom: tabBarSpace + 88 }}
         ListHeaderComponent={
-          !searching && (upcoming.total > 0 || showAnniversary) ? (
+          !searching && (upcoming.total > 0 || special || showAnniversary) ? (
             <View className="gap-3">
               <HomeAnniversaries placed={anniversaries} today={today} />
               <UpcomingCard
                 upcoming={upcoming}
+                special={special}
                 note={clash ? clashLabel(clash) : undefined}
               />
             </View>

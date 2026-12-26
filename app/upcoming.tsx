@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChevronRight,
   CornerDownRight,
+  PartyPopper,
 } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -17,6 +18,7 @@ import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { goalDday } from '@/components/bucket/goalDday';
+import { SpecialDaysToggle } from '@/components/bucket/SpecialDaysToggle';
 import { SyncEmpty, useListSync } from '@/components/bucket/SyncNotice';
 import { SpaceTag } from '@/components/space/SpaceTag';
 import {
@@ -32,6 +34,7 @@ import { clashDays, clashLabel, type PlacedItem } from '@/lib/bucket/allSpaces';
 import type { BucketItem } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
+import { type SpecialDate, upcomingSpecialDates } from '@/lib/specialDays';
 import { weatherIcon } from '@/constants/weatherIcon';
 import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
@@ -119,6 +122,7 @@ function UpcomingList({
       ),
     [placed, today]
   );
+  const showSpecial = useSettingsStore((s) => s.specialDays);
   const entries = useMemo(
     () =>
       upcomingAnniversaries(
@@ -129,8 +133,14 @@ function UpcomingList({
     [anniversaries, placed, today]
   );
   const mixed = useMemo(
-    () => mixUpcoming(upcoming, entries, today),
-    [upcoming, entries, today]
+    () =>
+      mixUpcoming(
+        upcoming,
+        entries,
+        today,
+        showSpecial ? upcomingSpecialDates(today) : []
+      ),
+    [upcoming, entries, showSpecial, today]
   );
   const placeOf = useMemo(
     () => new Map(placed.map((p) => [p.item, p])),
@@ -141,11 +151,15 @@ function UpcomingList({
   // 날짜를 다시 잡는 중인 (지난) 항목
   const [redating, setRedating] = useState<PlacedItem | null>(null);
 
-  if (mixed.total === 0) {
+  if (mixed.total === 0 && mixed.groups.length === 0) {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar title="다가오는 일정" />
-        {guide ? <View className="px-5 pt-2">{guide}</View> : null}
+        {/* 꺼 둔 사람도 여기서 다시 켤 수 있게 */}
+        <View className="gap-6 px-5 pt-2">
+          <SpecialDaysToggle />
+          {guide}
+        </View>
         {sync.kind !== 'ok' ? (
           <SyncEmpty sync={sync} />
         ) : (
@@ -166,6 +180,7 @@ function UpcomingList({
         contentContainerClassName="gap-6 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       >
+        <SpecialDaysToggle />
         {clashes.length > 0 ? (
           <View className="gap-1 rounded-2xl px-4 py-3 bg-accent">
             {clashes.slice(0, 3).map((clash) => (
@@ -182,7 +197,9 @@ function UpcomingList({
               {group.label} · {group.rows.length}
             </Text>
             {group.rows.map((row) =>
-              row.type === 'item' ? (
+              row.type === 'special' ? (
+                <SpecialDayRow key={row.special.key} special={row.special} />
+              ) : row.type === 'item' ? (
                 <UpcomingRow
                   key={row.item.id}
                   placed={placeOf.get(row.item)!}
@@ -237,6 +254,37 @@ function UpcomingList({
         onClose={() => setRedating(null)}
       />
     </SafeAreaView>
+  );
+}
+
+/** 특별한 날 한 줄. 담은 일정과 구분되게 테두리만 두르고, 누르면 그날 할 것을 고른다 */
+function SpecialDayRow({ special }: { special: SpecialDate }) {
+  const day = dayjs(special.date);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${special.title}, ${goalDday(special.date)}, 그날 뭐 할지 고르기`}
+      onPress={() =>
+        router.push({ pathname: '/day/[key]', params: { key: special.key } })
+      }
+      className="flex-row items-center gap-3 rounded-2xl border border-border p-4 active:opacity-80"
+    >
+      <Icon as={PartyPopper} size={20} className="text-primary" />
+      <View className="flex-1 gap-0.5">
+        <Text weight="600" size={15} numberOfLines={1}>
+          {special.title}
+        </Text>
+        <Text variant="muted" size={12} numberOfLines={1}>
+          {day.format(
+            day.isSame(dayjs(), 'year') ? 'M월 D일 (dd)' : 'YYYY년 M월 D일 (dd)'
+          )}
+          {' · 뭐 할지 골라 봐요'}
+        </Text>
+      </View>
+      <Text weight="700" size={15} className="text-muted-foreground">
+        {goalDday(special.date)}
+      </Text>
+    </Pressable>
   );
 }
 

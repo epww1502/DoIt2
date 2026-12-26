@@ -124,7 +124,11 @@ describe('mixUpcoming', () => {
     const mixed = mixUpcoming(buildUpcoming(items, TODAY), entries, TODAY);
     const rows = mixed.groups.flatMap((g) =>
       g.rows.map((r) =>
-        r.type === 'item' ? r.item.id : `♥${r.entry.anniversary.id}`
+        r.type === 'item'
+          ? r.item.id
+          : r.type === 'anniversary'
+            ? `♥${r.entry.anniversary.id}`
+            : r.special.key
       )
     );
     expect(rows).toEqual(['soon', '♥a', 'later']);

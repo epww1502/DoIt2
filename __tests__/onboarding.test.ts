@@ -1,6 +1,7 @@
 import {
   homeTip,
   inviteCodeFromText,
+  nextFeatureTip,
   needsWelcome,
   STARTERS,
   WHO_OPTIONS,
@@ -134,6 +135,48 @@ describe('homeTip', () => {
     const picked = { ...base, todoCount: 5, pickTried: true };
     expect(homeTip({ ...picked, doneCount: 1 })).toBeNull();
     expect(homeTip({ ...picked, recordTipDismissed: true })).toBeNull();
+  });
+
+  it('앞의 안내가 다 끝나면 기능 안내를 보여준다 (전부터 쓰던 사람도, 담은 게 있을 때만)', () => {
+    const done = { ...base, todoCount: 5, pickTried: true, doneCount: 1 };
+    expect(homeTip({ ...done, featureTip: 'widget' })).toBe('widget');
+    expect(homeTip({ ...done, guided: false, featureTip: 'share' })).toBe(
+      'share'
+    );
+    expect(homeTip({ ...base, todoCount: 1, featureTip: 'widget' })).toBe(
+      'record'
+    );
+    expect(homeTip({ ...base, featureTip: 'widget' })).toBeNull();
+  });
+});
+
+describe('nextFeatureTip', () => {
+  const base = {
+    seen: [] as string[],
+    last: null,
+    today: '2026-12-28',
+    hasGoal: false,
+  };
+
+  it('위젯부터 차례로, 캘린더는 날짜를 정한 항목이 있을 때만', () => {
+    expect(nextFeatureTip(base)).toBe('widget');
+    const seen = ['widget', 'share', 'shortcut'];
+    expect(nextFeatureTip({ ...base, seen })).toBeNull();
+    expect(nextFeatureTip({ ...base, seen, hasGoal: true })).toBe('calendar');
+  });
+
+  it('떠 있는 것은 닫을 때까지 그대로, 닫으면 3일 쉬고 다음 것', () => {
+    const last = { tip: 'widget' as const, day: '2026-12-28' };
+    expect(nextFeatureTip({ ...base, last, today: '2027-01-05' })).toBe(
+      'widget'
+    );
+    const seen = ['widget'];
+    expect(nextFeatureTip({ ...base, seen, last, today: '2026-12-30' })).toBe(
+      null
+    );
+    expect(nextFeatureTip({ ...base, seen, last, today: '2026-12-31' })).toBe(
+      'share'
+    );
   });
 });
 

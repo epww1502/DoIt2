@@ -181,6 +181,8 @@ export default function SettingsScreen() {
             <PushGroupRows />
             <Separator />
             <WeekendToggleRow />
+            <Separator />
+            <SpecialDaysToggleRow />
           </CardContent>
         </Card>
 
@@ -544,6 +546,20 @@ function PushGroupRows() {
         onClose={() => setSheetOpen(false)}
       />
     </>
+  );
+}
+
+/** 설날·어버이날 같은 특별한 날 보기 */
+function SpecialDaysToggleRow() {
+  const on = useSettingsStore((s) => s.specialDays);
+  const setOn = useSettingsStore((s) => s.setSpecialDays);
+  return (
+    <ToggleRow
+      title="특별한 날 보기"
+      description="설날·어버이날·크리스마스 같은 날을 일정과 달력에 보여 주고 일주일 전에 알려줘요"
+      value={on}
+      onChange={setOn}
+    />
   );
 }
 
