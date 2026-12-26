@@ -6,6 +6,7 @@ import {
   Layers,
   Plus,
   ListOrdered,
+  Pencil,
   Settings2,
   Ticket,
 } from 'lucide-react-native';
@@ -114,6 +115,12 @@ function SpaceSheet({
     router.push(path);
   };
 
+  /** 그 공간의 관리 화면(이름·아이콘 바꾸기, 초대, 멤버)으로. 지금 보는 공간이 아니어도 된다 */
+  const edit = (id: string) => {
+    close();
+    router.push({ pathname: '/space', params: { id } });
+  };
+
   return (
     <Modal
       visible={visible}
@@ -212,6 +219,7 @@ function SpaceSheet({
                     }
                     selected={!all && spaceId === s.id}
                     onPress={() => choose(s.id)}
+                    onEdit={online ? () => edit(s.id) : undefined}
                   />
                 ))}
               </ScrollView>
@@ -272,6 +280,7 @@ export function SpaceRow({
   detail,
   selected,
   onPress,
+  onEdit,
 }: {
   /** 공간이 아닌 줄 (전체 보기)의 아이콘 */
   icon?: typeof Plus;
@@ -281,6 +290,8 @@ export function SpaceRow({
   detail: ReactNode;
   selected: boolean;
   onPress: () => void;
+  /** 있으면 오른쪽에 연필 버튼을 둔다 (공간 수정) */
+  onEdit?: () => void;
 }) {
   return (
     <Pressable
@@ -312,6 +323,17 @@ export function SpaceRow({
         )}
       </View>
       {selected ? <Icon as={Check} size={20} className="text-primary" /> : null}
+      {onEdit ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${name} 수정`}
+          hitSlop={6}
+          onPress={onEdit}
+          className="h-9 w-9 items-center justify-center rounded-full bg-accent active:opacity-60"
+        >
+          <Icon as={Pencil} size={16} className="text-muted-foreground" />
+        </Pressable>
+      ) : null}
     </Pressable>
   );
 }

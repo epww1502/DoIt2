@@ -418,15 +418,18 @@ function PushToggleRow() {
   );
 }
 
-/** 제목·버튼 글씨체 고르기. 켤 때 불러오는 글꼴이라 바꾸면 앱을 다시 불러온다 */
+/** 글씨체 고르기 (제목·버튼만, 또는 모든 글씨). 켤 때 불러오는 글꼴이라 바꾸면 앱을 다시 불러온다 */
 function TitleFontPicker() {
   const titleFont = useSettingsStore((s) => s.titleFont);
   const setTitleFont = useSettingsStore((s) => s.setTitleFont);
+  const everywhere = useSettingsStore((s) => s.fontEverywhere);
+  const setEverywhere = useSettingsStore((s) => s.setFontEverywhere);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const choose = (font: TitleFont) => {
-    if (font === titleFont) return;
+  const choose = (font: TitleFont, all: boolean) => {
+    if (font === titleFont && all === everywhere) return;
     setTitleFont(font);
+    setEverywhere(all);
     showAlert(
       '글씨체를 바꿀까요?',
       '앱을 다시 불러오면 바뀐 글씨체로 보여요. 나중에 앱을 다시 켤 때 바꿔도 돼요.',
@@ -459,7 +462,7 @@ function TitleFontPicker() {
             글씨체
           </Text>
           <Text variant="muted" size={12}>
-            제목·버튼에 쓰는 글씨예요
+            {everywhere ? '모든 글씨에 써요' : '제목·버튼에 쓰는 글씨예요'}
           </Text>
         </View>
         <Text weight="600" size={15} className="text-primary">
@@ -470,6 +473,7 @@ function TitleFontPicker() {
       <TitleFontSheet
         visible={sheetOpen}
         value={titleFont}
+        everywhere={everywhere}
         onSelect={choose}
         onClose={() => setSheetOpen(false)}
       />

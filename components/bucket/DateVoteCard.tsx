@@ -15,19 +15,17 @@ import {
   voterCount,
 } from '@/lib/bucket/dateVotes';
 import { useDayEdits } from '@/hooks/useDayEdits';
-import type { BucketItem, GoalRemind } from '@/lib/bucket/types';
+import { askDecideDate } from '@/lib/bucket/decideDate';
+import type { BucketItem } from '@/lib/bucket/types';
 import { todayKey } from '@/lib/date';
 import { showAlert } from '@/lib/dialog';
 import { showErrorAlert } from '@/lib/errors';
 import { hapticSuccess } from '@/lib/haptics';
-import { useBucketStore } from '@/store/useBucketStore';
 import type { MemberInfo } from '@/store/useMembersStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
 import { VoteCalendar } from './VoteCalendar';
 
-/** 날을 정할 때 따로 정한 알림이 없으면 */
-const DEFAULT_REMIND: GoalRemind[] = ['week', 'day'];
 type Props = {
   item: BucketItem;
   spaceId: string;
@@ -56,7 +54,6 @@ export function DateVoteCard({
   // 내 표인지는 계정 id로 본다 (멤버 목록을 아직 못 받았어도 내 날이 진하게 보이게)
   const myId = useSpaceStore((s) => s.userId);
   const isMe = (userId: string) => userId === myId;
-  const updateItem = useBucketStore((s) => s.updateItem);
   // 펼침: 직접 바꾸기 전엔 null (아래에서 고른 날이 있으면 펼친다)
   const [openPref, setOpen] = useState<boolean | null>(null);
 
@@ -92,37 +89,15 @@ export function DateVoteCard({
   })();
   const nudge = voters === 0 && !item.goal && wantCount >= 2;
 
-  /** 그 기간으로 정한다. 목표 날짜는 하루만 둘 수 있어서 기간이면 시작하는 날로 */
-  const decide = (from: string, to: string) => {
-    const day = from;
-    showAlert(
-      `${runLabel(from, to)}로 정할까요?`,
-      from === to
-        ? '목표 날짜로 정하고, 그 전에 알려 드려요. 고른 날짜 표는 비워져요.'
-        : '이 기간을 목표로 정하고, 시작하기 전에 알려 드려요. 고른 날짜 표는 비워져요.',
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '이 날로 정하기',
-          onPress: () => {
-            updateItem(item.id, {
-              goal: {
-                date: day,
-                // 기간으로 정했으면 마지막 날도 (캘린더·날씨·기록 알림에 쓴다)
-                until: to > from ? to : null,
-                remind: item.goal?.remind.length
-                  ? item.goal.remind
-                  : DEFAULT_REMIND,
-              },
-            });
-            void votes.clear(item.id);
-            hapticSuccess();
-            setOpen(false);
-          },
-        },
-      ]
-    );
-  };
+  /** 그 기간으로 정한다 */
+  const decide = (from: string, to: string) =>
+    askDecideDate({
+      item,
+      from,
+      to,
+      clearVotes: votes.clear,
+      onDone: () => setOpen(false),
+    });
 
   // 고른 날이 있으면 늘 펼쳐서 블록이 보이게
   const open = openPref ?? tally.length > 0;

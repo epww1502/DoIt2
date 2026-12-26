@@ -17,7 +17,8 @@
 //   (막 눌렀을 때만, 같은 사람이 같은 항목으로 12시간 안에 또 보내지 않는다. kind 'added'.
 //    하나면 부른 사람이 되는 날을 골라 뒀는지 보고 '○일 중 언제 할까요?'라고 묻는다. 날짜를 정한 항목이면 묻지 않는다)
 // - { spaceId, event: 'dates', itemIds: [string], day? }  같이 갈 날을 고름
-//   (막 골랐을 때만. 그 날 모두 되면 '다 되는 날' 알림(같은 날은 한 번), 아니면 같은 사람이 12시간에 한 번. kind 'added')
+//   (막 골랐을 때만. 그 날 모두 되면 '다 되는 날' 알림(같은 날은 한 번), 아니면 같은 사람이 12시간에 한 번. kind 'added'.
+//    날짜를 아직 안 정했으면 누를 때 다 되는 날은 그 날로 정할지 묻고, 아니면 되는 날 고르는 창을 연다)
 // - { spaceId, event: 'goal', itemIds: [string] }  날짜를 정함 (목표 날짜)
 //   (정한 날은 항목에서 읽는다. 지난 날이거나 이미 해냈으면 보내지 않는다. 알림함에는 kind 'added', detail 'dates')
 //
@@ -351,6 +352,8 @@ Deno.serve(async (req) => {
   let message: string;
   /** 누르면 되는 날 고르는 창까지 연다 (새 앱만 본다) */
   let pickDates = false;
+  /** 누르면 이 날로 정할지 바로 묻는다 (모두 되는 날. 새 앱만 본다) */
+  let decideDay: string | null = null;
   const rating = reviewOf.get(first.id)?.rating ?? 0;
   const stars = rating > 0 ? ` ${'★'.repeat(rating)}` : '';
   if (event === 'done') {
@@ -392,6 +395,12 @@ Deno.serve(async (req) => {
       }
     }
   } else if (event === 'dates') {
+    const goal = first.goal as { date?: string; until?: string | null } | null;
+    const decided = (goal?.until ?? goal?.date ?? '') >= koreanToday();
+    if (!decided && !first.done) {
+      if (allDay) decideDay = allDay;
+      else pickDates = true;
+    }
     if (allDay) {
       message = `🎉 모두 되는 날이 생겼어요: ${quote(first.title)} ${dayText(allDay)}`;
     } else {
@@ -540,7 +549,11 @@ Deno.serve(async (req) => {
     sound: 'default',
     channelId: 'default',
     // 누르면 이 공간의 그 항목으로
-    data: pickDates ? { spaceId, itemId, pickDates } : { spaceId, itemId },
+    data: decideDay
+      ? { spaceId, itemId, decideDay }
+      : pickDates
+        ? { spaceId, itemId, pickDates }
+        : { spaceId, itemId },
   }));
 
   // Expo는 한 번에 100개까지 받는다

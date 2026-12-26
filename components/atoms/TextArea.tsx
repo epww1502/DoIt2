@@ -1,7 +1,7 @@
 import { TextInput, type TextInputProps } from 'react-native';
 
 import { colors } from '@/constants/colors';
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle } from '@/constants/fonts';
 import { cn } from '@/lib/utils';
 
 type TextAreaProps = TextInputProps & { className?: string };
@@ -17,7 +17,7 @@ export function TextArea({ className, style, ...props }: TextAreaProps) {
         'min-h-[96px] rounded-xl px-4 py-3 bg-accent text-foreground',
         className
       )}
-      style={[{ fontFamily: FONT_WEIGHTS['400'], fontSize: 16 }, style]}
+      style={[{ ...fontStyle('400'), fontSize: 16 }, style]}
       {...props}
     />
   );
