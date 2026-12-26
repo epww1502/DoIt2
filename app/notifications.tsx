@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState, Icon, NavBar, Text } from '@/components/atoms';
 import { EmptyState } from '@/components/bucket/EmptyState';
+import { specialDayIcon } from '@/constants/specialDayIcon';
 import { specialDayOfEntry } from '@/lib/specialDays';
 import { openFromNotification } from '@/components/sync/PushSync';
 import {
@@ -164,7 +165,11 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
       >
         <Icon
           // 모르는 종류가 와도 멈추지 않게
-          as={KIND_ICON[entry.kind] ?? Star}
+          as={
+            entry.kind === 'day'
+              ? specialDayIcon(specialDayOfEntry(entry))
+              : (KIND_ICON[entry.kind] ?? Star)
+          }
           size={18}
           className={
             unread ? 'text-primary-foreground' : 'text-muted-foreground'
