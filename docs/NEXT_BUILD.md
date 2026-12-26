@@ -67,6 +67,18 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
   패치 파일 이름의 버전도 맞춰 다시 만들어야 한다 (`npx patch-package expo-widgets`).
 - 빌드 뒤: 0.3.0용 OTA를 한 번 내보낸다 (버전이 바뀌면 OTA는 새 빌드로만 간다).
 
+## 0.3.1 준비 상태 (2026-12-27, 브랜치 `feature/0.3.1`)
+
+기념일(PR 31)이 OTA로 나간 뒤에 빌드한다. 이 브랜치는 PR 31 위에 쌓여 있어서, PR 31을 머지한 뒤 main 위로 다시 올린다.
+
+- 끝난 것: 버전 0.3.1, 스토어 새 버전 알림(`StoreUpdateNotice`), Sentry 빼기, 라이브러리 버전 맞추기(`expo-doctor` 20/20, 위젯 패치는 `expo-widgets+58.0.35.patch`),
+  사진 여러 장 고르기 패치(`expo-image-picker+58.0.10.patch`, 아이폰), 함께한 날 위젯(`DoItTogether`).
+- 남은 것: PR 24 합치기, 탭바 흐림(`expo-blur`, 이번엔 빼도 된다).
+- **새 버전 알림 켜기**: 서버에 `supabase/migrations/20261227120000_app_latest_version.sql`을 적용하고, 그 스토어에서 0.3.1을 받을 수 있게 된 뒤
+  `update public.app_versions set latest_version = '0.3.1', updated_at = now() where platform = 'android';` (아이폰은 `'ios'`). 비워 두면 알리지 않는다.
+  0.3.0 사람에게도 보이려면 이 알림 코드가 0.3.0용 OTA로 먼저 나가 있어야 한다.
+- 폰에서 볼 것: 새 위젯 추가와 누르기, 사진 여러 장(iCloud 사진 섞어서), 새 버전 알림('업데이트'·'나중에'), `expo-router`가 올라갔으니 주요 화면 한 번씩.
+
 ## 다음 빌드 (0.3.1) 때 넣을 것
 
 - 안드로이드 앱 아이콘이 바꿀 때마다 하나씩 늘어나는 것 고치기: `patches/expo-quick-actions+6.0.2.patch`.
