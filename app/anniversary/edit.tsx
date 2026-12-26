@@ -1,10 +1,16 @@
 import dayjs from 'dayjs';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays } from 'lucide-react-native';
-import { useState } from 'react';
+import {
+  CalendarDays,
+  Share2,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PastRecordList } from '@/components/anniversary/PastRecordList';
 import { RuleField } from '@/components/anniversary/RuleField';
 import {
   AppSwitch,
@@ -19,6 +25,7 @@ import { BottomBar } from '@/components/bucket/BottomBar';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { FieldLabel } from '@/components/bucket/FieldLabel';
+import { enterSpaceOf } from '@/hooks/useAllSpaces';
 import { useKeyboardAwareForm } from '@/hooks/useKeyboardHeight';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import {
@@ -29,6 +36,7 @@ import {
   titleOf,
   upcomingDates,
 } from '@/lib/anniversary/dates';
+import { pastRecords } from '@/lib/anniversary/past';
 import {
   ANNIVERSARY_KINDS,
   ANNIVERSARY_META,
@@ -133,6 +141,19 @@ function AnniversaryForm({
     exit: () => router.dismiss(editing ? 1 : 2),
   });
 
+  const items = useBucketStore((s) => s.items);
+  const currentSpace = useBucketStore((s) => s.spaceId);
+  // 지난 기념일에 한 것 (저장된 날짜로. 이 공간 것일 때만 그 공간 기록에서 찾는다)
+  const past = useMemo(
+    () =>
+      editing && spaceId === currentSpace
+        ? pastRecords(editing, items, today)
+        : [],
+    [editing, spaceId, currentSpace, items, today]
+  );
+  const nextDay = editing ? upcomingDates(editing, today, 1)[0] : undefined;
+  const spaceParam = spaceId ?? LOCAL_KEY;
+
   const name = titleOf(kind, title);
   const preview = upcomingDates(
     { kind, title: name || meta.label, date, rules },
@@ -197,6 +218,38 @@ function AnniversaryForm({
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="gap-6 px-5 pb-8 pt-2"
         >
+          {editing ? (
+            <View className="flex-row gap-2">
+              {nextDay ? (
+                <QuickAction
+                  icon={Sparkles}
+                  label={`${nextDay.label} 뭐 할까요?`}
+                  onPress={() => {
+                    enterSpaceOf(spaceId);
+                    router.push({
+                      pathname: '/anniversary/plan',
+                      params: {
+                        day: nextDay.date,
+                        id: editing.id,
+                        space: spaceParam,
+                      },
+                    });
+                  }}
+                />
+              ) : null}
+              <QuickAction
+                icon={Share2}
+                label="자랑 카드"
+                onPress={() =>
+                  router.push({
+                    pathname: '/anniversary/share',
+                    params: { id: editing.id, space: spaceParam },
+                  })
+                }
+              />
+            </View>
+          ) : null}
+
           {/* 사귄 날은 이름이 따로 필요 없다 */}
           {kind !== 'couple' ? (
             <View>
@@ -270,6 +323,13 @@ function AnniversaryForm({
               )}
             </View>
           </View>
+
+          {past.length > 0 ? (
+            <View>
+              <FieldLabel>지난 기념일에 한 것</FieldLabel>
+              <PastRecordList records={past} />
+            </View>
+          ) : null}
 
           <View>
             <FieldLabel>알림</FieldLabel>
@@ -350,5 +410,34 @@ function AnniversaryForm({
         onClose={() => setPicking(false)}
       />
     </SafeAreaView>
+  );
+}
+
+/** 기념일 화면 위의 바로가기 버튼 */
+function QuickAction({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-full px-3 bg-accent active:opacity-70"
+    >
+      <Icon as={icon} size={16} className="text-primary" />
+      <Text
+        weight="600"
+        size={14}
+        numberOfLines={1}
+        className="shrink text-primary"
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }

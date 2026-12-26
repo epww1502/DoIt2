@@ -58,6 +58,11 @@ export type AppStep =
   | 'recap_export'
   /** 돌아보기를 저장·공유하지 못했다 (detail은 recap_export와 같다) */
   | 'recap_export_failed'
+  // ── 기념일 ──
+  /** '이날 뭐 할까요?'에서 추천을 담았다 (detail: 기념일 종류) */
+  | 'anniversary_idea_added'
+  /** 기념일 자랑 카드를 저장·공유했다 (detail: save·share) */
+  | 'anniversary_share'
   // ── 도움말: 무엇을 찾아봤는지 (많이 열린 질문이 곧 고칠 화면이다) ──
   /** 질문을 펼쳤다 (detail: 질문 id) */
   | 'faq_opened'

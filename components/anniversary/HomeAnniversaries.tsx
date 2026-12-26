@@ -1,21 +1,28 @@
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
-import { ChevronRight, PartyPopper, Pin } from 'lucide-react-native';
+import { ChevronRight, Pin, Share2 } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon, Text } from '@/components/atoms';
+import { SHARE_COLOR } from '@/components/anniversary/ShareCards';
+import { PhotoImage } from '@/components/bucket/DonePhoto';
+import { Motion } from '@/components/bucket/report/Motion';
 import { SpaceTag } from '@/components/space/SpaceTag';
 import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
 import { enterSpaceOf, useAllSpacesOn } from '@/hooks/useAllSpaces';
 import type { PlacedAnniversary } from '@/hooks/useAnniversaries';
 import {
+  dayCount,
   headline,
   headlineChip,
   todayLabel,
   upcomingDates,
-  withIeyo,
 } from '@/lib/anniversary/dates';
+import { pastRecords } from '@/lib/anniversary/past';
+import { sharePhotos } from '@/lib/anniversary/shareCard';
+import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
 
 /** 전체 보기에서 공간마다 하나씩 올려 둔 것이 목록을 밀어내지 않게 */
 const MAX_LINES = 2;
@@ -125,7 +132,13 @@ export function AnniversaryLine({
   );
 }
 
-/** 그날 하루만 보이는 큰 카드 */
+/** 사진 두 장 자리 (오른쪽 위, 기울기) */
+const TODAY_PHOTOS = [
+  { right: 70, top: 14, size: 60, rotate: -7 },
+  { right: 14, top: 24, size: 58, rotate: 6 },
+] as const;
+
+/** 그날 하루만 보이는 큰 카드. 자랑 카드와 같은 모양 (진한 색, 폴라로이드, 굵은 글씨) */
 function TodayCard({
   placed: { spaceId, item },
   today,
@@ -134,56 +147,166 @@ function TodayCard({
   today: string;
 }) {
   const all = useAllSpacesOn();
-  const { colorScheme } = useThemeMode();
-  const tint = ANNIVERSARY_STYLE[item.kind].ramp[colorScheme];
-  const start = dayjs(item.date).format('YYYY년 M월 D일');
+  const color = SHARE_COLOR[item.kind];
+  const { icon } = ANNIVERSARY_STYLE[item.kind];
+  const items = useBucketStore((s) => s.items);
+  const currentSpace = useBucketStore((s) => s.spaceId);
+  const own = spaceId === currentSpace;
+  // 지난 그날에 한 것 하나와 사진 두 장 (이 공간 것일 때만)
+  const lastTime = useMemo(
+    () => (own ? (pastRecords(item, items, today)[0] ?? null) : null),
+    [own, item, items, today]
+  );
+  const photos = useMemo(
+    () => (own ? sharePhotos(item, items, today, TODAY_PHOTOS.length) : []),
+    [own, item, items, today]
+  );
+  const days = dayCount(item.date, today);
   const line =
     item.kind === 'couple'
-      ? `${start}부터 함께했어요`
+      ? `함께한 지 ${days}일`
       : item.kind === 'wedding' && item.date < today
-        ? `${start}에 결혼했어요`
+        ? `결혼한 지 ${days}일`
         : item.kind === 'birthday'
           ? '잊지 말고 축하해요'
           : dayjs(today).format('M월 D일 dddd');
+  const label = todayLabel(item, today) ?? item.title;
   return (
     <View
-      className="items-center gap-1 rounded-3xl px-5 py-5"
-      style={{ backgroundColor: tint.bg }}
+      className="overflow-hidden rounded-3xl"
+      style={{ backgroundColor: color.strong, minHeight: 196 }}
     >
-      <Icon as={PartyPopper} size={36} strokeWidth={1.75} color={tint.fg} />
-      <Text
-        weight="700"
-        size={22}
-        className="mt-1 text-center"
-        style={{ color: tint.fg }}
+      {photos.map((p, i) => {
+        const at = TODAY_PHOTOS[i];
+        return (
+          <Motion
+            key={p.path ?? p.uri ?? i}
+            kind="fall"
+            active
+            delay={100 + i * 150}
+            rotate={at.rotate}
+            style={{
+              position: 'absolute',
+              right: at.right,
+              top: at.top,
+              width: at.size,
+              height: at.size + 8,
+              backgroundColor: '#FFFFFF',
+              padding: 3,
+              paddingBottom: 11,
+              shadowColor: '#000',
+              shadowOpacity: 0.25,
+              shadowRadius: 6,
+              elevation: 4,
+            }}
+          >
+            <View className="flex-1 overflow-hidden bg-muted">
+              <PhotoImage
+                photo={p}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  aspectRatio: undefined,
+                }}
+              />
+            </View>
+          </Motion>
+        );
+      })}
+      <View
+        className="gap-0.5 px-4 pt-4"
+        style={{ paddingRight: photos.length ? 140 : 16 }}
       >
-        {`오늘은 ${withIeyo(todayLabel(item, today) ?? item.title)}!`}
-      </Text>
-      <Text size={13} className="text-center" style={{ color: tint.fg }}>
-        {line}
-      </Text>
-      {all ? (
-        <View className="mt-1 items-center">
-          <SpaceTag spaceId={spaceId} />
+        <Text size={13} weight="600" style={{ color: '#FFFFFF', opacity: 0.9 }}>
+          오늘은
+        </Text>
+        <View className="flex-row items-center gap-2">
+          <View className="shrink">
+            <Text
+              size={30}
+              weight="800"
+              numberOfLines={1}
+              style={{ color: '#FFFFFF', lineHeight: 38 }}
+            >
+              {label}
+            </Text>
+          </View>
+          <Motion
+            kind="pop"
+            active
+            delay={500}
+            style={{
+              width: 34,
+              height: 24,
+              borderRadius: 12,
+              backgroundColor: '#FFD84D',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon as={icon} size={14} color="#191F28" strokeWidth={2.5} />
+          </Motion>
+        </View>
+        <Text size={13} weight="500" style={{ color: '#FFFFFF', opacity: 0.9 }}>
+          {line}
+        </Text>
+        {all ? (
+          <View className="mt-1 self-start">
+            <SpaceTag spaceId={spaceId} />
+          </View>
+        ) : null}
+      </View>
+      {lastTime ? (
+        <View
+          className="mx-4 mt-3 rounded-xl px-3 py-2"
+          style={{ backgroundColor: 'rgba(255,255,255,0.18)' }}
+        >
+          <Text
+            size={12}
+            weight="500"
+            numberOfLines={1}
+            style={{ color: '#FFFFFF' }}
+          >
+            {`지난 ${lastTime.label}엔 '${lastTime.item.title}'`}
+          </Text>
         </View>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          // 고르는 화면은 지금 공간의 목록을 보여준다
-          enterSpaceOf(spaceId);
-          router.push({
-            pathname: '/anniversary/plan',
-            params: { day: today },
-          });
-        }}
-        className="mt-3 h-11 items-center justify-center rounded-full px-6 active:opacity-80"
-        style={{ backgroundColor: tint.fg }}
-      >
-        <Text weight="600" size={15} style={{ color: tint.bg }}>
-          이날 뭐 할까요?
-        </Text>
-      </Pressable>
+      <View className="mt-auto flex-row gap-2 px-4 pb-4 pt-3">
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            // 고르는 화면은 지금 공간의 목록을 보여준다
+            enterSpaceOf(spaceId);
+            router.push({
+              pathname: '/anniversary/plan',
+              params: { day: today, id: item.id, space: spaceId ?? LOCAL_KEY },
+            });
+          }}
+          className="h-11 flex-1 items-center justify-center rounded-full active:opacity-80"
+          style={{ backgroundColor: '#FFFFFF' }}
+        >
+          <Text weight="700" size={15} style={{ color: color.ink }}>
+            이날 뭐 할까요?
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="자랑 카드 만들기"
+          onPress={() =>
+            router.push({
+              pathname: '/anniversary/share',
+              params: { id: item.id, space: spaceId ?? LOCAL_KEY },
+            })
+          }
+          className="h-11 flex-row items-center justify-center gap-1 rounded-full px-4 active:opacity-70"
+          style={{ backgroundColor: 'rgba(255,255,255,0.22)' }}
+        >
+          <Icon as={Share2} size={15} color="#FFFFFF" />
+          <Text weight="700" size={14} style={{ color: '#FFFFFF' }}>
+            자랑
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }

@@ -191,6 +191,7 @@ function RootLayoutInner() {
               name="anniversary/plan"
               options={{ animation: 'slide_from_bottom' }}
             />
+            <Stack.Screen name="anniversary/share" />
             <Stack.Screen name="space/index" />
             <Stack.Screen name="space/profile" />
             <Stack.Screen name="space/list" />
