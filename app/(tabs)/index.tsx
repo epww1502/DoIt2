@@ -23,6 +23,7 @@ import {
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Platform,
   Pressable,
   ScrollView,
   SectionList,
@@ -69,6 +70,7 @@ import { dday } from '@/lib/anniversary/dates';
 import { mixUpcoming, upcomingAnniversaries } from '@/lib/anniversary/upcoming';
 import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
+import { upcomingSpecialDates } from '@/lib/specialDays';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import {
   SyncEmpty,
@@ -88,7 +90,7 @@ import { YearReportBanner } from '@/components/bucket/YearReportBanner';
 import { HomeTipCard } from '@/components/bucket/HomeTipCard';
 import { InviteCard } from '@/components/space/InviteCard';
 import { useWeekendAsk } from '@/hooks/useWeekendAsk';
-import { homeTip } from '@/lib/onboarding';
+import { homeTip, nextFeatureTip, type FeatureTip } from '@/lib/onboarding';
 import { trackStep } from '@/lib/steps';
 import {
   askStoreReview,
@@ -282,6 +284,18 @@ function SpaceList() {
   const recordTipDismissed = useSettingsStore((s) => s.recordTipDismissed);
   const guided = useSettingsStore((s) => s.guided);
   const weekendAsk = useWeekendAsk();
+  // 0.3.0 기능(위젯·공유로 담기·꾹 누르기·캘린더) 안내. 웹에는 없는 기능이라 앱에서만
+  const featureTipsSeen = useSettingsStore((s) => s.featureTipsSeen);
+  const lastFeatureTip = useSettingsStore((s) => s.lastFeatureTip);
+  const featureTip =
+    Platform.OS === 'web'
+      ? null
+      : nextFeatureTip({
+          seen: featureTipsSeen,
+          last: lastFeatureTip,
+          today: todayKey(),
+          hasGoal: todo.some((it) => !!it.goal),
+        });
   const tip = homeTip({
     guided,
     todoCount: todo.length,
@@ -290,7 +304,16 @@ function SpaceList() {
     pickTipDismissed,
     recordTipDismissed,
     weekendAsk,
+    featureTip,
   });
+  // 기능 안내가 처음 보인 날을 적어 둔다 (닫은 뒤 다음 것까지 며칠 쉰다)
+  useEffect(() => {
+    const shown = tip as FeatureTip;
+    if (!featureTip || tip !== featureTip) return;
+    if (lastFeatureTip?.tip === shown) return;
+    useSettingsStore.getState().showFeatureTip(shown, todayKey());
+    trackStep('tip_tapped', `${shown}_shown`);
+  }, [tip, featureTip, lastFeatureTip]);
   // 이 폰에서 방금 새 기록을 남겼을 때만 센다. 기록 수가 늘어난 것만 보면 앱을 켜서 목록을 불러올 때,
   // 서버에서 받을 때, 공간을 바꿀 때도 늘어난 것으로 보인다 (그래서 켤 때마다 다시 세고 다시 물었다)
   const reviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -479,6 +502,11 @@ function SpaceList() {
   const dismissBackupNudge = useSettingsStore((s) => s.dismissBackupNudge);
   // 목표 날짜가 잡힌 것들 (맨 위 한 줄, 누르면 날짜순 모아보기)
   const upcoming = useMemo(() => buildUpcoming(items, today), [items, today]);
+  const specialDays = useSettingsStore((s) => s.specialDays);
+  const nextSpecial = useMemo(
+    () => (specialDays ? (upcomingSpecialDates(today)[0] ?? null) : null),
+    [specialDays, today]
+  );
   // 기념일: 맨 위에 두기로 한 것 한 줄, 그날에는 크게
   const anniversaries = useAnniversaries();
   const homeAnniversaries = pickHomeAnniversaries(anniversaries, today);
@@ -502,8 +530,12 @@ function SpaceList() {
   // 위에 이미 보이는 것뿐이면 그거라도 (안 그러면 요약이 비어 버린다)
   const nearAnniv =
     upcomingAnniv.find((e) => !onTop.has(e.anniversary.id)) ??
-    (upcoming.next || upcoming.overdue.length ? undefined : upcomingAnniv[0]);
-  const showUpcoming = upcomingTotal > 0 && !selection.selecting;
+    (upcoming.next || upcoming.overdue.length || nextSpecial
+      ? undefined : upcomingAnniv[0]);
+  // 특별한 날만 있어도 보인다 (아직 아무것도 안 담았으면 담기 안내가 먼저)
+  const showUpcoming =
+    (upcomingTotal > 0 || (!!nextSpecial && items.length > 0)) &&
+    !selection.selecting;
   const showAnniversary =
     !selection.selecting &&
     (homeAnniversaries.big !== null || homeAnniversaries.lines.length > 0);
@@ -608,10 +640,12 @@ function SpaceList() {
         <UpcomingCard
           upcoming={upcoming}
           total={upcomingTotal}
+          special={nextSpecial}
           anniversary={
             nearAnniv
               ? {
                   text: `${nearAnniv.label === nearAnniv.anniversary.title ? nearAnniv.label : `${nearAnniv.anniversary.title} ${nearAnniv.label}`} ${dday(nearAnniv.date, today)}`,
+                  date: nearAnniv.date,
                   color:
                     ANNIVERSARY_STYLE[nearAnniv.anniversary.kind].ramp[
                       colorScheme

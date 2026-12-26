@@ -55,6 +55,7 @@ function collectSources(): ReminderSource[] {
 export function syncReminders() {
   const plan = planReminders(collectSources(), {
     weekend: useSettingsStore.getState().weekendReminder,
+    specialDays: useSettingsStore.getState().specialDays,
   });
   applyReminders(plan)
     .then((placed) => {
@@ -65,7 +66,7 @@ export function syncReminders() {
 }
 
 /**
- * 화면 없이 폰 안 알림(목표 날짜·주말 추천·기념일)을 맞추는 컴포넌트 (루트 레이아웃에 한 번).
+ * 화면 없이 폰 안 알림(목표 날짜·주말 추천·기념일·특별한 날)을 맞추는 컴포넌트 (루트 레이아웃에 한 번).
  * 항목·설정이 바뀌거나 앱으로 돌아오면 예약을 다시 건다.
  */
 export function ReminderSync() {
@@ -74,6 +75,7 @@ export function ReminderSync() {
   const spaces = useSpaceStore((s) => s.spaces);
   const anniversaries = useAnniversaryStore((s) => s.bySpace);
   const weekend = useSettingsStore((s) => s.weekendReminder);
+  const specialDays = useSettingsStore((s) => s.specialDays);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -87,7 +89,7 @@ export function ReminderSync() {
       sub.remove();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [items, cache, spaces, anniversaries, weekend]);
+  }, [items, cache, spaces, anniversaries, weekend, specialDays]);
 
   return null;
 }

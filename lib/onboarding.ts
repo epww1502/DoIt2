@@ -185,7 +185,45 @@ export function needsWelcome(state: {
   );
 }
 
-export type HomeTip = 'weekend' | 'pick' | 'record' | null;
+/** 0.3.0에 들어갔지만 거의 쓰이지 않는 기능을 하나씩 알리는 안내 (앱에서만) */
+export type FeatureTip = 'widget' | 'share' | 'shortcut' | 'calendar';
+export const FEATURE_TIPS: FeatureTip[] = [
+  'widget',
+  'share',
+  'shortcut',
+  'calendar',
+];
+/** 기능 안내 하나를 닫은 뒤 다음 것까지 쉬는 날 */
+export const FEATURE_TIP_GAP_DAYS = 3;
+
+export type HomeTip = 'weekend' | 'pick' | 'record' | FeatureTip | null;
+
+/**
+ * 다음에 보여줄 기능 안내. 지금 떠 있는 것이 있으면 닫을 때까지 그것,
+ * 아니면 마지막으로 띄운 날에서 FEATURE_TIP_GAP_DAYS가 지난 뒤 아직 안 닫은 것 중 처음 것.
+ * 캘린더는 날짜를 정한 항목이 있을 때만.
+ */
+export function nextFeatureTip(state: {
+  seen: string[];
+  /** 마지막으로 띄운 안내와 그날 (YYYY-MM-DD) */
+  last: { tip: FeatureTip; day: string } | null;
+  today: string;
+  hasGoal: boolean;
+}): FeatureTip | null {
+  const { seen, last, today, hasGoal } = state;
+  if (last && !seen.includes(last.tip)) return last.tip;
+  if (last) {
+    const gap =
+      (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${last.day}T00:00:00Z`)) /
+      86_400_000;
+    if (gap < FEATURE_TIP_GAP_DAYS) return null;
+  }
+  return (
+    FEATURE_TIPS.find(
+      (t) => !seen.includes(t) && (t !== 'calendar' || hasGoal)
+    ) ?? null
+  );
+}
 
 /**
  * 버킷리스트 위에 보여줄 안내 하나 (쓰는 순서대로: 담기 → 뽑기 → 기록).
@@ -193,6 +231,7 @@ export type HomeTip = 'weekend' | 'pick' | 'record' | null;
  *   전부터 쓰던 사람에게도 보여준다
  * - pick: 할 것이 3개 넘게 쌓였는데 '오늘 뭐 하지'를 뽑아 본 적이 없을 때
  * - record: 담아 둔 것은 있는데 기록을 한 번도 남기지 않았을 때
+ * - 그다음 기능 안내 (위젯, 공유로 담기, 아이콘 꾹 누르기, 캘린더): 앱에서, 담아 둔 것이 있을 때. 전부터 쓰던 사람에게도
  * 한 번에 하나만 보여준다. 닫으면 다시 나오지 않는다.
  */
 export function homeTip(state: {
@@ -207,18 +246,21 @@ export function homeTip(state: {
   recordTipDismissed: boolean;
   /** 주말 추천 알림 권한을 물어볼 수 있는지 (useWeekendAsk) */
   weekendAsk: boolean;
+  /** 앞의 안내가 없을 때 보여줄 기능 안내 (nextFeatureTip, 웹이면 null) */
+  featureTip?: FeatureTip | null;
 }): HomeTip {
   if (state.weekendAsk && state.todoCount >= 1) return 'weekend';
-  if (!state.guided) return null;
-  if (state.todoCount >= 3 && !state.pickTried && !state.pickTipDismissed) {
-    return 'pick';
+  if (state.guided) {
+    if (state.todoCount >= 3 && !state.pickTried && !state.pickTipDismissed) {
+      return 'pick';
+    }
+    if (
+      state.todoCount >= 1 &&
+      state.doneCount === 0 &&
+      !state.recordTipDismissed
+    ) {
+      return 'record';
+    }
   }
-  if (
-    state.todoCount >= 1 &&
-    state.doneCount === 0 &&
-    !state.recordTipDismissed
-  ) {
-    return 'record';
-  }
-  return null;
+  return state.todoCount >= 1 ? (state.featureTip ?? null) : null;
 }

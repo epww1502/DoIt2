@@ -3,6 +3,7 @@ import {
   Cake,
   CalendarCheck,
   CalendarHeart,
+  PartyPopper,
   Camera,
   CircleCheck,
   Flag,
@@ -19,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState, Icon, NavBar, Text } from '@/components/atoms';
 import { EmptyState } from '@/components/bucket/EmptyState';
+import { specialDayOfEntry } from '@/lib/specialDays';
 import { openFromNotification } from '@/components/sync/PushSync';
 import {
   markAllEntriesRead,
@@ -38,6 +40,7 @@ const KIND_ICON: Record<InboxEntry['kind'], LucideIcon> = {
   goal: Flag,
   weekend: CalendarHeart,
   anniversary: Cake,
+  day: PartyPopper,
   photos: Camera,
   liked: Heart,
   wanted: HandHeart,
@@ -146,6 +149,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
         void openFromNotification({
           spaceId: entry.spaceId,
           itemId: entry.itemId,
+          specialDay: specialDayOfEntry(entry),
           // 같이 갈 날을 고른 알림도 (날짜를 이미 정했으면 항목 화면이 창을 열지 않는다)
           pickDates: entry.kind === 'wanted' || entry.kind === 'dates',
           kind: entry.kind,

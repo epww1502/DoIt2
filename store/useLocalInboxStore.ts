@@ -8,9 +8,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type LocalInboxEntry = {
-  /** 예약 알림 id (goal:항목:시점, weekend:날짜, ann:기념일:날짜:시점) */
+  /** 예약 알림 id (goal:항목:시점, weekend:날짜, ann:기념일:날짜:시점, day:특별한 날:날짜) */
   id: string;
-  kind: 'goal' | 'weekend' | 'anniversary';
+  kind: 'goal' | 'weekend' | 'anniversary' | 'day';
   /** 울리는 시각 (ms) */
   at: number;
   title: string;

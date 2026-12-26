@@ -249,6 +249,14 @@ export const SEASON_COLLECTIONS: SeasonCollection[] = [
     to: XMAS_TO,
   },
   {
+    key: 'newyear',
+    title: '새해 추천 모음',
+    homeTitle: '새해 첫날 뭐 할까요?',
+    occasions: ['newyear'],
+    from: [12, 29],
+    to: [1, 3],
+  },
+  {
     key: 'yearend',
     title: '연말·새해 추천 모음',
     homeTitle: '연말에 뭐 할까요?',
