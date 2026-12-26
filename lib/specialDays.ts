@@ -27,13 +27,25 @@ type SpecialDay = {
   key: string;
   title: string;
   month: number;
-  day: number;
+  /** 해마다 다르면 FIRST_YEAR부터의 날짜 표 */
+  day: number | readonly number[];
   /** month·day가 음력 */
   lunar?: boolean;
-  /** 일주일 전 알림을 걸지 않는다 */
+  /** 일주일 전 알림을 걸지 않는다 (가볍게 먹고 즐기는 날까지 알리면 너무 잦다) */
   quiet?: boolean;
   ideas: Idea[];
 };
+
+/** 아래 표가 시작하는 해 (2050년까지) */
+const FIRST_YEAR = 2026;
+/**
+ * 초복(7월 며칠): 하지부터 세 번째 경일. 동지(12월 며칠): 해가 황경 270도에 오는 날.
+ * 천문 계산으로 만들었고, 한국천문연구원 달력자료가 나온 해(2028년까지)와 같다
+ */
+// prettier-ignore
+const CHOBOK = [15, 20, 14, 19, 14, 19, 13, 18, 13, 18, 12, 17, 12, 17, 11, 16, 11, 16, 20, 15, 20, 15, 19, 14, 19];
+// prettier-ignore
+const DONGJI = [22, 22, 21, 21, 22, 22, 21, 21, 22, 22, 21, 21, 22, 22, 21, 21, 22, 22, 21, 21, 22, 22, 21, 21, 22];
 
 export const SPECIAL_DAYS: SpecialDay[] = [
   {
@@ -84,6 +96,34 @@ export const SPECIAL_DAYS: SpecialDay[] = [
     ],
   },
   {
+    key: 'daeboreum',
+    title: '정월대보름',
+    month: 1,
+    day: 15,
+    lunar: true,
+    ideas: [
+      ['오곡밥과 나물 해 먹기', 'cook', 'indoor', ['잡곡 사기', '나물 고르기']],
+      [
+        '부럼 깨며 소원 말하기',
+        'event',
+        'indoor',
+        ['땅콩·호두 사기', '소원 하나씩 정하기'],
+      ],
+      [
+        '보름달 보러 산책하기',
+        'memory',
+        'outdoor',
+        ['달 뜨는 시각 보기', '잘 보이는 곳 정하기'],
+      ],
+      [
+        '달집태우기 축제 가기',
+        'activity',
+        'outdoor',
+        ['열리는 곳 찾기', '따뜻하게 입기'],
+      ],
+    ],
+  },
+  {
     key: 'valentine',
     title: '발렌타인데이',
     month: 2,
@@ -103,6 +143,39 @@ export const SPECIAL_DAYS: SpecialDay[] = [
         ['가고 싶은 곳 고르기', '예약하기'],
       ],
       ['손편지 써서 주기', 'event', 'indoor', ['편지지 고르기', '몰래 쓰기']],
+    ],
+  },
+  {
+    key: 'samgyeopsal',
+    title: '삼겹살데이',
+    month: 3,
+    day: 3,
+    quiet: true,
+    ideas: [
+      [
+        '집에서 삼겹살 파티 하기',
+        'cook',
+        'indoor',
+        ['고기와 쌈 채소 사기', '불판 꺼내기'],
+      ],
+      [
+        '삼겹살 맛집 가기',
+        'food',
+        'indoor',
+        ['가고 싶은 곳 고르기', '예약하기'],
+      ],
+      [
+        '야외에서 고기 구워 먹기',
+        'activity',
+        'outdoor',
+        ['구워도 되는 곳 찾기', '고기와 숯 준비하기'],
+      ],
+      [
+        '나만의 쌈 조합 대결하기',
+        'event',
+        'indoor',
+        ['쌈 재료 고르기', '서로 점수 매기기'],
+      ],
     ],
   },
   {
@@ -197,6 +270,98 @@ export const SPECIAL_DAYS: SpecialDay[] = [
     ],
   },
   {
+    key: 'couples',
+    title: '부부의 날',
+    month: 5,
+    day: 21,
+    ideas: [
+      [
+        '둘이서 분위기 있는 저녁 먹기',
+        'food',
+        'indoor',
+        ['가고 싶은 곳 고르기', '예약하기'],
+      ],
+      [
+        '서로에게 고마운 점 편지로 쓰기',
+        'event',
+        'indoor',
+        ['편지지 고르기', '고마운 점 세 가지 적기'],
+      ],
+      [
+        '처음 만난 곳 다시 가 보기',
+        'trip',
+        'outdoor',
+        ['장소 떠올리기', '그때 사진 찾기'],
+      ],
+      [
+        '옛날 사진 보며 이야기하기',
+        'memory',
+        'indoor',
+        ['사진 골라 두기', '간식 준비하기'],
+      ],
+    ],
+  },
+  {
+    key: 'chobok',
+    title: '초복',
+    month: 7,
+    day: CHOBOK,
+    ideas: [
+      ['삼계탕 끓여 먹기', 'cook', 'indoor', ['닭과 재료 사기', '찹쌀 불리기']],
+      [
+        '삼계탕 맛집 가기',
+        'food',
+        'indoor',
+        ['가고 싶은 곳 고르기', '붐비는 시간 피하기'],
+      ],
+      [
+        '수박화채 만들어 먹기',
+        'cook',
+        'indoor',
+        ['수박 사기', '과일과 음료 고르기'],
+      ],
+      [
+        '계곡에 발 담그러 가기',
+        'trip',
+        'outdoor',
+        ['장소 정하기', '여벌 옷과 수건 챙기기'],
+      ],
+    ],
+  },
+  {
+    key: 'gugu',
+    title: '구구데이',
+    month: 9,
+    day: 9,
+    quiet: true,
+    ideas: [
+      [
+        '치킨 시켜 놓고 영화 보기',
+        'culture',
+        'indoor',
+        ['치킨 고르기', '영화 고르기'],
+      ],
+      [
+        '집에서 닭강정 만들기',
+        'cook',
+        'indoor',
+        ['닭고기 사기', '양념 만들기'],
+      ],
+      [
+        '치킨 맛 비교해 보기',
+        'food',
+        'indoor',
+        ['두세 가지 고르기', '맛 점수 적기'],
+      ],
+      [
+        '공원에서 치킨 소풍 하기',
+        'activity',
+        'outdoor',
+        ['자리 정하기', '돗자리 챙기기'],
+      ],
+    ],
+  },
+  {
     key: 'chuseok',
     title: '추석',
     month: 8,
@@ -212,6 +377,66 @@ export const SPECIAL_DAYS: SpecialDay[] = [
       ],
       ['가족사진 찍기', 'memory', 'indoor', ['옷 맞춰 입기', '삼각대 챙기기']],
       ['전 부쳐서 나눠 먹기', 'cook', 'indoor', ['재료 사기', '같이 부치기']],
+    ],
+  },
+  {
+    key: 'wine',
+    title: '와인데이',
+    month: 10,
+    day: 14,
+    quiet: true,
+    ideas: [
+      [
+        '와인이나 포도주스로 분위기 내기',
+        'event',
+        'indoor',
+        ['마실 것 고르기', '어울리는 안주 준비하기'],
+      ],
+      [
+        '치즈 플레이트 만들기',
+        'cook',
+        'indoor',
+        ['치즈와 과일 사기', '예쁘게 담기'],
+      ],
+      [
+        '와이너리 구경 가기',
+        'trip',
+        'outdoor',
+        ['견학되는 곳 찾기', '운전할 사람 정하기'],
+      ],
+      [
+        '촛불 켜고 음악 들으며 이야기하기',
+        'memory',
+        'indoor',
+        ['듣고 싶은 노래 모으기', '초 준비하기'],
+      ],
+    ],
+  },
+  {
+    key: 'halloween',
+    title: '할로윈',
+    month: 10,
+    day: 31,
+    ideas: [
+      [
+        '호박 등불 만들기',
+        'hobby',
+        'indoor',
+        ['호박 사기', '얼굴 모양 그려 보기'],
+      ],
+      [
+        '분장하고 사진 찍기',
+        'memory',
+        'indoor',
+        ['무엇으로 분장할지 정하기', '소품 준비하기'],
+      ],
+      [
+        '무서운 영화 몰아 보기',
+        'culture',
+        'indoor',
+        ['영화 고르기', '간식 준비하기'],
+      ],
+      ['할로윈 간식 만들기', 'cook', 'indoor', ['모양 정하기', '재료 사기']],
     ],
   },
   {
@@ -232,6 +457,28 @@ export const SPECIAL_DAYS: SpecialDay[] = [
         'cook',
         'indoor',
         ['가래떡 사기', '꿀이나 조청 준비하기'],
+      ],
+    ],
+  },
+  {
+    key: 'dongji',
+    title: '동지',
+    month: 12,
+    day: DONGJI,
+    ideas: [
+      ['팥죽 끓여 먹기', 'cook', 'indoor', ['팥 불리기', '새알심 재료 사기']],
+      ['새알심 같이 빚기', 'cook', 'indoor', ['찹쌀가루 사기', '같이 빚기']],
+      [
+        '팥죽 맛집 가기',
+        'food',
+        'indoor',
+        ['가고 싶은 곳 고르기', '여는 시간 보기'],
+      ],
+      [
+        '긴긴밤 올해 이야기 나누기',
+        'memory',
+        'indoor',
+        ['좋았던 일 세 가지 적기', '따뜻한 차 준비하기'],
       ],
     ],
   },
@@ -269,11 +516,17 @@ export type SpecialDate = { key: string; title: string; date: string };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** 그해의 날짜. 음력을 바꿀 수 있는 해(2050년)를 넘으면 null */
-function dateIn(day: SpecialDay, year: number): string | null {
-  if (!day.lunar) return `${year}-${pad(day.month)}-${pad(day.day)}`;
+/** 그해의 날짜. 음력이나 표가 있는 해(2050년)를 넘으면 null */
+function dateIn(special: SpecialDay, year: number): string | null {
+  const { month } = special;
+  const day =
+    typeof special.day === 'number'
+      ? special.day
+      : special.day[year - FIRST_YEAR];
+  if (!day) return null;
+  if (!special.lunar) return `${year}-${pad(month)}-${pad(day)}`;
   const cal = new KoreanLunarCalendar();
-  if (!cal.setLunarDate(year, day.month, day.day, false)) return null;
+  if (!cal.setLunarDate(year, month, day, false)) return null;
   const s = cal.getSolarCalendar();
   return `${s.year}-${pad(s.month)}-${pad(s.day)}`;
 }
