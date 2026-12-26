@@ -1,5 +1,6 @@
 import { isServerRejection } from '@/lib/connection';
 import type { BucketItem } from '@/lib/bucket/types';
+import { notifySpace } from '@/lib/push';
 import * as remote from '@/lib/supabase/bucketRemote';
 import { useBucketStore } from '@/store/useBucketStore';
 import { pendingFor, useOutboxStore } from '@/store/useOutboxStore';
@@ -91,6 +92,28 @@ describe('바뀐 칸만 올리기', () => {
     outbox.queueUpsert(SPACE, ['a'], undefined, false, ['memo']);
     outbox.queueUpsert(SPACE, ['a'], undefined, false, ['title', 'memo']);
     expect(pendingFor(SPACE).upsertFields.get('a')).toEqual(['memo', 'title']);
+  });
+});
+
+describe('날짜를 정했을 때 알림', () => {
+  const save = async (goal: BucketItem['goal'], memo = '') => {
+    useBucketStore.getState().updateItem(ID, { goal, memo });
+    await useBucketStore.getState().flushPending();
+  };
+
+  it('새로 정하거나 옮기면 알리고, 다른 칸·알림 시점만 바꾸거나 날짜를 빼면 조용하다', async () => {
+    await save({ date: '2026-12-27', remind: [] });
+    expect(notifySpace).toHaveBeenCalledTimes(1);
+    expect(notifySpace).toHaveBeenCalledWith(SPACE, 'goal', [ID]);
+
+    await save({ date: '2026-12-27', remind: ['day'] }, '예약 필수');
+    expect(notifySpace).toHaveBeenCalledTimes(1);
+
+    await save({ date: '2026-12-28', remind: ['day'] });
+    expect(notifySpace).toHaveBeenCalledTimes(2);
+
+    await save(null);
+    expect(notifySpace).toHaveBeenCalledTimes(2);
   });
 });
 

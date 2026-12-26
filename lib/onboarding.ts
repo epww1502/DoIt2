@@ -10,7 +10,7 @@ export type WhoKey = 'couple' | 'friends' | 'family' | 'solo';
 export type WhoOption = {
   key: WhoKey;
   label: string;
-  /** 고르는 칸에 보이는 그림 */
+  /** 고르는 칸의 그림 (constants/spaceIcon.ts의 선 아이콘으로 보인다) */
   emoji: string;
   detail: string;
   /** 만들어 줄 공간의 이름과 아이콘 (혼자 쓰면 공간을 만들지 않고 이 폰에만 둔다) */
@@ -22,18 +22,18 @@ export const WHO_OPTIONS: WhoOption[] = [
   {
     key: 'couple',
     label: '연인과',
-    emoji: '💑',
+    emoji: '💕',
     detail: '둘이 가고 싶은 곳을 같이 모아요',
     spaceName: '우리 둘',
-    spaceEmoji: '🧑‍🤝‍🧑',
+    spaceEmoji: '💕',
   },
   {
     key: 'friends',
     label: '친구와',
-    emoji: '👯',
+    emoji: '🧑‍🤝‍🧑',
     detail: '모임에서 하고 싶은 걸 같이 정해요',
     spaceName: '우리 친구들',
-    spaceEmoji: '👯',
+    spaceEmoji: '🧑‍🤝‍🧑',
   },
   {
     key: 'family',
@@ -47,7 +47,7 @@ export const WHO_OPTIONS: WhoOption[] = [
     key: 'solo',
     label: '혼자',
     emoji: '🙋',
-    detail: '나만의 버킷리스트를 써요. 나중에 같이 쓸 수도 있어요',
+    detail: '나만의 버킷리스트예요. 나중에 같이 써도 돼요',
     spaceName: '',
     spaceEmoji: '',
   },
@@ -185,10 +185,12 @@ export function needsWelcome(state: {
   );
 }
 
-export type HomeTip = 'pick' | 'record' | null;
+export type HomeTip = 'weekend' | 'pick' | 'record' | null;
 
 /**
  * 버킷리스트 위에 보여줄 안내 하나 (쓰는 순서대로: 담기 → 뽑기 → 기록).
+ * - weekend: 주말 추천 알림을 켜 두었는데 권한을 물어본 적이 없을 때 (공간이 없으면 물을 기회가 없다).
+ *   전부터 쓰던 사람에게도 보여준다
  * - pick: 할 것이 3개 넘게 쌓였는데 '오늘 뭐 하지'를 뽑아 본 적이 없을 때
  * - record: 담아 둔 것은 있는데 기록을 한 번도 남기지 않았을 때
  * 한 번에 하나만 보여준다. 닫으면 다시 나오지 않는다.
@@ -203,7 +205,10 @@ export function homeTip(state: {
   pickTried: boolean;
   pickTipDismissed: boolean;
   recordTipDismissed: boolean;
+  /** 주말 추천 알림 권한을 물어볼 수 있는지 (useWeekendAsk) */
+  weekendAsk: boolean;
 }): HomeTip {
+  if (state.weekendAsk && state.todoCount >= 1) return 'weekend';
   if (!state.guided) return null;
   if (state.todoCount >= 3 && !state.pickTried && !state.pickTipDismissed) {
     return 'pick';

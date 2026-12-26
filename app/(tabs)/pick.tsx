@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -25,14 +25,22 @@ import { TodoPills } from '@/components/bucket/TodoPills';
 import { ScreenHeader } from '@/components/bucket/ScreenHeader';
 import {
   activePickFilterCount,
+  maxKmLabel,
   pickFilterSummary,
   PickFilterSheet,
   type PickFilter,
 } from '@/components/bucket/PickFilterSheet';
 import { SpaceSwitcher } from '@/components/space/SpaceSwitcher';
 import { WeatherBanner } from '@/components/bucket/WeatherBanner';
+import { useMyPosition } from '@/hooks/useMyPosition';
 import { usePlacesWeather } from '@/hooks/usePlacesWeather';
 import { useTodayWeather } from '@/hooks/useTodayWeather';
+import {
+  distanceKm,
+  distanceLabel,
+  nearestItem,
+  withinDistance,
+} from '@/lib/bucket/distance';
 import { hapticSuccess } from '@/lib/haptics';
 import {
   getCategory,
@@ -44,11 +52,18 @@ import {
 } from '@/lib/bucket/types';
 import { todayKey } from '@/lib/date';
 import { cn } from '@/lib/utils';
-import { weatherKey } from '@/lib/weather';
+import { WeatherBackdrop } from '@/components/weather/WeatherBackdrop';
+import {
+  WEATHER_PUPPY_HEIGHT,
+  WeatherPuppy,
+} from '@/components/weather/WeatherPuppy';
+import { weatherKey, weatherSceneOf } from '@/lib/weather';
 import { useBucketStore } from '@/store/useBucketStore';
 import { trackStep } from '@/lib/steps';
 import { usePrimaryColor, useSettingsStore } from '@/store/useSettingsStore';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
+import { WantRow } from '@/components/bucket/WantButton';
+import { useMemberLookup } from '@/store/useMembersStore';
 import { useItemWants } from '@/hooks/useItemWants';
 import { useTogether } from '@/hooks/useTogether';
 
@@ -68,6 +83,9 @@ function randomOf<T>(list: T[], except?: T, weight?: (item: T) => number): T {
   return pool[pool.length - 1];
 }
 
+/** 가운데 카드가 넉넉히 들어가는 높이. 이보다 좁은 폰에서는 강아지를 빼고 눈·비만 내린다 */
+const CARD_ROOM = 236;
+
 export default function PickScreen() {
   // SafeAreaView는 탭을 처음 열 때 위 여백이 한 박자 늦게 들어가서 화면이 튄다.
   // 첫 렌더부터 있는 값으로 준다 (오프라인 띠가 있으면 루트의 SafeAreaProvider가 겹치는 만큼만 준다)
@@ -76,7 +94,9 @@ export default function PickScreen() {
   const primary = usePrimaryColor();
   // 함께 쓰는 공간이면 '하고 싶어요'를 많이 받은 것이 더 잘 뽑힌다
   const pickSpaceId = useBucketStore((state) => state.spaceId);
-  const wants = useItemWants(useTogether() ? pickSpaceId : null);
+  const together = useTogether();
+  const wants = useItemWants(together ? pickSpaceId : null);
+  const member = useMemberLookup(together ? pickSpaceId : null);
   const tabBarSpace = useTabBarSpace();
   const surface = useSurface();
   const reviewCtx = useReviewCtx();
@@ -94,39 +114,72 @@ export default function PickScreen() {
   const [includeOutdoor, setIncludeOutdoor] = useState(false);
   /** 이미 함께한 것도 다시 뽑을지 */
   const [includeDone, setIncludeDone] = useState(false);
-  const { state: weatherState, reload: reloadWeather } = useTodayWeather();
+  const {
+    state: weatherState,
+    reload: reloadWeather,
+    turnOn: turnOnWeather,
+  } = useTodayWeather();
   /** 실내만 / 실외만 뽑기 */
   const [settingFilter, setSettingFilter] =
     useState<PickFilter['setting']>('all');
+
+  // 눈·비 오는 날 배경. 다른 탭을 보는 동안은 멈추게 아예 뺀다
+  const weatherScene = useSettingsStore((s) => s.weatherScene);
+  const focused = useIsFocused();
+  const shownWeather =
+    weatherScene && focused && weatherState.status === 'ready'
+      ? weatherState.weather
+      : null;
+  const scene = shownWeather && weatherSceneOf(shownWeather);
+  /** 카드 자리와 강아지 자리를 더한 높이 */
+  const [stageHeight, setStageHeight] = useState(0);
 
   // 내 위치 날씨 (장소 좌표가 없는 항목은 이걸로 판단한다)
   const hereIsRainy =
     weatherState.status === 'ready' && weatherState.weather.isRainy;
 
+  // 거리 조건 (내 위치에서). 앱을 다시 켜면 풀린다
+  const [maxKm, setMaxKm] = useState<number | null>(null);
+  const [includeNoPlace, setIncludeNoPlace] = useState(true);
+  const position = useMyPosition(maxKm !== null);
+  const { here, locate } = position;
+
+  /** 거리와 비를 뺀 나머지 조건에 맞는지 */
+  const matchesPick = useCallback(
+    (
+      it: BucketItem,
+      f: Pick<PickFilter, 'setting' | 'includeDone' | 'minRating'>
+    ) =>
+      // 해본 것은 '이미 해본 것도 포함'을 켜고, 설정한 별점 이상일 때만
+      // 매년 하기 중 쉬는 것은 빼고
+      (!it.done
+        ? !isResting(it, todayKey())
+        : f.includeDone &&
+          (f.minRating <= 1 ||
+            (shownRating(it, reviewCtx) ?? 0) >= f.minRating)) &&
+      (f.setting === 'all' || it.setting === f.setting) &&
+      matchesFilter(it, filter),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filter, reviewCtx.userId, reviewCtx.inSpace]
+  );
+  /** 거리를 따지기 전 (맞는 게 없을 때 가장 가까운 것을 찾는다) */
+  const anyDistance = useMemo(
+    () =>
+      items.filter((it) =>
+        matchesPick(it, {
+          setting: settingFilter,
+          includeDone,
+          minRating: redoMinRating,
+        })
+      ),
+    [items, matchesPick, settingFilter, includeDone, redoMinRating]
+  );
   const filtered = useMemo(
     () =>
-      items.filter(
-        (it) =>
-          // 해본 것은 '이미 해본 것도 포함'을 켜고, 설정한 별점 이상일 때만
-          // 매년 하기 중 쉬는 것은 빼고
-          (!it.done
-            ? !isResting(it, todayKey())
-            : includeDone &&
-              (redoMinRating <= 1 ||
-                (shownRating(it, reviewCtx) ?? 0) >= redoMinRating)) &&
-          (settingFilter === 'all' || it.setting === settingFilter) &&
-          matchesFilter(it, filter)
+      anyDistance.filter((it) =>
+        withinDistance(it, { here, maxKm, includeNoPlace })
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      items,
-      filter,
-      includeDone,
-      redoMinRating,
-      settingFilter,
-      reviewCtx.userId,
-      reviewCtx.inSpace,
-    ]
+    [anyDistance, here, maxKm, includeNoPlace]
   );
 
   // 장소 좌표가 있는 실외 항목은 그 장소의 날씨를 따로 본다
@@ -185,7 +238,17 @@ export default function PickScreen() {
     includeDone,
     minRating: redoMinRating,
     includeOutdoor,
+    maxKm,
+    includeNoPlace,
   };
+  /** 이 조건을 적용하면 몇 개 중에서 뽑는지 (시트에서 움직이는 동안 보여준다) */
+  const countOf = (f: PickFilter) =>
+    items.filter(
+      (it) =>
+        matchesPick(it, f) &&
+        withinDistance(it, { here, ...f }) &&
+        (f.includeOutdoor || it.setting !== 'outdoor' || !isRainyFor(it))
+    ).length;
   const filterCount = activePickFilterCount(pickFilter);
   const filterSummary = pickFilterSummary(pickFilter);
 
@@ -195,7 +258,19 @@ export default function PickScreen() {
     setIncludeDone(next.includeDone);
     setRedoMinRating(next.minRating);
     setIncludeOutdoor(next.includeOutdoor);
+    setMaxKm(next.maxKm);
+    setIncludeNoPlace(next.includeNoPlace);
   };
+  const openFilter = () => {
+    // 이미 허용했으면 위치를 새로 찾는다 (여기서는 권한을 묻지 않는다)
+    void locate();
+    setFilterOpen(true);
+  };
+  // 거리 때문에 뽑을 게 없으면 가장 가까운 것까지 넓히게
+  const nearest =
+    maxKm !== null && here && filtered.length === 0
+      ? nearestItem(anyDistance, here)
+      : null;
 
   const shuffle = () => {
     if (candidates.length === 0 || isShuffling) return;
@@ -238,6 +313,9 @@ export default function PickScreen() {
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+      {shownWeather && scene ? (
+        <WeatherBackdrop scene={scene} intensity={shownWeather.intensity} />
+      ) : null}
       <ScreenHeader
         right={<SpaceSwitcher />}
         title="오늘 뭐 하지?"
@@ -258,6 +336,7 @@ export default function PickScreen() {
           <WeatherBanner
             state={weatherState}
             onReload={reloadWeather}
+            onTurnOn={turnOnWeather}
             rainMatters={rainMatters}
             includeOutdoor={includeOutdoor}
             excludedCount={excludedCount}
@@ -281,7 +360,7 @@ export default function PickScreen() {
                   ? `뽑기 조건 ${filterCount}개 적용 중`
                   : '뽑기 조건'
               }
-              onPress={() => setFilterOpen(true)}
+              onPress={openFilter}
               className={cn(
                 'h-9 flex-row items-center gap-1.5 rounded-lg px-3 active:opacity-70',
                 filterCount > 0 ? 'bg-primary' : 'bg-accent'
@@ -311,114 +390,157 @@ export default function PickScreen() {
           </View>
           <CategoryFilter value={filter} onChange={changeFilter} />
 
-          {drawing ? (
-            <View className="flex-1 justify-center">
-              {pickStyle === 'slot' ? (
-                <PickSlot
-                  candidates={candidates}
-                  picked={drawing}
-                  onEnd={onDrawEnd}
-                />
-              ) : (
-                <PickFan picked={drawing} onEnd={onDrawEnd} />
-              )}
-            </View>
-          ) : (
-            // 위 옵션이 늘어 공간이 좁아도 카드가 아래 버튼과 겹치지 않게 스크롤 안에 둔다
-            <ScrollView
-              className="flex-1"
-              contentContainerClassName="grow justify-center px-5 py-3"
-            >
-              {/* 뽑힌 카드를 누르면 바로 그 항목으로 */}
-              <Pressable
-                accessibilityRole={decided ? 'button' : undefined}
-                accessibilityLabel={
-                  decided ? `${current.title} 자세히 보기` : undefined
-                }
-                disabled={!decided}
-                onPress={() =>
-                  current &&
-                  router.push({
-                    pathname: '/item/[id]',
-                    params: { id: current.id },
-                  })
-                }
-                className={cn(
-                  'min-h-[200px] items-center justify-center gap-2 rounded-3xl border-2 p-5 active:opacity-80',
-                  decided
-                    ? 'border-primary bg-card'
-                    : 'border-dashed border-border bg-card'
-                )}
-              >
-                {current && category ? (
-                  <>
-                    <ItemIcon item={current} size={88} iconSize={42} bare />
-                    <Text
-                      weight="700"
-                      size={24}
-                      numberOfLines={2}
-                      className="text-center"
-                    >
-                      {current.title}
-                    </Text>
-                    <Text variant="muted" className="text-center">
-                      {[
-                        KIND_META[current.kind].label,
-                        category.label,
-                        settingTag(current.setting),
-                        current.location,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Text>
-                    {/* 할 것이 있으면 무엇을 할지 같이 보여준다 */}
-                    <TodoPills
-                      todos={itemTodos(current)}
-                      className="mt-1 justify-center"
-                    />
-                    {current.done ? (
-                      <Text size={12} className="text-muted-foreground">
-                        {dayjs(current.done.date).format('YYYY년 M월 D일')}에
-                        해봤어요
-                      </Text>
-                    ) : null}
-                    {decided ? (
-                      <Text weight="600" className="mt-2 text-primary">
-                        {current.done
-                          ? '한 번 더 어때요?'
-                          : current.kind === 'place'
-                            ? '오늘은 여기 어때요?'
-                            : '오늘은 이거 어때요?'}
-                      </Text>
-                    ) : null}
-                  </>
+          <View
+            className="flex-1"
+            onLayout={(e) => setStageHeight(e.nativeEvent.layout.height)}
+          >
+            {drawing ? (
+              <View className="flex-1 justify-center">
+                {pickStyle === 'slot' ? (
+                  <PickSlot
+                    candidates={candidates}
+                    picked={drawing}
+                    onEnd={onDrawEnd}
+                  />
                 ) : (
-                  <>
-                    {/* 뽑을 게 없을 땐 아이콘 없이 안내 글만 */}
-                    {candidates.length > 0 ? (
-                      <PlateDiceIcon
-                        size={52}
-                        color={primary}
-                        cutout={surface.card}
-                        strokeWidth={1.6}
-                      />
-                    ) : null}
-                    <Text variant="muted" className="text-center">
-                      {candidates.length > 0
-                        ? `${candidates.length}개 중에서 하나를 골라드릴게요`
-                        : excludedCount > 0
-                          ? "비 때문에 실외를 빼니 뽑을 게 없어요.\n조건에서 '비 와도 실외 포함'을 켜보세요"
-                          : !includeDone && doneInFilter > 0
-                            ? "여기 있는 건 다 해봤어요!\n조건에서 '이미 해본 것도 포함'을 켜보세요"
-                            : lowRatedOnly
-                              ? `${redoMinRating}점 이상인 게 없어요.\n조건에서 최소 별점을 낮춰보세요`
-                              : '여기엔 아직 담긴 게 없어요'}
-                    </Text>
-                  </>
+                  <PickFan picked={drawing} onEnd={onDrawEnd} />
                 )}
-              </Pressable>
-            </ScrollView>
-          )}
+              </View>
+            ) : (
+              // 위 옵션이 늘어 공간이 좁아도 카드가 아래 버튼과 겹치지 않게 스크롤 안에 둔다
+              <ScrollView
+                className="flex-1"
+                contentContainerClassName="grow justify-center px-5 py-3"
+              >
+                {/* 뽑힌 카드를 누르면 바로 그 항목으로 */}
+                <Pressable
+                  accessibilityRole={decided ? 'button' : undefined}
+                  accessibilityLabel={
+                    decided ? `${current.title} 자세히 보기` : undefined
+                  }
+                  disabled={!decided}
+                  onPress={() =>
+                    current &&
+                    router.push({
+                      pathname: '/item/[id]',
+                      params: { id: current.id },
+                    })
+                  }
+                  className={cn(
+                    'min-h-[200px] items-center justify-center gap-2 rounded-3xl border-2 p-5 active:opacity-80',
+                    decided
+                      ? 'border-primary bg-card'
+                      : 'border-dashed border-border bg-card'
+                  )}
+                >
+                  {current && category ? (
+                    <>
+                      <ItemIcon item={current} size={88} iconSize={42} bare />
+                      <Text
+                        weight="700"
+                        size={24}
+                        numberOfLines={2}
+                        className="text-center"
+                      >
+                        {current.title}
+                      </Text>
+                      <Text variant="muted" className="text-center">
+                        {[
+                          KIND_META[current.kind].label,
+                          category.label,
+                          settingTag(current.setting),
+                          current.location,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Text>
+                      {here && current.place ? (
+                        <Text weight="600" size={13} className="text-primary">
+                          {`여기서 ${distanceLabel(distanceKm(here, current.place))}`}
+                        </Text>
+                      ) : null}
+                      {/* 할 것이 있으면 무엇을 할지 같이 보여준다 */}
+                      <TodoPills
+                        todos={itemTodos(current)}
+                        className="mt-1 justify-center"
+                      />
+                      {current.done ? (
+                        <Text size={12} className="text-muted-foreground">
+                          {dayjs(current.done.date).format('YYYY년 M월 D일')}에
+                          해봤어요
+                        </Text>
+                      ) : null}
+                      {decided ? (
+                        <Text weight="600" className="mt-2 text-primary">
+                          {current.done
+                            ? '한 번 더 어때요?'
+                            : current.kind === 'place'
+                              ? '오늘은 여기 어때요?'
+                              : '오늘은 이거 어때요?'}
+                        </Text>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      {/* 뽑을 게 없을 땐 아이콘 없이 안내 글만 */}
+                      {candidates.length > 0 ? (
+                        <PlateDiceIcon
+                          size={52}
+                          color={primary}
+                          cutout={surface.card}
+                          strokeWidth={1.6}
+                        />
+                      ) : null}
+                      <Text variant="muted" className="text-center">
+                        {candidates.length > 0
+                          ? `${candidates.length}개 중에서 하나를 골라드릴게요`
+                          : nearest
+                            ? `${maxKmLabel(maxKm)}에는 없어요.\n가장 가까운 '${nearest.item.title}'까지 ${distanceLabel(nearest.km)}예요`
+                            : excludedCount > 0
+                              ? "비 때문에 실외를 빼니 뽑을 게 없어요.\n조건에서 '비 와도 실외 포함'을 켜보세요"
+                              : !includeDone && doneInFilter > 0
+                                ? "여기 있는 건 다 해봤어요!\n조건에서 '이미 해본 것도 포함'을 켜보세요"
+                                : lowRatedOnly
+                                  ? `${redoMinRating}점 이상인 게 없어요.\n조건에서 최소 별점을 낮춰보세요`
+                                  : '여기엔 아직 담긴 게 없어요'}
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+                {nearest ? (
+                  <View className="mt-3">
+                    <Button
+                      size="md"
+                      variant="outline"
+                      label={
+                        nearest.step === null
+                          ? '거리 상관없이 뽑기'
+                          : `${nearest.step}km까지 넓히기`
+                      }
+                      onPress={() => setMaxKm(nearest.step)}
+                    />
+                  </View>
+                ) : null}
+                {/* 뽑은 것을 상대에게 바로 물어보기 (함께 쓰는 공간에서만) */}
+                {decided && together && !current.done ? (
+                  <View className="mt-3">
+                    <WantRow
+                      mine={wants.wantedByMe(current.id)}
+                      wanters={wants.wantersOf(current.id).map(member)}
+                      onPress={() => void wants.toggle(current.id)}
+                    />
+                  </View>
+                ) : null}
+              </ScrollView>
+            )}
+            {/* 결과가 나오면 자리가 좁아져서 뽑기 전에만 */}
+            {scene &&
+            !drawing &&
+            !current &&
+            stageHeight >= CARD_ROOM + WEATHER_PUPPY_HEIGHT ? (
+              <WeatherPuppy scene={scene} />
+            ) : null}
+          </View>
 
           <View
             className="gap-2 px-5 pt-2"
@@ -448,6 +570,10 @@ export default function PickScreen() {
         visible={filterOpen}
         value={pickFilter}
         rainMatters={rainMatters}
+        position={position}
+        onLocate={() => void locate(true)}
+        countOf={countOf}
+        noPlaceCount={items.filter((it) => !it.done && !it.place).length}
         onApply={applyPickFilter}
         onClose={() => setFilterOpen(false)}
       />

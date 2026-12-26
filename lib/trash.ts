@@ -1,9 +1,14 @@
 /**
- * 휴지통: 공간 항목을 지우면 서버(trashed_items)에 48시간 동안 통째로 남는다.
+ * 휴지통: '나만 보기'에서 지운 것은 이 휴대폰에 남고(lib/bucket/localTrash.ts), 공간 항목을 지우면 서버(trashed_items)에 48시간 동안 통째로 남는다.
  * 그 안에는 누구나(같은 공간) 되살릴 수 있고, 지나면 앱이 사진을 정리하고 지운다.
  */
 import dayjs from 'dayjs';
 
+import {
+  type LocalTrashed,
+  TRASH_HOURS,
+  trashExpiresAt,
+} from '@/lib/bucket/localTrash';
 import { itemPhotos, recordPhotos, type BucketItem } from '@/lib/bucket/types';
 import { reviewPhotos } from '@/lib/bucket/reviews';
 import { fromRow } from '@/lib/supabase/bucketRemote';
@@ -15,8 +20,7 @@ import type {
 } from '@/lib/supabase/database.types';
 import { useOutboxStore } from '@/store/useOutboxStore';
 
-/** 휴지통에 남아 있는 시간 */
-export const TRASH_HOURS = 48;
+export { TRASH_HOURS };
 
 export type TrashEntry = {
   id: string;
@@ -50,8 +54,20 @@ function toEntry(row: TrashedItemRow): TrashEntry {
     title: row.title,
     deletedBy: row.deleted_by,
     deletedAt: row.deleted_at,
-    expiresAt: dayjs(row.deleted_at).add(TRASH_HOURS, 'hour').toISOString(),
+    expiresAt: trashExpiresAt(row.deleted_at),
     item: snapshotItem(row),
+  };
+}
+
+/** '나만 보기' 휴지통 한 칸 (누가 지웠는지는 없다) */
+export function localTrashEntry({ item, deletedAt }: LocalTrashed): TrashEntry {
+  return {
+    id: item.id,
+    title: item.title,
+    deletedBy: null,
+    deletedAt,
+    expiresAt: trashExpiresAt(deletedAt),
+    item,
   };
 }
 

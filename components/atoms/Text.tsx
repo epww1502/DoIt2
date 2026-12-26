@@ -1,8 +1,8 @@
 import {
-  FONT_WEIGHTS,
+  fontStyle,
   FontWeight,
   TextVariant,
-  VARIANT_FONT,
+  VARIANT_WEIGHT,
 } from '@/constants/fonts';
 import { cn } from '@/lib/utils';
 import * as Slot from '@rn-primitives/slot';
@@ -115,10 +115,10 @@ function Text({
   const textClass = useContext(TextClassContext);
   const Component = asChild ? Slot.Text : RNText;
 
-  const fontFamily = useMemo(() => {
-    if (weight) return FONT_WEIGHTS[weight];
-    return VARIANT_FONT[variant || 'default'];
-  }, [variant, weight]);
+  const font = useMemo(
+    () => fontStyle(weight ?? VARIANT_WEIGHT[variant || 'default']),
+    [variant, weight]
+  );
 
   return (
     <Component
@@ -127,7 +127,7 @@ function Text({
       aria-level={variant ? ARIA_LEVEL[variant] : undefined}
       // size만 바꾸면 variant의 줄 높이(text-sm은 20px)가 남아 큰 글씨·이모지가 잘린다
       style={[
-        { fontFamily },
+        font,
         size !== undefined && {
           fontSize: size,
           lineHeight: Math.round(size * LINE_HEIGHT_RATIO),

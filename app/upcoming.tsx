@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
+import { CalendarDays } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
@@ -7,17 +8,27 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 
-import { NavBar, Text } from '@/components/atoms';
+import { Icon, NavBar, Text } from '@/components/atoms';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { goalDday } from '@/components/bucket/goalDday';
 import { SyncEmpty, useListSync } from '@/components/bucket/SyncNotice';
+import { SpaceTag } from '@/components/space/SpaceTag';
+import {
+  enterSpaceOf,
+  openPlaced,
+  useAllItems,
+  useAllSpacesOn,
+  useAllSpacesSync,
+} from '@/hooks/useAllSpaces';
 import { useGoalWeather } from '@/hooks/useGoalWeather';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
+import { clashDays, clashLabel, type PlacedItem } from '@/lib/bucket/allSpaces';
 import type { BucketItem } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
+import { weatherIcon } from '@/constants/weatherIcon';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
 
@@ -39,16 +50,53 @@ function shortGoalLabel(item: BucketItem) {
   )}`;
 }
 
-/** 다가오는 일정: 목표 날짜가 잡힌 것들을 날짜순으로 */
+/** 다가오는 일정: 목표 날짜가 잡힌 것들을 날짜순으로 (전체 보기면 모든 공간 것) */
 export default function UpcomingScreen() {
+  return useAllSpacesOn() ? <AllUpcoming /> : <SpaceUpcoming />;
+}
+
+function SpaceUpcoming() {
   const items = useBucketStore((s) => s.items);
+  const spaceId = useBucketStore((s) => s.spaceId);
+  const placed = useMemo(
+    () => items.map((item) => ({ spaceId, item })),
+    [items, spaceId]
+  );
+  return <UpcomingList placed={placed} />;
+}
+
+function AllUpcoming() {
+  useAllSpacesSync();
+  return <UpcomingList placed={useAllItems()} all />;
+}
+
+function UpcomingList({
+  placed,
+  all = false,
+}: {
+  placed: PlacedItem[];
+  all?: boolean;
+}) {
   const updateItem = useBucketStore((s) => s.updateItem);
   const sync = useListSync();
   const insets = useSafeAreaInsets();
   const today = todayKey();
-  const upcoming = useMemo(() => buildUpcoming(items, today), [items, today]);
+  const upcoming = useMemo(
+    () =>
+      buildUpcoming(
+        placed.map((p) => p.item),
+        today
+      ),
+    [placed, today]
+  );
+  const placeOf = useMemo(
+    () => new Map(placed.map((p) => [p.item, p])),
+    [placed]
+  );
+  // 다른 공간 일정과 겹치는 날 (한 공간만 볼 때는 겹칠 게 없다)
+  const clashes = useMemo(() => clashDays(placed, today), [placed, today]);
   // 날짜를 다시 잡는 중인 (지난) 항목
-  const [redating, setRedating] = useState<BucketItem | null>(null);
+  const [redating, setRedating] = useState<PlacedItem | null>(null);
 
   if (upcoming.total === 0) {
     return (
@@ -58,7 +106,7 @@ export default function UpcomingScreen() {
           <SyncEmpty sync={sync} />
         ) : (
           <EmptyState
-            emoji="🗓️"
+            icon={CalendarDays}
             title="아직 잡힌 일정이 없어요"
             description="항목에 목표 날짜를 정하면 여기에 날짜순으로 모여요."
           />
@@ -74,13 +122,26 @@ export default function UpcomingScreen() {
         contentContainerClassName="gap-6 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       >
+        {clashes.length > 0 ? (
+          <View className="gap-1 rounded-2xl px-4 py-3 bg-accent">
+            {clashes.slice(0, 3).map((clash) => (
+              <Text key={clash.day} weight="600" size={13}>
+                {clashLabel(clash)}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         {upcoming.groups.map((group) => (
           <View key={group.key} className="gap-2">
             <Text weight="700" size={15}>
               {group.label} · {group.items.length}
             </Text>
             {group.items.map((item) => (
-              <UpcomingRow key={item.id} item={item} />
+              <UpcomingRow
+                key={item.id}
+                placed={placeOf.get(item)!}
+                tagged={all}
+              />
             ))}
           </View>
         ))}
@@ -96,9 +157,10 @@ export default function UpcomingScreen() {
             {upcoming.overdue.map((item) => (
               <UpcomingRow
                 key={item.id}
-                item={item}
+                placed={placeOf.get(item)!}
+                tagged={all}
                 overdue
-                onRedate={() => setRedating(item)}
+                onRedate={() => setRedating(placeOf.get(item)!)}
               />
             ))}
           </View>
@@ -111,9 +173,11 @@ export default function UpcomingScreen() {
         maxDate={MAX_GOAL_DATE}
         onChange={() => {}}
         onRangeChange={(date, until) => {
-          if (redating?.goal) {
-            updateItem(redating.id, {
-              goal: { ...redating.goal, date, until },
+          if (redating?.item.goal) {
+            // 고치기는 지금 공간에만 되니 그 항목의 공간으로 먼저 바꾼다
+            enterSpaceOf(redating.spaceId);
+            updateItem(redating.item.id, {
+              goal: { ...redating.item.goal, date, until },
             });
           }
         }}
@@ -124,22 +188,24 @@ export default function UpcomingScreen() {
 }
 
 function UpcomingRow({
-  item,
+  placed,
+  tagged,
   overdue,
   onRedate,
 }: {
-  item: BucketItem;
+  placed: PlacedItem;
+  /** 어느 공간 것인지 보여줄지 (전체 보기) */
+  tagged: boolean;
   overdue?: boolean;
   onRedate?: () => void;
 }) {
+  const { item } = placed;
   const weather = useGoalWeather(overdue ? undefined : item);
   const first = weather?.[0];
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() =>
-        router.push({ pathname: '/item/[id]', params: { id: item.id } })
-      }
+      onPress={() => openPlaced(placed)}
       className="gap-2.5 rounded-2xl p-4 bg-accent active:opacity-80"
     >
       <View className="flex-row items-center gap-3">
@@ -152,6 +218,7 @@ function UpcomingRow({
             {shortGoalLabel(item)}
             {item.place?.name ? ` · ${item.place.name}` : ''}
           </Text>
+          {tagged ? <SpaceTag spaceId={placed.spaceId} /> : null}
         </View>
         <View className="items-end gap-0.5">
           <Text
@@ -162,9 +229,16 @@ function UpcomingRow({
             {goalDday(item.goal!.date)}
           </Text>
           {first ? (
-            <Text size={12} className="text-muted-foreground">
-              {first.emoji} {first.max}° / {first.min}°
-            </Text>
+            <View className="flex-row items-center gap-1">
+              <Icon
+                as={weatherIcon(first.emoji)}
+                size={14}
+                className="text-primary"
+              />
+              <Text size={12} className="text-muted-foreground">
+                {first.max}° / {first.min}°
+              </Text>
+            </View>
           ) : null}
         </View>
       </View>
@@ -175,9 +249,13 @@ function UpcomingRow({
           <RowButton
             label="기록 남기기"
             primary
-            onPress={() =>
-              router.push({ pathname: '/record/[id]', params: { id: item.id } })
-            }
+            onPress={() => {
+              enterSpaceOf(placed.spaceId);
+              router.push({
+                pathname: '/record/[id]',
+                params: { id: item.id },
+              });
+            }}
           />
         </View>
       ) : null}

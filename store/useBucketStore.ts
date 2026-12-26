@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { type LocalTrashed, splitTrash } from '@/lib/bucket/localTrash';
 import { deletePhoto } from '@/lib/bucket/photo';
 import { mergeUploadedItem } from '@/lib/bucket/uploadMerge';
 import {
@@ -28,6 +29,7 @@ import {
   noteFailure,
   useConnectionStore,
 } from '@/lib/connection';
+import { celebrateChristmas } from '@/lib/christmas';
 import { notifySpace } from '@/lib/push';
 import * as remote from '@/lib/supabase/bucketRemote';
 import { trashItems } from '@/lib/trash';
@@ -63,8 +65,12 @@ type BucketState = {
   items: BucketItem[];
   /** 다른 공간 항목 사본 (공간을 바꿀 때 바로 보여주려고) */
   cache: Record<string, BucketItem[]>;
+  /** '나만 보기'에서 지운 것 (48시간. 공간 휴지통은 서버에 있다) */
+  localTrash: LocalTrashed[];
   /** 지금 공간 목록을 서버에서 받는 중인지, 실패했는지 (휴대폰에 저장하지 않는다) */
   sync: { status: 'idle' | 'loading' | 'error'; error: unknown };
+  /** 전체 보기: 나머지 공간들을 받는 중인지, 못 받은 공간들 (휴대폰에 저장하지 않는다) */
+  othersSync: { status: 'idle' | 'loading'; failed: string[] };
 
   addItem: (input: BucketInput) => string;
   /** 여러 개를 한 번에 담는다 (함께한 것 다시 담기). 입력 순서대로 맨 위에 쌓인다 */
@@ -82,8 +88,14 @@ type BucketState = {
    */
   checkTodo: (itemId: string, todoId: string, done: boolean) => void;
   addTodo: (itemId: string, text: string) => void;
-  /** 여러 개를 한 번에 지운다 (사진도 같이) */
+  /** 여러 개를 한 번에 휴지통으로 옮긴다 (사진은 휴지통에서 사라질 때 지운다) */
   removeItems: (ids: string[]) => void;
+  /** '나만 보기' 휴지통에서 되살린다. 시간이 지나 없으면 false */
+  restoreLocal: (id: string) => boolean;
+  /** '나만 보기' 휴지통에서 영영 지운다 (사진 파일도) */
+  removeLocalForever: (ids: string[]) => void;
+  /** '나만 보기' 휴지통에서 48시간 지난 것을 치운다 */
+  purgeLocalTrash: () => void;
   /**
    * 사진이 새로 바뀌었으면 서버에 올린 뒤 저장한다.
    * 공간: record의 사진은 기록에 함께 붙은 예전 사진, myPhotos는 내가 올린 사진 (내 평가에 붙는다)
@@ -111,12 +123,16 @@ type BucketState = {
 
   /** 보고 있는 공간을 바꾼다. 캐시를 먼저 보여주고 서버에서 받아온다 */
   switchSpace: (spaceId: string | null) => Promise<void>;
+  /** 서버에 묻지 않고, 폰에 저장해 둔 그 공간 목록으로 바꾸기만 한다 */
+  showSpace: (spaceId: string | null) => void;
   /** '나만 보기'에 있던 항목·사진을 공간으로 옮긴다 (처음 공간을 만들거나 들어갈 때) */
   moveLocalTo: (spaceId: string) => Promise<void>;
   /** 이 폰에 있는 모든 목록·기록·사진을 지운다 (계정 삭제 때) */
   resetAll: () => void;
   /** 지금 공간을 서버에서 다시 받아온다 (대기 중인 변경을 먼저 올린다) */
   pull: () => Promise<void>;
+  /** 전체 보기: 지금 보고 있지 않은 공간들의 목록을 받아 캐시에 넣는다 (못 받아도 던지지 않는다) */
+  pullOthers: (spaceIds: string[]) => Promise<void>;
   /** 대기열에 남은 변경을 서버에 올린다. 다 올라가면 true */
   flushPending: () => Promise<boolean>;
   /** 실시간: 다른 사람(또는 나)이 바꾼 행 반영 */
@@ -143,6 +159,8 @@ type V2Item = Omit<BucketItem, 'setting'>;
 type Persisted = {
   spaceId: string | null;
   cache: Record<string, BucketItem[]>;
+  /** 예전에 저장한 데이터에는 없다 */
+  localTrash?: LocalTrashed[];
 };
 
 /**
@@ -209,6 +227,11 @@ function deletePhotos(photos: RecordPhoto[], spaceId: string | null) {
   }
 }
 
+/** 항목에 딸린 휴대폰 사진 파일을 모두 지운다 ('나만 보기' 항목) */
+function deleteLocalPhotos(item: BucketItem) {
+  deletePhotos([...recordPhotos(item.done), ...itemPhotos(item)], null);
+}
+
 /** 기록의 사진을 휴대폰과 (공간이면) 서버에서 지운다 */
 function deleteRecordPhotos(done: DoneRecord | null, spaceId: string | null) {
   deletePhotos(recordPhotos(done), spaceId);
@@ -255,6 +278,44 @@ function withPendingTodos(item: BucketItem, ops: TodoOp[] | undefined) {
   return { ...item, todos: applyTodoOps(itemTodos(item), ops) };
 }
 
+/**
+ * 서버에서 받은 목록과 폰의 목록을 합친다.
+ * 아직 안 올라간 변경은 서버 목록보다 폰 내용을 믿는다 (대기열은 이 목록에서 내용을 읽어 올린다)
+ */
+function mergeServerRows(
+  spaceId: string,
+  local: BucketItem[],
+  rows: remote.ItemRowWithReviews[]
+): BucketItem[] {
+  const { upserts, upsertFields, deletes, reviews, todoOps } =
+    pendingFor(spaceId);
+  const localById = new Map(local.map((it) => [it.id, it]));
+  const merged = rows
+    .filter((r) => !deletes.has(r.id))
+    .map((r) => {
+      const mine = localById.get(r.id);
+      const fields = upsertFields.get(r.id);
+      // 통째로 올릴 변경(새 항목)은 폰 것을 그대로, 칸만 바꾼 변경은 서버 것 위에 그 칸만 얹는다
+      if (upserts.has(r.id) && mine && !fields) return mine;
+      let next = withPendingTodos(remote.fromRow(r, mine), todoOps.get(r.id));
+      if (fields && mine) next = remote.overlayFields(next, mine, fields);
+      // 내 평가가 아직 안 올라갔으면 평가 목록은 폰 것을 쓴다
+      return reviews.has(r.id) && mine
+        ? { ...next, reviews: mine.reviews }
+        : next;
+    });
+  const onServer = new Set(rows.map((r) => r.id));
+  const notYetUp = local.filter(
+    (it) => upserts.has(it.id) && !onServer.has(it.id)
+  );
+  return [...notYetUp, ...merged].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+  );
+}
+
+/** 다른 공간들을 받는 중이면 같은 작업을 기다린다 */
+let pullingOthers: Promise<void> | null = null;
+
 /** 올리는 중이면 같은 작업을 기다린다 (두 번 올리지 않게) */
 let flushing: Promise<boolean> | null = null;
 let flushAgain = false;
@@ -278,7 +339,7 @@ export const useBucketStore = create<BucketState>()(
       /** fields: 바뀐 칸들 (그 칸만 서버에서 고친다). 안 주면 통째로 올린다 (새로 담은 항목) */
       const pushItems = (
         items: BucketItem[],
-        notify?: 'added' | 'done',
+        notify?: 'added' | 'done' | 'goal',
         withTodos = false,
         fields?: string[]
       ) => {
@@ -410,6 +471,11 @@ export const useBucketStore = create<BucketState>()(
               .filter((r) => r.entry.notify === 'added')
               .map((r) => r.item.id);
             if (ids.length > 0) notifySpace(spaceId, 'added', ids);
+            // 날짜를 정했으면 상대도 바로 알게 (몇 월 며칠인지는 서버가 항목에서 읽는다)
+            for (const r of ready) {
+              if (r.entry.notify === 'goal')
+                notifySpace(spaceId, 'goal', [r.item.id]);
+            }
           }
         }
 
@@ -476,7 +542,10 @@ export const useBucketStore = create<BucketState>()(
           }
           outbox.settle([entry]);
           // 별점을 남겼을 때만 알린다 (건너뛰기는 조용히)
-          if (entry.notify && entry.notify !== 'added' && mine?.rating) {
+          if (
+            (entry.notify === 'done' || entry.notify === 'reviewed') &&
+            mine?.rating
+          ) {
             notifySpace(spaceId, entry.notify, [item.id]);
           } else if (mine && entry.newPhotos) {
             // 평가 알림이 안 갔는데 사진을 더 올렸으면 사진 알림 (그 사이 지운 건 빼고 센다)
@@ -560,7 +629,9 @@ export const useBucketStore = create<BucketState>()(
         spaceId: null,
         items: [],
         cache: {},
+        localTrash: [],
         sync: { status: 'idle', error: null },
+        othersSync: { status: 'idle', failed: [] },
 
         addItem: (input) => get().addItems([input])[0],
 
@@ -576,6 +647,7 @@ export const useBucketStore = create<BucketState>()(
           set({ items: [...created, ...get().items] });
           // 저장되면 같은 공간 사람들에게 알린다
           pushItems(created, 'added', true);
+          if (created.length > 0) celebrateChristmas();
           return created.map((it) => it.id);
         },
 
@@ -604,7 +676,17 @@ export const useBucketStore = create<BucketState>()(
               key !== 'todos' &&
               JSON.stringify(before[key]) !== JSON.stringify(after[key])
           );
-          pushItems([next], undefined, todosChanged, changed);
+          // 날짜를 새로 정했거나 옮겼을 때만 알린다 (알림 시점만 바꾼 것은 조용히)
+          const goalMoved =
+            !!next.goal &&
+            (next.goal.date !== prev.goal?.date ||
+              (next.goal.until ?? null) !== (prev.goal?.until ?? null));
+          pushItems(
+            [next],
+            goalMoved ? 'goal' : undefined,
+            todosChanged,
+            changed
+          );
         },
 
         checkTodo: (itemId, todoId, done) => {
@@ -623,6 +705,19 @@ export const useBucketStore = create<BucketState>()(
           const idSet = new Set(ids);
           const targets = get().items.filter((it) => idSet.has(it.id));
           const { spaceId } = get();
+          if (!spaceId) {
+            // 나만 보기: 사진까지 그대로 폰 휴지통에 48시간 둔다
+            const deletedAt = new Date().toISOString();
+            set({
+              items: get().items.filter((it) => !idSet.has(it.id)),
+              localTrash: [
+                ...targets.map((item) => ({ item, deletedAt })),
+                ...get().localTrash,
+              ],
+            });
+            get().purgeLocalTrash();
+            return;
+          }
           for (const t of targets) {
             const photos = [
               ...recordPhotos(t.done),
@@ -630,19 +725,51 @@ export const useBucketStore = create<BucketState>()(
               // 사람마다 올린 기록 사진도 (항목이 지워지면 평가도 같이 지워진다)
               ...(t.reviews ?? []).flatMap(reviewPhotos),
             ];
-            if (spaceId) {
-              // 공간: 휴지통에 48시간 남으니 서버 사진은 그대로 둔다 (정리는 휴지통이 한다).
-              // 휴대폰 사본은 서버에 올라간 것만 지운다 (되살리면 서버에서 다시 받는다)
-              for (const p of photos) if (p.path) deletePhoto(p.uri);
-            } else {
-              deletePhotos(photos, null);
-            }
+            // 공간: 휴지통에 48시간 남으니 서버 사진은 그대로 둔다 (정리는 휴지통이 한다).
+            // 휴대폰 사본은 서버에 올라간 것만 지운다 (되살리면 서버에서 다시 받는다)
+            for (const p of photos) if (p.path) deletePhoto(p.uri);
           }
           set({ items: get().items.filter((it) => !idSet.has(it.id)) });
 
-          if (!spaceId) return;
           useOutboxStore.getState().queueDelete(spaceId, ids);
           flushSoon();
+        },
+
+        restoreLocal: (id) => {
+          get().purgeLocalTrash();
+          const { spaceId, items, cache, localTrash } = get();
+          const found = localTrash.find((t) => t.item.id === id);
+          if (!found) return false;
+          // 원래 있던 자리로 (담은 순서)
+          const put = (list: BucketItem[]) =>
+            [...list, found.item].sort(
+              (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+            );
+          set({
+            localTrash: localTrash.filter((t) => t !== found),
+            ...(spaceId === null
+              ? { items: put(items) }
+              : {
+                  cache: { ...cache, [LOCAL_KEY]: put(cache[LOCAL_KEY] ?? []) },
+                }),
+          });
+          return true;
+        },
+
+        removeLocalForever: (ids) => {
+          const gone = new Set(ids);
+          const { localTrash } = get();
+          for (const t of localTrash) {
+            if (gone.has(t.item.id)) deleteLocalPhotos(t.item);
+          }
+          set({ localTrash: localTrash.filter((t) => !gone.has(t.item.id)) });
+        },
+
+        purgeLocalTrash: () => {
+          const { kept, expired } = splitTrash(get().localTrash, Date.now());
+          if (expired.length === 0) return;
+          for (const t of expired) deleteLocalPhotos(t.item);
+          set({ localTrash: kept });
         },
 
         recordDone: async (id, record, myPhotos) => {
@@ -690,6 +817,7 @@ export const useBucketStore = create<BucketState>()(
 
           // 매년 하기를 처음 해냈으면 다음 해 것을 '쉬는 중'으로 새로 담는다
           // (이 항목은 일지에 남고 매년 하기 표시는 새 항목으로 넘어간다)
+          if (!prev) celebrateChristmas();
           const renew = !prev && target.repeat ? target : null;
           const item = renew
             ? { ...target, done: next, repeat: null, started: null }
@@ -818,26 +946,33 @@ export const useBucketStore = create<BucketState>()(
           });
         },
 
-        switchSpace: async (spaceId) => {
+        showSpace: (spaceId) => {
           const { spaceId: current, items, cache } = get();
-          if (current !== spaceId) {
-            set({
-              spaceId,
-              items: cache[cacheKey(spaceId)] ?? [],
-              cache: { ...cache, [cacheKey(current)]: items },
-              sync: { status: 'idle', error: null },
-            });
-          }
+          if (current === spaceId) return;
+          set({
+            spaceId,
+            items: cache[cacheKey(spaceId)] ?? [],
+            cache: { ...cache, [cacheKey(current)]: items },
+            sync: { status: 'idle', error: null },
+          });
+        },
+
+        switchSpace: async (spaceId) => {
+          get().showSpace(spaceId);
           if (spaceId) await get().pull();
         },
 
         resetAll: () => {
-          const { items, cache } = get();
-          for (const it of [...items, ...Object.values(cache).flat()]) {
+          const { items, cache, localTrash } = get();
+          for (const it of [
+            ...items,
+            ...Object.values(cache).flat(),
+            ...localTrash.map((t) => t.item),
+          ]) {
             for (const photo of recordPhotos(it.done)) deletePhoto(photo.uri);
             for (const photo of itemPhotos(it)) deletePhoto(photo.uri);
           }
-          set({ spaceId: null, items: [], cache: {} });
+          set({ spaceId: null, items: [], cache: {}, localTrash: [] });
           useOutboxStore.getState().clear();
         },
 
@@ -926,38 +1061,42 @@ export const useBucketStore = create<BucketState>()(
           if (get().spaceId !== spaceId) return;
           set({ sync: { status: 'idle', error: null } });
 
-          // 아직 안 올라간 변경은 서버 목록보다 폰 내용을 믿는다
-          const { upserts, upsertFields, deletes, reviews, todoOps } =
-            pendingFor(spaceId);
-          const local = get().items;
-          const localById = new Map(local.map((it) => [it.id, it]));
-          const merged = rows
-            .filter((r) => !deletes.has(r.id))
-            .map((r) => {
-              const mine = localById.get(r.id);
-              const fields = upsertFields.get(r.id);
-              // 통째로 올릴 변경(새 항목)은 폰 것을 그대로, 칸만 바꾼 변경은 서버 것 위에 그 칸만 얹는다
-              if (upserts.has(r.id) && mine && !fields) return mine;
-              let next = withPendingTodos(
-                remote.fromRow(r, mine),
-                todoOps.get(r.id)
-              );
-              if (fields && mine)
-                next = remote.overlayFields(next, mine, fields);
-              // 내 평가가 아직 안 올라갔으면 평가 목록은 폰 것을 쓴다
-              return reviews.has(r.id) && mine
-                ? { ...next, reviews: mine.reviews }
-                : next;
-            });
-          const onServer = new Set(rows.map((r) => r.id));
-          const notYetUp = local.filter(
-            (it) => upserts.has(it.id) && !onServer.has(it.id)
-          );
-          set({
-            items: [...notYetUp, ...merged].sort(
-              (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
-            ),
+          set({ items: mergeServerRows(spaceId, get().items, rows) });
+        },
+
+        pullOthers: (spaceIds) => {
+          if (pullingOthers) return pullingOthers;
+          pullingOthers = (async () => {
+            set({ othersSync: { status: 'loading', failed: [] } });
+            // 못 올린 변경은 아래에서 합칠 때 지켜준다
+            await get().flushPending();
+            const failed: string[] = [];
+            await Promise.all(
+              spaceIds.map(async (id) => {
+                // 지금 보는 공간은 pull과 실시간이 맡는다
+                if (get().spaceId === id) return;
+                try {
+                  const rows = await remote.fetchItems(id);
+                  // 받는 사이에 그 공간을 열었으면 버린다 (그쪽에서 따로 받는다)
+                  if (get().spaceId === id) return;
+                  const { cache } = get();
+                  set({
+                    cache: {
+                      ...cache,
+                      [id]: mergeServerRows(id, cache[id] ?? [], rows),
+                    },
+                  });
+                } catch (e) {
+                  noteFailure(e);
+                  failed.push(id);
+                }
+              })
+            );
+            set({ othersSync: { status: 'idle', failed } });
+          })().finally(() => {
+            pullingOthers = null;
           });
+          return pullingOthers;
         },
 
         flushPending: () => {
@@ -1076,7 +1215,10 @@ export const useBucketStore = create<BucketState>()(
       partialize: (state): Persisted => ({
         spaceId: state.spaceId,
         cache: { ...state.cache, [cacheKey(state.spaceId)]: state.items },
+        localTrash: state.localTrash,
       }),
+      // 앱을 켤 때 시간이 지난 '나만 보기' 휴지통을 치운다
+      onRehydrateStorage: () => (state) => state?.purgeLocalTrash(),
       merge: (persisted, current) => {
         const p = persisted as Persisted | undefined;
         if (!p) return current;
@@ -1085,6 +1227,7 @@ export const useBucketStore = create<BucketState>()(
           spaceId: p.spaceId,
           cache: p.cache,
           items: p.cache[cacheKey(p.spaceId)] ?? [],
+          localTrash: p.localTrash ?? [],
         };
       },
       migrate: (persisted, version): Persisted => {

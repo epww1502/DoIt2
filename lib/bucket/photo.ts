@@ -7,14 +7,24 @@ import { showAlert } from '@/lib/dialog';
 const PHOTO_DIR = 'photos';
 
 /**
- * 사진을 못 받았을 때 안내. 아이폰은 iCloud에만 있는 사진을 고르면 원본을 받아 와야 하는데,
- * 인터넷이 안 되거나 iCloud에서 못 받으면 실패한다. 여러 장 중 한 장만 실패해도 전부 실패한다.
+ * 사진을 하나도 못 받았을 때 안내. 아이폰은 iCloud에만 있는 사진을 고르면 원본을 받아 와야 하는데,
+ * 여러 장 중 한 장만 못 받아도 폰의 사진 고르기 화면이 통째로 실패를 돌려준다 (어느 사진인지도 모른다).
+ * 그래서 나눠서 골라 보라고 알려 준다.
  */
 export function showPhotoLoadError() {
   showAlert(
     '사진을 받지 못했어요',
     'iCloud에만 있는 사진은 인터넷이 연결돼 있어야 받을 수 있어요. ' +
-      '사진 앱에서 그 사진을 한 번 열어 다 받은 뒤 다시 골라 주세요.'
+      '여러 장을 골랐다면 한두 장씩 나눠서 골라 보세요. 안 되는 사진은 사진 앱에서 한 번 열어 다 받은 뒤 다시 골라 주세요.'
+  );
+}
+
+/** 고른 것 중 몇 장만 못 넣었을 때 안내 (나머지는 넣었다) */
+export function showSomePhotosFailed(failed: number) {
+  if (failed <= 0) return;
+  showAlert(
+    `사진 ${failed}장을 넣지 못했어요`,
+    '나머지 사진은 넣었어요. 빠진 사진만 다시 골라 주세요.'
   );
 }
 
@@ -40,10 +50,12 @@ export async function pickPhoto({
 
 /**
  * 앨범에서 사진을 여러 장 고른다 (자르기 없이). 앱 문서 폴더에 복사한 uri들.
- * 취소하면 빈 목록.
+ * 취소하면 빈 목록. 저장하지 못한 사진은 건너뛰고 몇 장인지 failed로 알려준다 (모두 실패하면 던진다).
  */
-export async function pickPhotos(limit: number): Promise<string[]> {
-  if (limit <= 0) return [];
+export async function pickPhotos(
+  limit: number
+): Promise<{ uris: string[]; failed: number }> {
+  if (limit <= 0) return { uris: [], failed: 0 };
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: true,
@@ -51,12 +63,20 @@ export async function pickPhotos(limit: number): Promise<string[]> {
     orderedSelection: true,
     quality: 1,
   });
-  if (result.canceled) return [];
+  if (result.canceled) return { uris: [], failed: 0 };
   const uris: string[] = [];
+  let failed = 0;
+  let lastError: unknown;
   for (const asset of result.assets.slice(0, limit)) {
-    uris.push(await saveAsset(asset));
+    try {
+      uris.push(await saveAsset(asset));
+    } catch (e) {
+      failed += 1;
+      lastError = e;
+    }
   }
-  return uris;
+  if (uris.length === 0 && failed > 0) throw lastError;
+  return { uris, failed };
 }
 
 /** 고른 사진을 줄여서 앱 문서 폴더로 복사하고 그 uri를 돌려준다 */

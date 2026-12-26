@@ -7,7 +7,7 @@ import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
 /** 지금 방침의 시행일. 방침을 바꾸면 이 날짜와 아래 문구를 바꾼다 (바꾸면 한 번 더 알린다) */
-const POLICY_DATE = '2026-11-23';
+export const POLICY_DATE = '2026-11-23';
 const POLICY_URL = 'https://doit2app.github.io/privacy.html';
 
 /**

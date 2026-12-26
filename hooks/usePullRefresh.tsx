@@ -3,7 +3,9 @@ import { RefreshControl } from 'react-native';
 
 import { themeColors } from '@/constants/colors';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
+import { refreshOtherSpaces } from '@/hooks/useAllSpaces';
 import { useBucketStore } from '@/store/useBucketStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
 /**
@@ -20,6 +22,7 @@ export function usePullRefresh() {
       await Promise.allSettled([
         useBucketStore.getState().pull(),
         useSpaceStore.getState().refreshSpaces(),
+        useSettingsStore.getState().allSpaces ? refreshOtherSpaces() : null,
       ]);
     } finally {
       setRefreshing(false);

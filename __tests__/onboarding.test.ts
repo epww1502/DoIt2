@@ -5,6 +5,7 @@ import {
   STARTERS,
   WHO_OPTIONS,
 } from '@/lib/onboarding';
+import { SPACE_ICON } from '@/constants/spaceIcon';
 import { joinRouteFromUrl } from '@/lib/inviteLink';
 
 describe('inviteCodeFromText', () => {
@@ -74,6 +75,13 @@ describe('처음에 보여주는 예시', () => {
     }
   });
 
+  it('이모지 글자 대신 선 아이콘으로 보이고, 만든 공간도 같은 아이콘이다', () => {
+    for (const who of WHO_OPTIONS) {
+      expect(SPACE_ICON[who.emoji]).toBeDefined();
+      if (who.spaceEmoji) expect(who.spaceEmoji).toBe(who.emoji);
+    }
+  });
+
   it('함께 쓰는 선택지에는 만들어 줄 공간 이름이 있다', () => {
     for (const who of WHO_OPTIONS) {
       expect(Boolean(who.spaceName)).toBe(who.key !== 'solo');
@@ -89,10 +97,18 @@ describe('homeTip', () => {
     pickTried: false,
     pickTipDismissed: false,
     recordTipDismissed: false,
+    weekendAsk: false,
   };
 
   it('전부터 쓰던 사람에게는 안내하지 않는다', () => {
     expect(homeTip({ ...base, guided: false, todoCount: 5 })).toBeNull();
+  });
+
+  it('주말 알림을 물을 수 있으면 먼저 묻는다 (전부터 쓰던 사람도, 담은 게 있을 때만)', () => {
+    const ask = { ...base, weekendAsk: true };
+    expect(homeTip({ ...ask, todoCount: 5 })).toBe('weekend');
+    expect(homeTip({ ...ask, guided: false, todoCount: 1 })).toBe('weekend');
+    expect(homeTip(ask)).toBeNull();
   });
 
   it('담은 게 없으면 안내하지 않는다', () => {

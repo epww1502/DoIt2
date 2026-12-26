@@ -1,12 +1,16 @@
+import { MapPin, Thermometer, type LucideIcon } from 'lucide-react-native';
 import { Linking, Pressable, View } from 'react-native';
 
-import { Text } from '@/components/atoms';
+import { Icon, Text } from '@/components/atoms';
+import { weatherIcon } from '@/constants/weatherIcon';
 import type { WeatherState } from '@/hooks/useTodayWeather';
 
 type WeatherBannerProps = {
   /** 내 위치 날씨 */
   state: WeatherState;
   onReload: () => void;
+  /** 위치 권한을 묻고 날씨를 켠다 */
+  onTurnOn: () => void;
   /** 내 위치나 장소 중 어디든 비 때문에 실외를 빼야 하는지 */
   rainMatters: boolean;
   /** '실외 포함'이 켜져 있는지 (스위치는 화면에 따로 있다) */
@@ -49,23 +53,33 @@ function rainDetail(
 export function WeatherBanner({
   state,
   onReload,
+  onTurnOn,
   rainMatters,
   includeOutdoor,
   excludedCount,
 }: WeatherBannerProps) {
+  let icon: LucideIcon = Thermometer;
   let title: string;
   let detail: string;
   let action: React.ReactNode = null;
 
   switch (state.status) {
     case 'loading':
-      title = '🌡️ 오늘 날씨를 확인하고 있어요';
+      title = '오늘 날씨를 확인하고 있어요';
       detail = rainMatters
         ? rainDetail(rainMatters, includeOutdoor, excludedCount)
         : '비가 오면 실외는 빼고 뽑아요';
       break;
+    case 'ask':
+      title = '비 오는 날엔 실외를 빼 드려요';
+      detail = rainMatters
+        ? rainDetail(rainMatters, includeOutdoor, excludedCount)
+        : '내 위치로 오늘 날씨를 봐요';
+      action = <ActionText label="날씨 켜기" onPress={onTurnOn} />;
+      break;
     case 'denied':
-      title = '📍 위치 권한이 없어요';
+      icon = MapPin;
+      title = '위치 권한이 없어요';
       // 장소 좌표가 있는 항목은 권한 없이도 그 장소 날씨로 판단한다
       detail = rainMatters
         ? rainDetail(rainMatters, includeOutdoor, excludedCount)
@@ -76,10 +90,11 @@ export function WeatherBanner({
       break;
     case 'error':
       if (state.reason === 'location') {
-        title = '📍 내 위치를 찾지 못했어요';
+        icon = MapPin;
+        title = '내 위치를 찾지 못했어요';
         detail = '위치(GPS)가 켜져 있는지 봐 주세요';
       } else {
-        title = '🌡️ 날씨를 불러오지 못했어요';
+        title = '날씨를 불러오지 못했어요';
         // 장소 날씨로 뺀 게 있으면 그걸 알려준다
         detail = rainMatters
           ? rainDetail(rainMatters, includeOutdoor, excludedCount)
@@ -89,7 +104,8 @@ export function WeatherBanner({
       break;
     case 'ready': {
       const { weather } = state;
-      title = `${weather.emoji} 오늘 ${weather.summary} · 비 올 확률 ${weather.rainChance}%`;
+      icon = weatherIcon(weather.emoji);
+      title = `오늘 ${weather.summary} · 비 올 확률 ${weather.rainChance}%`;
       detail = rainDetail(rainMatters, includeOutdoor, excludedCount);
       break;
     }
@@ -97,6 +113,7 @@ export function WeatherBanner({
 
   return (
     <View className="mx-5 mb-4 flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-accent">
+      <Icon as={icon} size={22} className="text-primary" />
       {/* 어느 상태든 제목 한 줄 + 설명 한 줄로 높이를 같게 둔다.
           날씨를 받는 중 → 받음 → 실패로 바뀔 때 아래 화면이 튀지 않게 (글자를 키운 폰에서도) */}
       <View className="flex-1 gap-0.5">

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import {
   ChevronRight,
   Download,
+  Gift,
   Inbox,
   LayoutGrid,
   List,
@@ -29,6 +30,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTogether } from '@/hooks/useTogether';
+import { useYearRecap } from '@/hooks/useYearRecap';
+import { useAllSpacesOn } from '@/hooks/useAllSpaces';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { showAlert } from '@/lib/dialog';
 import {
@@ -50,6 +53,7 @@ import {
   matchesFilter,
   type BucketFilter,
 } from '@/components/bucket/CategoryFilter';
+import { AllSpacesList } from '@/components/bucket/AllSpacesList';
 import { AwaitingReviews } from '@/components/bucket/AwaitingReviews';
 import { BackupCard, useBackupNudge } from '@/components/space/BackupCard';
 import { InProgressSection } from '@/components/bucket/InProgressSection';
@@ -62,13 +66,18 @@ import {
   useListSync,
 } from '@/components/bucket/SyncNotice';
 import { ScreenHeader } from '@/components/bucket/ScreenHeader';
+import { ListWeather } from '@/components/weather/ListWeather';
 import {
   SelectionDeleteBar,
   SelectionHeader,
 } from '@/components/bucket/SelectionBar';
 import { SpaceSwitcher } from '@/components/space/SpaceSwitcher';
+import { ChristmasHomeCard } from '@/components/christmas/ChristmasHomeCard';
+import { HomeSeasonCard } from '@/components/bucket/HomeSeasonCard';
+import { YearReportBanner } from '@/components/bucket/YearReportBanner';
 import { HomeTipCard } from '@/components/bucket/HomeTipCard';
 import { InviteCard } from '@/components/space/InviteCard';
+import { useWeekendAsk } from '@/hooks/useWeekendAsk';
 import { homeTip } from '@/lib/onboarding';
 import { trackStep } from '@/lib/steps';
 import {
@@ -82,7 +91,11 @@ import {
 } from '@/components/space/SpaceCoachMark';
 import { useSelection } from '@/hooks/useSelection';
 import { useBucketStore } from '@/store/useBucketStore';
-import { type BucketView, useSettingsStore } from '@/store/useSettingsStore';
+import {
+  type BucketView,
+  usePrimaryColor,
+  useSettingsStore,
+} from '@/store/useSettingsStore';
 import {
   CATEGORIES_BY_KIND,
   getCategory,
@@ -90,7 +103,7 @@ import {
   isResting,
   type BucketItem,
 } from '@/lib/bucket/types';
-import { todayKey } from '@/lib/date';
+import { koreanDay, todayKey } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { useSpace, useSpaceStore } from '@/store/useSpaceStore';
 import { shareBucketItems } from '@/lib/shareItems';
@@ -106,6 +119,9 @@ import {
   type BucketSort,
 } from '@/lib/bucket/search';
 import { itemStatus } from '@/lib/bucket/reviews';
+import { seasonPicks } from '@/lib/bucket/templates';
+import { recapCardYear } from '@/lib/bucket/yearRecap';
+import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 
@@ -120,12 +136,18 @@ const BUCKET_VIEW_META: Record<
   map: { label: '지도로 보기', icon: MapIcon },
 };
 
+/** 버킷리스트 탭: 한 공간, 또는 모든 공간 (전체 보기) */
 export default function BucketListScreen() {
+  return useAllSpacesOn() ? <AllSpacesList /> : <SpaceList />;
+}
+
+function SpaceList() {
   // SafeAreaView는 탭을 처음 열 때 위 여백이 한 박자 늦게 들어가서 화면이 튄다.
   // 첫 렌더부터 있는 값으로 준다 (오프라인 띠가 있으면 루트의 SafeAreaProvider가 겹치는 만큼만 준다)
   const insets = useSafeAreaInsets();
   const refreshControl = usePullRefresh();
   const together = useTogether();
+  const primary = usePrimaryColor();
   const doneLabel = together ? '함께한 것' : '해낸 것';
   const items = useBucketStore((state) => state.items);
   // 공간 목록을 아직 못 받았으면 '없음' 대신 불러오는 중·다시 시도
@@ -208,6 +230,18 @@ export default function BucketListScreen() {
           onPress: () => void wants.toggle(item.id),
         }
       : undefined;
+  // 찾는 말이 일지에도 있으면 알려준다 (이 목록은 아직 안 한 것만 보여준다)
+  const doneMatches = useMemo(
+    () =>
+      query.trim()
+        ? items.filter(
+            (it) =>
+              itemStatus(it, reviewCtx) === 'done' && matchesQuery(it, query)
+          ).length
+        : 0,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, query, reviewCtx.userId, reviewCtx.inSpace]
+  );
   const doneCount = items.length - todo.length - resting.length;
   const shownCount = items.length - resting.length;
 
@@ -223,7 +257,9 @@ export default function BucketListScreen() {
     if (!spaceTipPending) return;
     // 화면이 넘어오는 움직임이 끝난 뒤에 자리를 잰다
     const timer = setTimeout(() => {
-      switcherRef.current?.measureInWindow((x, y, width, height) => {
+      // measureInWindow는 안드로이드에서 상태바 높이를 뺀 값을 준다. 안내는 상태바 밑까지 덮으므로
+      // 앱 화면 맨 위부터 잰 값(pageX·pageY)을 쓴다
+      switcherRef.current?.measure((_x, _y, width, height, x, y) => {
         if (width > 0 && height > 0) setTipTarget({ x, y, width, height });
       });
     }, 600);
@@ -234,6 +270,7 @@ export default function BucketListScreen() {
   const pickTipDismissed = useSettingsStore((s) => s.pickTipDismissed);
   const recordTipDismissed = useSettingsStore((s) => s.recordTipDismissed);
   const guided = useSettingsStore((s) => s.guided);
+  const weekendAsk = useWeekendAsk();
   const tip = homeTip({
     guided,
     todoCount: todo.length,
@@ -241,6 +278,7 @@ export default function BucketListScreen() {
     pickTried,
     pickTipDismissed,
     recordTipDismissed,
+    weekendAsk,
   });
   // 이 폰에서 방금 새 기록을 남겼을 때만 센다. 기록 수가 늘어난 것만 보면 앱을 켜서 목록을 불러올 때,
   // 서버에서 받을 때, 공간을 바꿀 때도 늘어난 것으로 보인다 (그래서 켤 때마다 다시 세고 다시 물었다)
@@ -330,7 +368,7 @@ export default function BucketListScreen() {
       `${selectedIds.length}개를 지울까요?`,
       listSpaceId
         ? '휴지통으로 옮겨요. 48시간 안에는 설정 > 휴지통에서 되살릴 수 있어요.'
-        : '지운 항목은 되돌릴 수 없어요.',
+        : '이 휴대폰의 휴지통으로 옮겨요. 48시간 안에는 설정 > 휴지통에서 되살릴 수 있어요.',
       [
         { text: '취소', style: 'cancel' },
         {
@@ -347,6 +385,7 @@ export default function BucketListScreen() {
   // 보기 방식 (목록 / 간단히 / 카테고리별 / 지도). 이 휴대폰에 기억한다
   const bucketView = useSettingsStore((s) => s.bucketView);
   const setBucketView = useSettingsStore((s) => s.setBucketView);
+  const tabBarScroll = useTabBarScroll(bucketView);
   const [viewSheetOpen, setViewSheetOpen] = useState(false);
 
   // 진행 중인 항목은 맨 위에 따로 모은다. 검색·고르기·지도에서는 목록에 그대로 섞는다
@@ -382,8 +421,8 @@ export default function BucketListScreen() {
   }, [listItems]);
 
   const footer = !selection.selecting ? (
-    <View className="flex-row flex-wrap items-center justify-center gap-x-5 gap-y-2 py-3">
-      <FooterLink icon={Sparkles} label="AI 추천 받기" onPress={goAiSuggest} />
+    <View className="flex-row flex-wrap items-center justify-center gap-x-1 gap-y-1 py-3">
+      <FooterLink icon={Sparkles} label="추천 받기" onPress={goAiSuggest} />
       <FooterLink
         icon={ListPlus}
         label="말하듯 써서 여러 개 담기"
@@ -430,17 +469,88 @@ export default function BucketListScreen() {
   // 목표 날짜가 잡힌 것들 (맨 위 한 줄, 누르면 날짜순 모아보기)
   const upcoming = useMemo(() => buildUpcoming(items, today), [items, today]);
   const showUpcoming = upcoming.total > 0 && !selection.selecting;
-  const awaitingHeader =
-    showBackup || showAwaiting || showUpcoming || inProgress.length > 0 ? (
-      <View className="gap-3">
-        {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
-        {showAwaiting ? (
-          <AwaitingReviews items={awaiting} className="" />
-        ) : null}
-        {showUpcoming ? <UpcomingCard upcoming={upcoming} /> : null}
-        <InProgressSection items={inProgress} />
-      </View>
-    ) : undefined;
+  // 그 무렵에만 보이는 안내 (크리스마스·연말 추천 모음). 닫으면 그 해에는 다시 안 보인다
+  const homeCardsHidden = useSettingsStore((s) => s.homeCardsHidden);
+  const hideHomeCard = useSettingsStore((s) => s.hideHomeCard);
+  const season = useMemo(
+    () => seasonPicks(items.map((it) => it.title))[0],
+    // today: 날이 바뀌면 다시
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, today]
+  );
+  const seasonKey = season
+    ? `${season.collection.key}:${koreanDay(new Date()).year}`
+    : null;
+  const showSeason =
+    seasonKey !== null &&
+    !homeCardsHidden.includes(seasonKey) &&
+    !selection.selecting;
+  // 연말~1월 중순: 한 해 돌아보기
+  const { year: recapOf, recap } = useYearRecap();
+  const cardYear = recapCardYear(recapOf, new Date());
+  const recapKey = `recap:${cardYear}`;
+  const showRecap =
+    cardYear !== null &&
+    recap !== null &&
+    !homeCardsHidden.includes(recapKey) &&
+    !selection.selecting;
+  const recapCard = !showRecap ? null : (
+    <YearReportBanner
+      year={cardYear!}
+      together={together}
+      photos={recap.photos.map((p) => p.photo)}
+      color={primary}
+      onPress={() => router.push('/done/year')}
+      onDismiss={() => hideHomeCard(recapKey)}
+    />
+  );
+  const openSeason = () => {
+    trackStep('season_open', season?.collection.key);
+    router.push({
+      pathname: '/item/ai',
+      params: { mode: 'suggest', season: '1' },
+    });
+  };
+  const seasonCard = !showSeason ? null : season!.collection.key === 'xmas' ? (
+    <ChristmasHomeCard
+      title={season!.collection.homeTitle}
+      count={season!.items.length}
+      onPress={openSeason}
+      onDismiss={() => hideHomeCard(seasonKey!)}
+    />
+  ) : (
+    <HomeSeasonCard
+      icon={Gift}
+      title={season!.collection.homeTitle}
+      subtitle={`${season!.collection.title} ${season!.items.length}개를 골라 뒀어요`}
+      onPress={openSeason}
+      onDismiss={() => hideHomeCard(seasonKey!)}
+    />
+  );
+  // 찾는 동안에는 안내 카드를 숨긴다 (결과가 화면 밖으로 밀리지 않게).
+  // 평가를 기다리는 것은 목록에도 일지에도 없으니 찾는 말에 맞는 것만 남긴다
+  const awaitingFound = query.trim()
+    ? awaiting.filter((it) => matchesQuery(it, query))
+    : awaiting;
+  const awaitingHeader = query.trim() ? (
+    showAwaiting && awaitingFound.length > 0 ? (
+      <AwaitingReviews items={awaitingFound} className="" />
+    ) : undefined
+  ) : showRecap ||
+    showSeason ||
+    showBackup ||
+    showAwaiting ||
+    showUpcoming ||
+    inProgress.length > 0 ? (
+    <View className="gap-3">
+      {recapCard}
+      {seasonCard}
+      {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
+      {showAwaiting ? <AwaitingReviews items={awaiting} className="" /> : null}
+      {showUpcoming ? <UpcomingCard upcoming={upcoming} /> : null}
+      <InProgressSection items={inProgress} />
+    </View>
+  ) : undefined;
   const listEmpty =
     activeExtras.length > 0 ? (
       <EmptyState
@@ -452,7 +562,11 @@ export default function BucketListScreen() {
     ) : query.trim() ? (
       <EmptyState
         title={`'${query.trim()}'에 맞는 게 없어요`}
-        description="다른 말로 찾아보거나 카테고리를 바꿔봐요."
+        description={
+          doneMatches > 0
+            ? '이미 해낸 것이면 위의 일지에서 볼 수 있어요.'
+            : '다른 말로 찾아보거나 카테고리를 바꿔봐요.'
+        }
       />
     ) : (
       <EmptyState
@@ -463,6 +577,7 @@ export default function BucketListScreen() {
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+      <ListWeather />
       {selection.selecting ? (
         <SelectionHeader
           count={selectedIds.length}
@@ -479,7 +594,7 @@ export default function BucketListScreen() {
           right={
             // 시작 화면을 마친 뒤 이 버튼을 비춰 주려고 자리를 잰다
             <View ref={switcherRef} collapsable={false}>
-              <SpaceSwitcher />
+              <SpaceSwitcher onList />
             </View>
           }
           title="우리의 버킷리스트"
@@ -502,7 +617,7 @@ export default function BucketListScreen() {
       <SyncStaleNotice sync={sync} />
 
       {/* 다음에 해 볼 것 하나 (뽑기 → 기록) */}
-      {tip && !selection.selecting ? (
+      {tip && !selection.selecting && !searchOpen ? (
         <HomeTipCard tip={tip} together={together} />
       ) : null}
 
@@ -542,8 +657,15 @@ export default function BucketListScreen() {
       ) : todo.length === 0 ? (
         // 작은 화면에서도 맨 아래 버튼이 떠 있는 탭바에 가리지 않게 스크롤되게 하고 탭바만큼 띄운다
         <ScrollView
+          {...tabBarScroll}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace }}
         >
+          {showRecap || showSeason ? (
+            <View className="gap-3 px-5 pb-4">
+              {recapCard}
+              {seasonCard}
+            </View>
+          ) : null}
           {showAwaiting ? <AwaitingReviews items={awaiting} /> : null}
           <EmptyState
             title={
@@ -560,8 +682,8 @@ export default function BucketListScreen() {
               items.length === 0 ? '첫 버킷리스트 담기' : '새로 담기'
             }
             onAction={goNew}
-            // 뭘 담을지 떠오르지 않을 때: AI가 몇 개 골라 준다
-            extraLabel="AI 추천 받기"
+            // 뭘 담을지 떠오르지 않을 때: 계절에 맞는 걸 몇 개 골라 준다
+            extraLabel="추천 받기"
             onExtra={goAiSuggest}
             // 해본 게 있으면 여러 개 골라 한 번에 다시 담을 수 있다.
             // 처음 깐 폰이면 대신 쓰던 계정 불러오기
@@ -646,7 +768,7 @@ export default function BucketListScreen() {
                   variant="search"
                   value={query}
                   onChangeText={setQuery}
-                  placeholder="제목, 메모, 장소로 찾기"
+                  placeholder="제목, 메모, 장소, 할 것으로 찾기"
                   autoFocus
                   returnKeyType="search"
                 />
@@ -662,6 +784,24 @@ export default function BucketListScreen() {
                 </Text>
               </Pressable>
             </View>
+          ) : null}
+          {doneMatches > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.navigate({
+                  pathname: '/done',
+                  // at: 같은 말로 다시 눌러도 일지가 알아채게
+                  params: { q: query.trim(), at: String(Date.now()) },
+                })
+              }
+              className="mx-5 mt-3 h-11 flex-row items-center justify-between rounded-xl px-4 bg-accent active:opacity-70"
+            >
+              <Text weight="600" size={13}>
+                {`일지에서도 ${doneMatches}개 찾았어요`}
+              </Text>
+              <Icon as={ChevronRight} size={16} className="text-primary" />
+            </Pressable>
           ) : null}
           {activeExtras.length > 0 ? (
             <View className="flex-row flex-wrap items-center gap-2 px-5 pt-3">
@@ -738,6 +878,7 @@ export default function BucketListScreen() {
             </View>
           ) : bucketView === 'category' ? (
             <SectionList
+              {...tabBarScroll}
               refreshControl={refreshControl}
               sections={sections}
               keyExtractor={(item) => item.id}
@@ -778,6 +919,7 @@ export default function BucketListScreen() {
             />
           ) : (
             <FlatList
+              {...tabBarScroll}
               refreshControl={refreshControl}
               data={listItems}
               keyExtractor={(item) => item.id}
@@ -954,7 +1096,8 @@ function FooterLink({
       accessibilityRole="button"
       hitSlop={6}
       onPress={onPress}
-      className="flex-row items-center gap-1 active:opacity-60"
+      // 바탕을 깔아서 눈·비 오는 날 뒤에서 뛰는 강아지와 글자가 겹치지 않게 한다
+      className="flex-row items-center gap-1 rounded-full bg-background px-2 py-0.5 active:opacity-60"
     >
       <Icon as={icon} size={12} className="text-muted-foreground" />
       <Text size={12} className="text-muted-foreground">

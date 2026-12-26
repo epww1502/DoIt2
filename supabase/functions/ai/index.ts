@@ -39,7 +39,7 @@ const DAILY_AUTO_LIMIT = 60;
  * 모든 사람이 합쳐서 하루에 쓸 수 있는 횟수. 한 사람 한도는 익명 계정을 새로 만들면 피할 수 있어서,
  * 누가 그렇게 해도 하루 요금이 이 횟수만큼에서 멈추게 한다. 쓰는 사람이 늘면 올린다.
  */
-const GLOBAL_DAILY_LIMIT = 2000;
+const GLOBAL_DAILY_LIMIT = 200;
 
 const MAX_TITLE = 40;
 const MAX_TEXT = 500;

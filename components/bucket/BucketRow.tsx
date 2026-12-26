@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { Check, ChevronRight, MessageCircle } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Icon, Text } from '@/components/atoms';
@@ -27,12 +28,20 @@ export type SelectionProps = {
   onToggle: () => void;
 };
 
+type RowProps = {
+  item: BucketItem;
+  want?: WantProps;
+  /** 눌렀을 때 (없으면 항목 화면을 연다) */
+  onOpen?: () => void;
+  /** 어느 공간 것인지 (전체 보기) */
+  tag?: ReactNode;
+} & SelectionProps;
+
+const openItem = (item: BucketItem) =>
+  router.push({ pathname: '/item/[id]', params: { id: item.id } });
+
 /** 버킷리스트 목록의 한 줄. 길게 누르면 여러 개 고르기 */
-export function BucketRow({
-  item,
-  want,
-  ...selection
-}: { item: BucketItem; want?: WantProps } & SelectionProps) {
+export function BucketRow({ item, want, onOpen, tag, ...selection }: RowProps) {
   const category = getCategory(item.category);
   const meta = [
     KIND_META[item.kind].label,
@@ -46,9 +55,7 @@ export function BucketRow({
   return (
     <Selectable
       {...selection}
-      onPress={() =>
-        router.push({ pathname: '/item/[id]', params: { id: item.id } })
-      }
+      onPress={onOpen ?? (() => openItem(item))}
       className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-4 active:opacity-70"
       style={SOFT_SHADOW}
     >
@@ -67,9 +74,12 @@ export function BucketRow({
           <GoalBadge item={item} />
           <TodoBadge item={item} />
         </View>
-        <Text variant="muted" size={13} numberOfLines={1}>
-          {meta}
-        </Text>
+        <View className="flex-row items-center gap-1.5">
+          {tag}
+          <Text variant="muted" size={13} numberOfLines={1} className="shrink">
+            {meta}
+          </Text>
+        </View>
         <TodoProgress item={item} />
       </View>
       {/* 고르기 모드에서는 체크 동그라미가 그 자리에 나온다 */}
@@ -118,14 +128,14 @@ function TodoProgress({ item }: { item: BucketItem }) {
 export function BucketRowCompact({
   item,
   want,
+  onOpen,
+  tag,
   ...selection
-}: { item: BucketItem; want?: WantProps } & SelectionProps) {
+}: RowProps) {
   return (
     <Selectable
       {...selection}
-      onPress={() =>
-        router.push({ pathname: '/item/[id]', params: { id: item.id } })
-      }
+      onPress={onOpen ?? (() => openItem(item))}
       className="flex-row items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 active:opacity-70"
       style={SOFT_SHADOW}
     >
@@ -136,6 +146,7 @@ export function BucketRowCompact({
       <View className="flex-1 flex-row items-center gap-1.5 pr-6">
         <StartedBadge item={item} />
         <GoalBadge item={item} />
+        {tag}
       </View>
       {!selection.selecting ? (
         <View className="flex-row items-center gap-2">

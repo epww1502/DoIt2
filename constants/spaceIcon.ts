@@ -9,6 +9,7 @@ import {
   Sparkles,
   Sprout,
   Tent,
+  User,
   Users,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -40,6 +41,10 @@ export const SPACE_ICON: Record<string, { icon: LucideIcon; ramp: Ramp }> = {
   '🐶': { icon: Dog, ramp: CORAL },
   '🌈': { icon: Rainbow, ramp: PURPLE },
   '🌱': { icon: Sprout, ramp: GREEN },
+  // 시작 화면의 '연인과'로 만든 공간
+  '💕': { icon: Heart, ramp: PINK },
+  // 시작 화면의 '혼자'
+  '🙋': { icon: User, ramp: GREEN },
   // '나만 보기'
   '📱': { icon: Smartphone, ramp: BLUE },
 };

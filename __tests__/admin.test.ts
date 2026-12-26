@@ -35,6 +35,7 @@ describe('pinFailureMessage', () => {
 describe('로그 화면', () => {
   it('기능 이름은 한국어로, 모르는 이름은 그대로 보여준다', () => {
     expect(stepLabel('invite_sent')).toBe('초대 보냄');
+    expect(stepLabel('recap_export')).toBe('돌아보기 저장·공유');
     expect(stepLabel('brand_new_step')).toBe('brand_new_step');
   });
 

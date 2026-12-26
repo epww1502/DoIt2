@@ -7,6 +7,7 @@ import {
   type ReportReason,
 } from '@/lib/supabase/social';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { type Space, useSpaceStore } from '@/store/useSpaceStore';
 
 /** 공간을 만들 때 고를 수 있는 이모지 (화면에는 constants/spaceIcon.ts의 선 아이콘으로 보인다) */
@@ -62,6 +63,8 @@ export async function enterSpace(spaceId: string, spaceName: string) {
       }
     }
   }
+  // 들어간 공간을 바로 보여준다
+  useSettingsStore.getState().setAllSpaces(false);
   await useBucketStore
     .getState()
     .switchSpace(spaceId)
@@ -78,6 +81,8 @@ export async function backupLocal() {
     spaces.find((s) => s.is_personal) ??
     (await createSpace('나의 공간', SPACE_EMOJIS[0], true));
   await useBucketStore.getState().moveLocalTo(space.id);
+  // 들어간 공간을 바로 보여준다
+  useSettingsStore.getState().setAllSpaces(false);
   await useBucketStore
     .getState()
     .switchSpace(space.id)

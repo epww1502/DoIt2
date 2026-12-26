@@ -9,7 +9,11 @@ import {
   photoImageSource,
   usePhotoSource,
 } from '@/components/bucket/DonePhoto';
-import { pickPhotos, showPhotoLoadError } from '@/lib/bucket/photo';
+import {
+  pickPhotos,
+  showPhotoLoadError,
+  showSomePhotosFailed,
+} from '@/lib/bucket/photo';
 import { MAX_ITEM_PHOTOS, type RecordPhoto } from '@/lib/bucket/types';
 import { hapticSelect } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
@@ -47,10 +51,13 @@ export function ItemPhotosField({
     if (loading) return;
     setBusy(true);
     try {
-      const uris = await pickPhotos(MAX_ITEM_PHOTOS - photos.length);
+      const { uris, failed } = await pickPhotos(
+        MAX_ITEM_PHOTOS - photos.length
+      );
       if (uris.length === 0) return;
       // 새 사진은 아직 서버 경로가 없다 (저장할 때 올린다)
       onChange([...photos, ...uris.map((uri) => ({ uri, path: null }))]);
+      showSomePhotosFailed(failed);
     } catch {
       showPhotoLoadError();
     } finally {

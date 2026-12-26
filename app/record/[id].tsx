@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ImagePlus,
+  SearchX,
   X,
 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
@@ -33,6 +34,7 @@ import { PhotoLoadingThumb } from '@/components/bucket/ItemPhotosField';
 import {
   deletePhoto,
   pickPhotos,
+  showSomePhotosFailed,
   showPhotoLoadError,
 } from '@/lib/bucket/photo';
 import {
@@ -61,6 +63,7 @@ import {
 import { showErrorAlert } from '@/lib/errors';
 import { cancelNewRecord, noteNewRecord } from '@/lib/storeReview';
 import { showAlert } from '@/lib/dialog';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { hapticSelect } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { usePlacePickStore } from '@/store/usePlacePickStore';
@@ -129,12 +132,42 @@ export default function RecordFormScreen() {
     }, [takePicked])
   );
 
+  /** 이번 화면에서 새로 고른 사진이면 지운다 (저장된 사진은 저장할 때 정리) */
+  const savedUris = new Set(
+    (inSpace ? reviewPhotos(mine) : recordPhotos(saved)).map((p) => p.uri)
+  );
+  const discardNewPhoto = (uri: string | null) => {
+    if (uri && !savedUris.has(uri)) deletePhoto(uri);
+  };
+  const discardNewPhotos = () => {
+    for (const photo of photos) discardNewPhoto(photo.uri);
+  };
+
+  // 처음과 달라진 게 있으면 나가기 전에 묻는다
+  const form = JSON.stringify([
+    date,
+    startDate,
+    rating,
+    review.trim(),
+    costText,
+    photos,
+    coverPath,
+    place,
+    location.trim(),
+  ]);
+  const [initialForm] = useState(form);
+  const leave = useLeaveGuard({
+    dirty: form !== initialForm,
+    saving,
+    onDiscard: discardNewPhotos,
+  });
+
   if (!item) {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar />
         <EmptyState
-          emoji="🫥"
+          icon={SearchX}
           title="찾을 수 없어요"
           description="이미 지운 항목일 수 있어요."
         />
@@ -216,25 +249,18 @@ export default function RecordFormScreen() {
     setCoverPath(photo.path);
   };
 
-  /** 이번 화면에서 새로 고른 사진이면 지운다 (저장된 사진은 저장할 때 정리) */
-  const savedUris = new Set(
-    (inSpace ? reviewPhotos(mine) : recordPhotos(saved)).map((p) => p.uri)
-  );
-  const discardNewPhoto = (uri: string | null) => {
-    if (uri && !savedUris.has(uri)) deletePhoto(uri);
-  };
-
   const addPhotos = async () => {
     if (photosLoading) return;
     setPhotosLoading(true);
     try {
-      const uris = await pickPhotos(photoLimit - photos.length);
+      const { uris, failed } = await pickPhotos(photoLimit - photos.length);
       if (uris.length === 0) return;
       // 새 사진은 아직 서버 경로가 없다 (저장할 때 올린다)
       setPhotos((prev) => [
         ...prev,
         ...uris.map((uri) => ({ uri, path: null })),
       ]);
+      showSomePhotosFailed(failed);
     } catch {
       showPhotoLoadError();
     } finally {
@@ -245,11 +271,6 @@ export default function RecordFormScreen() {
   const removePhotoAt = (index: number) => {
     discardNewPhoto(photos[index]?.uri ?? null);
     setPhotos((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const cancel = () => {
-    for (const photo of photos) discardNewPhoto(photo.uri);
-    router.back();
   };
 
   const openSearch = () =>
@@ -292,7 +313,7 @@ export default function RecordFormScreen() {
       } else {
         await recordDone(item.id, withRecordPhotos(record, photos));
       }
-      router.back();
+      leave();
     } catch (e) {
       cancelNewRecord();
       showErrorAlert('저장하지 못했어요', e, save);
@@ -303,9 +324,9 @@ export default function RecordFormScreen() {
 
   /** 다른 사람이 남긴 기록에 내 평가 없이 함께한 것으로 넘기기 */
   const skip = () => {
-    for (const photo of photos) discardNewPhoto(photo.uri);
+    discardNewPhotos();
     saveMyReview(item.id, { rating: null, review: '' });
-    router.back();
+    leave();
   };
 
   return (
@@ -320,7 +341,6 @@ export default function RecordFormScreen() {
                 ? '함께한 기록'
                 : '기록 남기기'
         }
-        onBack={cancel}
       />
       {/* 키보드 높이만큼 아래를 비워서 입력칸과 버튼을 키보드 위로 올린다 */}
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>

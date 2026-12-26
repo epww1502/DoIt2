@@ -7,11 +7,12 @@ import {
   Images,
   List,
   Map as MapIcon,
+  Search,
   SlidersHorizontal,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,7 +20,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTogether } from '@/hooks/useTogether';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { showAlert } from '@/lib/dialog';
-import { ActionSheet, Icon, Segmented, Text } from '@/components/atoms';
+import {
+  ActionSheet,
+  Icon,
+  Segmented,
+  Text,
+  TextField,
+} from '@/components/atoms';
+import { matchesQuery } from '@/lib/bucket/search';
 import { DoneCalendar } from '@/components/bucket/DoneCalendar';
 import { DoneCard, DoneRow } from '@/components/bucket/DoneCard';
 import {
@@ -52,6 +60,7 @@ import { useBucketStore } from '@/store/useBucketStore';
 import { useSpace } from '@/store/useSpaceStore';
 import { shareBucketItems } from '@/lib/shareItems';
 import { type DoneView, useSettingsStore } from '@/store/useSettingsStore';
+import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 
 type KindOption = 'all' | BucketKind;
@@ -112,17 +121,39 @@ export default function DoneScreen() {
   // 보기 모드 (사진 크게 / 간단히). 이 휴대폰에 기억한다
   const doneView = useSettingsStore((s) => s.doneView);
   const setDoneView = useSettingsStore((s) => s.setDoneView);
-  const compact = doneView === 'compact';
+  const compact = doneView !== 'card';
   const [viewSheetOpen, setViewSheetOpen] = useState(false);
+  // 검색 (돋보기를 누르면 검색칸이 열린다)
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+  const closeSearch = () => {
+    setQuery('');
+    setSearchOpen(false);
+  };
+  // 버킷리스트에서 찾다가 '일지에서도 찾았어요'를 누르고 왔으면 같은 말로 찾아 둔다
+  const { q, at } = useLocalSearchParams<{ q?: string; at?: string }>();
+  const [seenAt, setSeenAt] = useState<string | undefined>(undefined);
+  if (q && at !== seenAt) {
+    setSeenAt(at);
+    setQuery(q);
+    setSearchOpen(true);
+    setKind('all');
+    setFilter(EMPTY_DONE_FILTER);
+  }
   const filterCount = activeFilterCount(filter);
   const shown = useMemo(
-    () => byKind.filter((it) => matchesDoneFilter(it, filter)),
-    [byKind, filter]
+    () =>
+      byKind.filter(
+        (it) => matchesDoneFilter(it, filter) && matchesQuery(it, query)
+      ),
+    [byKind, filter, query]
   );
 
   // 길게 눌러 여러 개 고르기 (보이는 카드 중에서만 센다)
   const selection = useSelection();
   const tabBarSpace = useTabBarSpace();
+  const tabBarScroll = useTabBarScroll(doneView);
   // 목록 끝이 떠 있는 탭바(고르는 중엔 고르기 줄까지)에 가리지 않게
   const listBottom = tabBarSpace + (selection.selecting ? 88 : 24);
   const selectedIds = shown
@@ -157,7 +188,7 @@ export default function DoneScreen() {
       `${selectedIds.length}개를 어떻게 지울까요?`,
       reviewCtx.inSpace
         ? "'기록만 지우기'를 고르면 버킷리스트로 다시 돌아가요. '항목까지 지우기'는 휴지통으로 옮겨서 48시간 안에 되살릴 수 있어요."
-        : "'기록만 지우기'를 고르면 버킷리스트로 다시 돌아가요.",
+        : "'기록만 지우기'를 고르면 버킷리스트로 다시 돌아가요. '항목까지 지우기'는 이 휴대폰의 휴지통으로 옮겨서 48시간 안에 되살릴 수 있어요.",
       [
         { text: '취소', style: 'cancel' },
         {
@@ -225,6 +256,27 @@ export default function DoneScreen() {
                   onChange={setKind}
                 />
               </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={searchOpen ? '검색 닫기' : '검색'}
+                onPress={() =>
+                  searchOpen ? closeSearch() : setSearchOpen(true)
+                }
+                className={cn(
+                  'h-10 w-10 items-center justify-center rounded-lg active:opacity-70',
+                  searchOpen ? 'bg-primary' : 'bg-accent'
+                )}
+              >
+                <Icon
+                  as={Search}
+                  size={18}
+                  className={
+                    searchOpen
+                      ? 'text-primary-foreground'
+                      : 'text-muted-foreground'
+                  }
+                />
+              </Pressable>
               {/* 보기 방식 고르기: 지금 방식의 아이콘 */}
               <Pressable
                 accessibilityRole="button"
@@ -268,6 +320,35 @@ export default function DoneScreen() {
                 ) : null}
               </Pressable>
             </View>
+            {searchOpen ? (
+              <View className="flex-row items-center gap-2">
+                <View className="flex-1">
+                  <TextField
+                    variant="search"
+                    value={query}
+                    onChangeText={setQuery}
+                    placeholder="제목, 후기, 장소로 찾기"
+                    // 목록에서 찾던 말로 넘어왔으면 키보드가 결과를 가리지 않게
+                    autoFocus={!searching}
+                    returnKeyType="search"
+                  />
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={closeSearch}
+                  hitSlop={8}
+                  className="px-1 active:opacity-60"
+                >
+                  <Text
+                    weight="600"
+                    size={14}
+                    className="text-muted-foreground"
+                  >
+                    닫기
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
             {filterCount > 0 ? (
               <View className="flex-row items-center justify-between">
                 <Text size={12} className="text-muted-foreground">
@@ -284,12 +365,12 @@ export default function DoneScreen() {
                 </Pressable>
               </View>
             ) : null}
-            {/* 1년 전 오늘 같은 추억 한 줄 (여러 개 고를 땐 숨긴다) */}
-            {!selection.selecting ? (
+            {/* 1년 전 오늘 같은 추억 한 줄 (여러 개 고르거나 찾을 땐 숨긴다) */}
+            {!selection.selecting && !searchOpen ? (
               <MemoryStrip items={items} spaceId={spaceId} />
             ) : null}
-            {/* 올해의 우리 돌아보기 (여러 개 고를 땐 숨긴다) */}
-            {!selection.selecting && recap ? (
+            {/* 올해의 우리 돌아보기 (여러 개 고르거나 찾을 땐 숨긴다) */}
+            {!selection.selecting && !searchOpen && recap ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push('/done/year')}
@@ -319,8 +400,8 @@ export default function DoneScreen() {
                 />
               </Pressable>
             ) : null}
-            {/* 지도·추억 모아보기 (여러 개 고를 땐 숨긴다) */}
-            {!selection.selecting ? (
+            {/* 지도·추억 모아보기 (여러 개 고르거나 찾을 땐 숨긴다) */}
+            {!selection.selecting && !searchOpen ? (
               <View className="flex-row gap-2">
                 <ViewLink
                   icon={MapIcon}
@@ -351,8 +432,10 @@ export default function DoneScreen() {
               </View>
             ) : null}
           </View>
-          {doneView === 'calendar' ? (
+          {/* 달력은 한 달씩만 보여서, 찾을 때는 목록으로 보여준다 */}
+          {doneView === 'calendar' && !searching ? (
             <ScrollView
+              {...tabBarScroll}
               refreshControl={refreshControl}
               contentContainerClassName="px-5"
               contentContainerStyle={{ paddingBottom: listBottom }}
@@ -372,6 +455,7 @@ export default function DoneScreen() {
             </ScrollView>
           ) : (
             <FlatList
+              {...tabBarScroll}
               refreshControl={refreshControl}
               data={shown}
               keyExtractor={(item) => item.id}
@@ -393,11 +477,17 @@ export default function DoneScreen() {
               contentContainerStyle={{ paddingBottom: listBottom }}
               ListEmptyComponent={
                 <EmptyState
-                  title="여기엔 아직 없어요"
+                  title={
+                    searching
+                      ? `'${query.trim()}'에 맞는 게 없어요`
+                      : '여기엔 아직 없어요'
+                  }
                   description={
-                    filterCount > 0
-                      ? '필터 조건을 바꿔봐요.'
-                      : '다른 종류를 골라봐요.'
+                    searching
+                      ? '다른 말로 찾아보거나 종류·필터를 바꿔봐요.'
+                      : filterCount > 0
+                        ? '필터 조건을 바꿔봐요.'
+                        : '다른 종류를 골라봐요.'
                   }
                 />
               }

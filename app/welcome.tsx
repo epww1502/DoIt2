@@ -1,9 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { PartyPopper, Smartphone, Ticket } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Chip, Text, TextField } from '@/components/atoms';
+import {
+  Button,
+  Chip,
+  Icon,
+  IconCircle,
+  Text,
+  TextField,
+} from '@/components/atoms';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { GuidedAdd } from '@/components/bucket/GuidedAdd';
 import { SpaceAvatar } from '@/components/space/SpaceAvatar';
@@ -286,7 +294,9 @@ export default function WelcomeScreen() {
             }}
             className="flex-row items-center gap-3 rounded-2xl border border-primary/30 px-4 py-3 bg-accent active:opacity-70"
           >
-            <Text size={24}>🎟️</Text>
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-primary">
+              <Icon as={Ticket} size={20} className="text-primary-foreground" />
+            </View>
             <View className="flex-1 gap-0.5">
               <Text weight="700" size={15}>
                 초대를 받았어요
@@ -308,7 +318,7 @@ export default function WelcomeScreen() {
                 onPress={() => choose(option)}
                 className="flex-row items-center gap-4 rounded-2xl border border-border bg-card px-4 py-4 active:opacity-70"
               >
-                <Text size={32}>{option.emoji}</Text>
+                <SpaceAvatar emoji={option.emoji} size={48} />
                 <View className="flex-1 gap-0.5">
                   <Text weight="700" size={17}>
                     {option.label}
@@ -341,7 +351,7 @@ export default function WelcomeScreen() {
             {joinedSpace ? (
               <SpaceAvatar emoji={joinedSpace.emoji} size={88} />
             ) : (
-              <Text size={56}>🎉</Text>
+              <IconCircle icon={PartyPopper} size={88} />
             )}
             <Text weight="700" size={24} className="text-center">
               {joinedSpace
@@ -471,7 +481,7 @@ export default function WelcomeScreen() {
               </>
             ) : (
               <>
-                <Text size={56}>📱</Text>
+                <IconCircle icon={Smartphone} size={88} />
                 <Text weight="700" size={24} className="text-center">
                   이 휴대폰에 먼저 담았어요
                 </Text>

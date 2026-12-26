@@ -29,6 +29,18 @@ describe('오프라인 대기열', () => {
     expect(entry.notify).toBe('added');
   });
 
+  it("날짜 정함('goal')은 남고, 새로 담은 알림이 있으면 그쪽을 지킨다", () => {
+    const outbox = useOutboxStore.getState();
+    outbox.queueUpsert(SPACE, ['a'], 'goal');
+    outbox.queueUpsert(SPACE, ['a']);
+    outbox.queueUpsert(SPACE, ['b'], 'added');
+    outbox.queueUpsert(SPACE, ['b'], 'goal');
+    const notify = Object.values(useOutboxStore.getState().entries).map(
+      (e) => e.notify
+    );
+    expect(notify).toEqual(['goal', 'added']);
+  });
+
   it('올리는 사이에 또 바뀌었으면 settle해도 남긴다', () => {
     const outbox = useOutboxStore.getState();
     outbox.queueUpsert(SPACE, ['a']);

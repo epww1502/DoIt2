@@ -1,5 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Sparkles } from 'lucide-react-native';
+import { Sparkles, Wand2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,7 +22,11 @@ import { ItemPhotosField } from '@/components/bucket/ItemPhotosField';
 import { LinksField } from '@/components/bucket/LinksField';
 import { MAX_TODOS, TodoListField } from '@/components/bucket/TodoListField';
 import { PlaceField } from '@/components/bucket/PlaceField';
+import { PERSONAL } from '@/components/space/SpaceSwitcher';
+import { enterSpaceOf, useAllSpacesOn } from '@/hooks/useAllSpaces';
 import { useKeyboardAwareForm } from '@/hooks/useKeyboardHeight';
+import { useLeaveGuard } from '@/hooks/useLeaveGuard';
+import { findDuplicate } from '@/lib/bucket/duplicate';
 import {
   deletePhoto,
   saveSharedPhoto,
@@ -51,11 +55,13 @@ import {
 import { KIND_ICON } from '@/components/bucket/kindIcons';
 import type { SegmentedOption } from '@/components/atoms/Segmented';
 import { useBucketItem, useBucketStore } from '@/store/useBucketStore';
+import { useSpaceStore } from '@/store/useSpaceStore';
 import { usePlacePickStore } from '@/store/usePlacePickStore';
 import { ensureReminderPermission } from '@/lib/reminders';
 import { fillFromTitle } from '@/lib/ai';
 import { ensureAiConsent } from '@/lib/aiConsent';
-import { pickAiPlace } from '@/lib/bucket/aiDraft';
+import { pickAiPlace, type AiFill } from '@/lib/bucket/aiDraft';
+import { fillLocally } from '@/lib/bucket/localDraft';
 import { showAlert } from '@/lib/dialog';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/lib/errors';
@@ -127,6 +133,10 @@ export default function BucketFormScreen() {
   const { keyboardHeight, scrollRef, onScroll, ensureFocusedVisible } =
     useKeyboardAwareForm();
   const editing = useBucketItem(id);
+  // 전체 보기에서는 지금 공간이 화면에 안 보이니, 어디에 담기는지 보여주고 바꿀 수 있게 한다
+  const showTarget = useAllSpacesOn() && !id;
+  const targetId = useBucketStore((state) => state.spaceId);
+  const spaces = useSpaceStore((state) => state.spaces);
   const addItem = useBucketStore((state) => state.addItem);
   const updateItem = useBucketStore((state) => state.updateItem);
 
@@ -163,10 +173,29 @@ export default function BucketFormScreen() {
   const discardNewPhoto = (photo: RecordPhoto) => {
     if (photo.uri && !savedUris.has(photo.uri)) deletePhoto(photo.uri);
   };
-  const cancel = () => {
-    for (const photo of photos) discardNewPhoto(photo);
-    router.back();
-  };
+
+  // 처음과 달라진 게 있으면 나가기 전에 묻는다 (빈 할 것 줄은 안 쓴 것으로 본다)
+  const form = JSON.stringify([
+    kind,
+    title.trim(),
+    category,
+    setting,
+    location.trim(),
+    place,
+    memo.trim(),
+    links,
+    goal,
+    repeat,
+    photos,
+    todos.filter((t) => t.text.trim() !== ''),
+  ]);
+  const [initialForm] = useState(form);
+  const leave = useLeaveGuard({
+    dirty: form !== initialForm,
+    onDiscard: () => {
+      for (const photo of photos) discardNewPhoto(photo);
+    },
+  });
 
   // 장소 검색 화면에서 고르고 돌아오면 받아서 채운다
   const takePicked = usePlacePickStore((state) => state.take);
@@ -338,7 +367,7 @@ export default function BucketFormScreen() {
     }
   };
 
-  // 'AI로 채우기'가 골라 준 분류인지 (직접 바꾸면 표시를 지운다)
+  // '자동으로 채우기'가 골라 준 분류인지 (직접 바꾸면 표시를 지운다)
   const [autoClassed, setAutoClassed] = useState(false);
   const touch =
     <T,>(change: (next: T) => void) =>
@@ -348,60 +377,78 @@ export default function BucketFormScreen() {
     };
 
   /**
-   * 'AI로 채우기': 이름만 보고 종류·카테고리·실내외, 장소, 할 것을 채운다.
-   * 장소는 AI가 뽑은 이름을 카카오에서 찾아 붙이고, 못 찾으면 지역만 적는다.
+   * '자동으로 채우기': 이름만 보고 종류·카테고리·실내외, 장소, 할 것을 채운다.
+   * 먼저 앱에 든 템플릿과 낱말로 채우고 (AI를 부르지 않는다), 그걸로 모자랄 때만 'AI로 채우기'를 보여 준다:
+   * 이름에서 카테고리를 알아내지 못했거나, 같은 이름으로 한 번 더 눌렀을 때.
+   * 장소는 뽑은 이름을 카카오에서 찾아 붙이고, 못 찾으면 지역만 적는다.
    * 이미 고른 장소·적어 둔 위치·할 것은 덮어쓰지 않는다 (할 것은 뒤에 붙인다).
    */
   const [filling, setFilling] = useState(false);
+  /** 'AI로 채우기'를 보여 줄지 */
+  const [aiFillOffered, setAiFillOffered] = useState(false);
+  /** 마지막으로 자동으로 채운 이름 (같은 이름으로 또 누르면 마음에 안 든다는 뜻) */
+  const lastLocalFill = useRef('');
   // 동의 팝업이 떠 있는 동안 또 눌러도 한 번만 돈다
   const fillBusy = useRef(false);
-  const fillWithAi = async () => {
+
+  const applyFill = async (fill: AiFill, keepPlace: boolean) => {
+    if (fill.cls) {
+      setKind(fill.cls.kind);
+      setCategory(fill.cls.category);
+      setSetting(fill.cls.setting);
+      setAutoClassed(true);
+    }
+    if (fill.todos.length > 0) {
+      // 기다리는 동안 쓴 줄을 지우지 않게 지금 목록 뒤에 붙인다
+      setTodos((prev) =>
+        [
+          ...prev,
+          ...fill.todos.map((text) => ({
+            id: newTodoId(),
+            text,
+            done: false,
+          })),
+        ].slice(0, MAX_TODOS)
+      );
+    }
+    if (!keepPlace) {
+      // 이름이 맞는 장소를 찾았을 때만 핀을 붙이고, 아니면 지역 글자만 적는다
+      const found = fill.placeQuery
+        ? pickAiPlace(
+            await searchKakaoPlaces(fill.placeQuery).catch(() => []),
+            fill.placeQuery
+          )
+        : null;
+      if (found) {
+        setPlace((prev) => prev ?? found);
+        setLocation((prev) => (prev.trim() ? prev : found.address));
+      } else if (fill.location) {
+        setLocation((prev) => (prev.trim() ? prev : fill.location));
+      }
+    }
+  };
+
+  const fill = async (useAi: boolean) => {
     if (fillBusy.current) return;
     fillBusy.current = true;
     try {
-      if (!(await ensureAiConsent())) return;
+      if (useAi && !(await ensureAiConsent())) return;
       setFilling(true);
       // 누를 때 이미 장소를 골랐거나 위치를 적어 뒀으면 장소는 건드리지 않는다
       const keepPlace = !!place || location.trim() !== '';
       const written = todos.filter((t) => t.text.trim() !== '');
-      const fill = await fillFromTitle(
-        title.trim(),
-        written.map((t) => t.text),
-        MAX_TODOS - written.length
-      );
-      if (fill.cls) {
-        setKind(fill.cls.kind);
-        setCategory(fill.cls.category);
-        setSetting(fill.cls.setting);
-        setAutoClassed(true);
-      }
-      if (fill.todos.length > 0) {
-        // 기다리는 동안 쓴 줄을 지우지 않게 지금 목록 뒤에 붙인다
-        setTodos((prev) =>
-          [
-            ...prev,
-            ...fill.todos.map((text) => ({
-              id: newTodoId(),
-              text,
-              done: false,
-            })),
-          ].slice(0, MAX_TODOS)
-        );
-      }
-      if (!keepPlace) {
-        // 이름이 맞는 장소를 찾았을 때만 핀을 붙이고, 아니면 지역 글자만 적는다
-        const found = fill.placeQuery
-          ? pickAiPlace(
-              await searchKakaoPlaces(fill.placeQuery).catch(() => []),
-              fill.placeQuery
-            )
-          : null;
-        if (found) {
-          setPlace((prev) => prev ?? found);
-          setLocation((prev) => (prev.trim() ? prev : found.address));
-        } else if (fill.location) {
-          setLocation((prev) => (prev.trim() ? prev : fill.location));
+      const name = title.trim();
+      const room = MAX_TODOS - written.length;
+      const existing = written.map((t) => t.text);
+      if (useAi) {
+        await applyFill(await fillFromTitle(name, existing, room), keepPlace);
+      } else {
+        const local = fillLocally(name, existing, room);
+        if (!local.matched || lastLocalFill.current === name) {
+          setAiFillOffered(true);
         }
+        lastLocalFill.current = name;
+        await applyFill(local, keepPlace);
       }
     } catch (e) {
       showAlert('채우지 못했어요', errorMessage(e));
@@ -413,8 +460,35 @@ export default function BucketFormScreen() {
 
   // 빠르게 두 번 눌러도 한 번만 담는다 (화면이 닫히는 동안 또 눌릴 수 있다)
   const saved = useRef(false);
-  const save = () => {
+  const save = (evenIfSame = false) => {
     if (!canSave || saved.current) return;
+    // 새로 담을 때 같은 것이 이미 있으면 한 번 알려준다
+    const same =
+      editing || evenIfSame
+        ? null
+        : findDuplicate(useBucketStore.getState().items, { title, place });
+    if (same) {
+      showAlert(
+        '이미 담아 뒀어요',
+        same.by === 'title'
+          ? `'${same.item.title}'이(가) 목록에 있어요.`
+          : `같은 장소로 담은 '${same.item.title}'이(가) 있어요.`,
+        [
+          { text: '취소', style: 'cancel' },
+          {
+            text: '담아 둔 것 보기',
+            // 쓰던 내용은 그대로 두고 위에 연다
+            onPress: () =>
+              router.push({
+                pathname: '/item/[id]',
+                params: { id: same.item.id },
+              }),
+          },
+          { text: '그래도 담기', onPress: () => save(true) },
+        ]
+      );
+      return;
+    }
     saved.current = true;
     const input = {
       kind,
@@ -442,15 +516,12 @@ export default function BucketFormScreen() {
     if (goal && goal.remind.length > 0) {
       void ensureReminderPermission(true).catch(() => {});
     }
-    router.back();
+    leave();
   };
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
-      <NavBar
-        title={editing ? '버킷리스트 수정' : '버킷리스트 담기'}
-        onBack={cancel}
-      />
+      <NavBar title={editing ? '버킷리스트 수정' : '버킷리스트 담기'} />
       {/* 키보드 높이만큼 아래를 비워서 입력칸과 버튼을 키보드 위로 올린다 */}
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
@@ -460,6 +531,25 @@ export default function BucketFormScreen() {
           contentContainerClassName="gap-6 px-5 pb-8 pt-2"
           keyboardShouldPersistTaps="handled"
         >
+          {showTarget ? (
+            <View>
+              <FieldLabel>담을 공간</FieldLabel>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerClassName="gap-2"
+              >
+                {[...spaces, { id: null, name: PERSONAL.name }].map((s) => (
+                  <Chip
+                    key={s.id ?? 'local'}
+                    label={s.name}
+                    selected={s.id === targetId}
+                    onPress={() => enterSpaceOf(s.id)}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
           <Segmented
             options={KIND_OPTIONS}
             value={kind}
@@ -469,22 +559,48 @@ export default function BucketFormScreen() {
           <View>
             <View className="flex-row items-start justify-between">
               <FieldLabel>{meta.question}</FieldLabel>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ busy: filling, disabled: !title.trim() }}
-                disabled={filling || !title.trim()}
-                hitSlop={8}
-                onPress={() => void fillWithAi()}
-                className={cn(
-                  'flex-row items-center gap-1 active:opacity-60',
-                  !title.trim() && 'opacity-40'
-                )}
-              >
-                <Icon as={Sparkles} size={14} className="text-primary" />
-                <Text weight="600" size={13} className="text-primary">
-                  {filling ? '채우는 중…' : 'AI로 채우기'}
-                </Text>
-              </Pressable>
+              <View className="flex-row items-center gap-3">
+                {aiFillOffered ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      busy: filling,
+                      disabled: !title.trim(),
+                    }}
+                    disabled={filling || !title.trim()}
+                    hitSlop={8}
+                    onPress={() => void fill(true)}
+                    className={cn(
+                      'flex-row items-center gap-1 active:opacity-60',
+                      !title.trim() && 'opacity-40'
+                    )}
+                  >
+                    <Icon as={Sparkles} size={14} className="text-primary" />
+                    <Text weight="600" size={13} className="text-primary">
+                      AI로 채우기
+                    </Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    busy: filling,
+                    disabled: !title.trim(),
+                  }}
+                  disabled={filling || !title.trim()}
+                  hitSlop={8}
+                  onPress={() => void fill(false)}
+                  className={cn(
+                    'flex-row items-center gap-1 active:opacity-60',
+                    !title.trim() && 'opacity-40'
+                  )}
+                >
+                  <Icon as={Wand2} size={14} className="text-primary" />
+                  <Text weight="600" size={13} className="text-primary">
+                    {filling ? '채우는 중…' : '자동으로 채우기'}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
             <TextField
               value={title}
@@ -528,7 +644,7 @@ export default function BucketFormScreen() {
 
           <View>
             <FieldLabel>
-              {autoClassed ? '카테고리 (AI가 골랐어요)' : '카테고리'}
+              {autoClassed ? '카테고리 (자동으로 골랐어요)' : '카테고리'}
             </FieldLabel>
             <View className="flex-row flex-wrap gap-2">
               {categories.map((c) => (
@@ -599,7 +715,7 @@ export default function BucketFormScreen() {
               photosLoading ? '사진 받는 중…' : editing ? '저장하기' : '담기'
             }
             disabled={!canSave}
-            onPress={save}
+            onPress={() => save()}
           />
         </BottomBar>
       </View>

@@ -6,7 +6,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Icon, Text } from '@/components/atoms';
 import { MAX_TODOS } from '@/components/bucket/TodoListField';
 import { colors } from '@/constants/colors';
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle } from '@/constants/fonts';
 import { showAlert } from '@/lib/dialog';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { openPlace } from '@/lib/openPlace';
@@ -173,7 +173,7 @@ export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
             }}
             className="flex-1 text-foreground"
             style={{
-              fontFamily: FONT_WEIGHTS['400'],
+              ...fontStyle('400'),
               fontSize: 15,
               paddingVertical: 0,
             }}

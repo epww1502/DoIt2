@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check } from 'lucide-react-native';
+import { Check, Luggage } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,10 +9,12 @@ import {
   Badge,
   Button,
   Icon,
+  IconCircle,
   NavBar,
   Text,
   TextField,
 } from '@/components/atoms';
+import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { FieldLabel } from '@/components/bucket/FieldLabel';
 import { SpaceAvatar } from '@/components/space/SpaceAvatar';
@@ -36,6 +38,7 @@ import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { GoitNotFoundError, loadGoitTrip } from '@/lib/supabase/goit';
 import { cn } from '@/lib/utils';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
 /** 고잇투 링크로 앱을 켰으면 돌아갈 화면이 없어서 첫 화면으로 간다 */
@@ -125,9 +128,7 @@ export default function GoitImportScreen() {
           contentContainerClassName="gap-4 px-5 pb-8 pt-6"
           keyboardShouldPersistTaps="handled"
         >
-          <Text size={48} className="text-center">
-            🧳
-          </Text>
+          <IconCircle icon={Luggage} />
           <Text weight="700" size={20} className="text-center">
             고잇투 링크 붙여넣기
           </Text>
@@ -285,11 +286,13 @@ function SaveTrip({
               { text: '닫기', style: 'cancel' },
               {
                 text: '보러 가기',
-                onPress: () =>
+                onPress: () => {
+                  useSettingsStore.getState().setAllSpaces(false);
                   void useBucketStore
                     .getState()
                     .switchSpace(target)
-                    .catch(() => {}),
+                    .catch(() => {});
+                },
               },
             ]
           : undefined
@@ -436,7 +439,7 @@ function SaveTrip({
                     )}
                   >
                     <View className="h-11 w-11 items-center justify-center rounded-full bg-accent">
-                      <Text size={20}>{category.emoji}</Text>
+                      <CategoryIcon category={category.key} size={20} />
                     </View>
                     <View className="flex-1 gap-0.5">
                       <View className="flex-row items-center gap-1.5">

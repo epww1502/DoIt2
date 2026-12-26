@@ -128,3 +128,20 @@ describe('주말 추천', () => {
     expect(plan).toHaveLength(0);
   });
 });
+
+describe('주말 추천에서 쉬는 것 빼기', () => {
+  it('쉬는 동안의 금요일에는 뽑지 않고, 쉬는 날이 끝나면 다시 뽑는다', () => {
+    const resting = item('쉼', {
+      repeat: { restUntil: '2026-11-10' },
+    } as Partial<BucketItem>);
+    const weekends = planReminders([source([resting])], {
+      weekend: true,
+      now: NOW,
+    }).filter((p) => p.kind === 'weekend');
+    const picked = (day: string) =>
+      weekends.find((p) => p.id === `weekend:${day}`)?.itemId;
+    expect(picked('2026-10-30')).toBeNull();
+    expect(picked('2026-11-06')).toBeNull();
+    expect(picked('2026-11-13')).toBe('쉼');
+  });
+});

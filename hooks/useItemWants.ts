@@ -3,16 +3,16 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import { noteFailure } from '@/lib/connection';
-import { notifySpace } from '@/lib/push';
+import { cancelWant, queueWant, showWantToast } from '@/lib/bucket/wantAsk';
+import { goalEnd } from '@/lib/bucket/calendarEvent';
 import { openChannel } from '@/lib/supabase/channel';
 import { supabase } from '@/lib/supabase/client';
 import type { ItemWantRow } from '@/lib/supabase/database.types';
+import { todayKey } from '@/lib/date';
+import { useBucketStore } from '@/store/useBucketStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
 const EMPTY: ItemWantRow[] = [];
-
-/** 이번에 앱을 켜고 '하고 싶어요' 알림을 보낸 항목 (껐다 켰다 해도 한 번만. 서버도 12시간에 한 번만 보낸다) */
-const notified = new Set<string>();
 
 type WantsState = {
   /** 공간 → 그 공간 항목의 '하고 싶어요' */
@@ -122,8 +122,12 @@ export function useItemWants(spaceId: string | null) {
   const wantedByMe = (itemId: string) =>
     wants.some((w) => w.item_id === itemId && w.user_id === userId);
 
-  /** 내 '하고 싶어요' 넣기/빼기 (먼저 화면에 보여주고, 못 올리면 되돌린다) */
-  const toggle = async (itemId: string) => {
+  /**
+   * 내 '하고 싶어요' 넣기/빼기 (먼저 화면에 보여주고, 못 올리면 되돌린다).
+   * 넣으면 날짜를 정해 볼지 토스트로 묻고 같은 공간 사람들에게 알린다.
+   * quiet: 되는 날을 고르면서 같이 넣을 때 (고른 날 알림이 따로 간다)
+   */
+  const toggle = async (itemId: string, quiet = false) => {
     if (!spaceId || !userId) return;
     const had = wantedByMe(itemId);
     const mine: ItemWantRow = {
@@ -138,6 +142,24 @@ export function useItemWants(spaceId: string | null) {
       setRows(spaceId, want ? [...rows, mine] : rows);
     };
     apply(!had);
+    if (had) cancelWant(itemId);
+    else if (!quiet) {
+      const item = useBucketStore
+        .getState()
+        .items.find((it) => it.id === itemId);
+      // 날짜를 이미 정했으면 물어볼 게 없다 (지난 날짜는 다시 정할 수 있게 묻는다)
+      if (item && !(item.goal && goalEnd(item.goal) >= todayKey())) {
+        const members =
+          useSpaceStore.getState().spaces.find((s) => s.id === spaceId)
+            ?.memberCount ?? 0;
+        showWantToast({
+          spaceId,
+          itemId,
+          title: item.title,
+          everyone: members >= 2 && countOf(itemId) + 1 >= members,
+        });
+      }
+    }
     const { error } = had
       ? await supabase
           .from('item_wants')
@@ -150,13 +172,14 @@ export function useItemWants(spaceId: string | null) {
     if (error) {
       noteFailure(error);
       apply(had);
+      if (!had) cancelWant(itemId);
       return;
     }
-    // 새로 눌렀으면 같은 공간 사람들에게 알린다
-    if (!had && !notified.has(itemId)) {
-      notified.add(itemId);
-      notifySpace(spaceId, 'wanted', [itemId]);
-    }
+    // 저장하는 사이에 다시 눌러 뺐으면 알리지 않는다
+    const stillOn = useWantsStore
+      .getState()
+      .bySpace[spaceId]?.some((w) => same(w, mine));
+    if (!had && !quiet && stillOn) queueWant(spaceId, itemId);
   };
 
   return { rows: wants, wantersOf, countOf, wantedByMe, toggle };

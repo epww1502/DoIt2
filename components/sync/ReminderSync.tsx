@@ -39,6 +39,19 @@ function collectSources(): ReminderSource[] {
   return sources;
 }
 
+/** 예약을 지금 목록과 설정에 맞춰 다시 건다 (알림 권한을 막 받았을 때도 부른다) */
+export function syncReminders() {
+  const plan = planReminders(collectSources(), {
+    weekend: useSettingsStore.getState().weekendReminder,
+  });
+  applyReminders(plan)
+    .then((placed) => {
+      // 권한이 없으면 알림센터 기록도 그대로 둔다
+      if (placed) useLocalInboxStore.getState().replaceUpcoming(placed);
+    })
+    .catch((e) => console.warn('[reminders] sync failed', e));
+}
+
 /**
  * 화면 없이 폰 안 알림(목표 날짜·주말 추천)을 맞추는 컴포넌트 (루트 레이아웃에 한 번).
  * 항목·설정이 바뀌거나 앱으로 돌아오면 예약을 다시 건다.
@@ -51,22 +64,11 @@ export function ReminderSync() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const run = () => {
-      const plan = planReminders(collectSources(), {
-        weekend: useSettingsStore.getState().weekendReminder,
-      });
-      applyReminders(plan)
-        .then((placed) => {
-          // 권한이 없으면 알림센터 기록도 그대로 둔다
-          if (placed) useLocalInboxStore.getState().replaceUpcoming(placed);
-        })
-        .catch((e) => console.warn('[reminders] sync failed', e));
-    };
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(run, DEBOUNCE_MS);
+    timer.current = setTimeout(syncReminders, DEBOUNCE_MS);
 
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') run();
+      if (state === 'active') syncReminders();
     });
     return () => {
       sub.remove();
