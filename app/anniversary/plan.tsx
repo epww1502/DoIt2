@@ -14,7 +14,6 @@ import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { upcomingDates } from '@/lib/anniversary/dates';
 import { anniversaryIdeas } from '@/lib/anniversary/ideas';
-import { findYearlyDay } from '@/lib/anniversary/yearly';
 import { pastRecords } from '@/lib/anniversary/past';
 import { suggestionToInput, type AiSuggestion } from '@/lib/bucket/aiDraft';
 import { goalLabel } from '@/lib/bucket/calendarEvent';
@@ -57,11 +56,9 @@ export default function PlanAnniversaryScreen() {
       ? null
       : params.space
     : currentSpace;
-  const saved = useAnniversaryStore((s) =>
+  const anniversary = useAnniversaryStore((s) =>
     s.bySpace[anniversaryKey(spaceId)]?.find((a) => a.id === params.id)
   );
-  // 해마다 오는 날(설날·어버이날)은 저장해 두지 않아서 따로 찾는다
-  const anniversary = saved ?? findYearlyDay(params.id);
   const space = useSpace(spaceId);
   const together = !!space && !space.is_personal;
   const label = dayjs(day).format('M월 D일 (dd)');
@@ -85,7 +82,6 @@ export default function PlanAnniversaryScreen() {
       anniversary
         ? anniversaryIdeas({
             kind: anniversary.kind,
-            id: anniversary.id,
             day,
             existing: items.map((it) => it.title),
             together,

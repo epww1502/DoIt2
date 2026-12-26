@@ -37,7 +37,7 @@ import {
   pickHomeAnniversaries,
 } from '@/components/anniversary/HomeAnniversaries';
 import { useAllSpacesOn } from '@/hooks/useAllSpaces';
-import { useAnniversaries, useWithYearlyDays } from '@/hooks/useAnniversaries';
+import { useAnniversaries } from '@/hooks/useAnniversaries';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { showAlert } from '@/lib/dialog';
 import {
@@ -67,7 +67,7 @@ import { UpcomingCard } from '@/components/bucket/UpcomingCard';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { dday } from '@/lib/anniversary/dates';
 import { mixUpcoming, upcomingAnniversaries } from '@/lib/anniversary/upcoming';
-import { anniversaryStyle } from '@/constants/anniversaryStyle';
+import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import {
@@ -483,12 +483,14 @@ function SpaceList() {
   const anniversaries = useAnniversaries();
   const homeAnniversaries = pickHomeAnniversaries(anniversaries, today);
   // 다가오는 일정 줄에도 기념일을 센다. 요약에는 위에 이미 보이는 기념일을 빼고 가장 가까운 것 하나
-  // 해마다 오는 날(설날·어버이날)도 같이 센다
-  const own = useMemo(() => anniversaries.map((p) => p.item), [anniversaries]);
-  const withYearly = useWithYearlyDays(own);
   const upcomingAnniv = useMemo(
-    () => upcomingAnniversaries(withYearly, items, today),
-    [withYearly, items, today]
+    () =>
+      upcomingAnniversaries(
+        anniversaries.map((p) => p.item),
+        items,
+        today
+      ),
+    [anniversaries, items, today]
   );
   const upcomingTotal = useMemo(
     () => mixUpcoming(upcoming, upcomingAnniv, today).total,
@@ -610,9 +612,10 @@ function SpaceList() {
             nearAnniv
               ? {
                   text: `${nearAnniv.label === nearAnniv.anniversary.title ? nearAnniv.label : `${nearAnniv.anniversary.title} ${nearAnniv.label}`} ${dday(nearAnniv.date, today)}`,
-                  color: anniversaryStyle(nearAnniv.anniversary).ramp[
-                    colorScheme
-                  ].fg,
+                  color:
+                    ANNIVERSARY_STYLE[nearAnniv.anniversary.kind].ramp[
+                      colorScheme
+                    ].fg,
                 }
               : null
           }

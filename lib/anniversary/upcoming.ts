@@ -61,15 +61,12 @@ export function upcomingAnniversaries(
         x.date.localeCompare(y.date) ||
         Number(y.anniversary.pinned) - Number(x.anniversary.pinned)
     );
-  // 큰 날은 가까운 max개, 정기 모임은 매주 돌아와서 가장 가까운 하나만 (모임이 생일을 밀어내지 않게).
-  // 해마다 오는 날(설날·어버이날)도 넣어 둔 기념일을 밀어내지 않게 가장 가까운 하나만
-  const own = near.filter((e) => !e.anniversary.yearly);
-  const big = own.filter((e) => !minor(e.anniversary)).slice(0, max);
-  const meet = own.find((e) => minor(e.anniversary));
-  const yearly = near.find((e) => e.anniversary.yearly);
-  return [big, meet ? [meet] : [], yearly ? [yearly] : []]
-    .flat()
-    .sort((x, y) => x.date.localeCompare(y.date));
+  // 큰 날은 가까운 max개, 정기 모임은 매주 돌아와서 가장 가까운 하나만 (모임이 생일을 밀어내지 않게)
+  const big = near.filter((e) => !minor(e.anniversary)).slice(0, max);
+  const meet = near.find((e) => minor(e.anniversary));
+  return [...big, ...(meet ? [meet] : [])].sort((x, y) =>
+    x.date.localeCompare(y.date)
+  );
 }
 
 export type UpcomingRowEntry =
