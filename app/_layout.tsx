@@ -28,6 +28,7 @@ import { SpaceSync } from '@/components/sync/SpaceSync';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
 import { ChristmasNotice } from '@/components/sync/ChristmasNotice';
 import { AnniversaryCelebration } from '@/components/sync/AnniversaryCelebration';
+import { StoreUpdateNotice } from '@/components/sync/StoreUpdateNotice';
 import { PolicyNotice } from '@/components/sync/PolicyNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
 import { hexToRgbTriple } from '@/constants/palettes';
@@ -141,6 +142,8 @@ function RootLayoutInner() {
       <IconCleanupNotice />
       {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
       <ChristmasNotice />
+      {/* 스토어에 새 버전이 나왔으면 한 번 권한다 (막지는 않는다) */}
+      <StoreUpdateNotice />
       {/* 화면 없이: 큰 기념일 날 처음 열면 축하 화면을 한 번 (다른 안내가 끝난 뒤) */}
       <AnniversaryCelebration />
       <View className="flex-1 bg-background" style={themeVars}>

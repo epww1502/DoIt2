@@ -65,6 +65,8 @@ export type AppStep =
   | 'anniversary_share'
   /** 그날 축하 화면 (detail: shown·plan·share·close) */
   | 'anniversary_celebrate'
+  /** 스토어 새 버전 알림 (detail: shown·open·later) */
+  | 'store_update_notice'
   // ── 도움말: 무엇을 찾아봤는지 (많이 열린 질문이 곧 고칠 화면이다) ──
   /** 질문을 펼쳤다 (detail: 질문 id) */
   | 'faq_opened'

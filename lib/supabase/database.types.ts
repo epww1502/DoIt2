@@ -131,6 +131,7 @@ export type Database = {
       };
       app_versions: {
         Row: {
+          latest_version: string | null;
           message: string | null;
           min_version: string;
           platform: string;
@@ -138,6 +139,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          latest_version?: string | null;
           message?: string | null;
           min_version: string;
           platform: string;
@@ -145,6 +147,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          latest_version?: string | null;
           message?: string | null;
           min_version?: string;
           platform?: string;
