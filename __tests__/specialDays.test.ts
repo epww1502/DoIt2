@@ -1,5 +1,5 @@
 import { mixSpecialDates } from '@/lib/bucket/upcoming';
-import type { BucketItem } from '@/lib/bucket/types';
+import { CATEGORIES_BY_KIND, type BucketItem } from '@/lib/bucket/types';
 import { planReminders } from '@/lib/reminderPlan';
 import {
   nextSpecialDate,
@@ -48,6 +48,16 @@ describe('특별한 날', () => {
     expect(
       specialDayIdeas('seollal', ['떡국  끓여 먹기']).map((i) => i.title)
     ).not.toContain('떡국 끓여 먹기');
+  });
+
+  it('추천의 종류는 카테고리와 맞는다', () => {
+    for (const d of SPECIAL_DAYS) {
+      for (const idea of specialDayIdeas(d.key, [])) {
+        expect(CATEGORIES_BY_KIND[idea.kind].map((c) => c.key)).toContain(
+          idea.category
+        );
+      }
+    }
   });
 
   it('일정 사이에 날짜순으로 끼우고, 시작한 기간은 오늘에 둔다', () => {
