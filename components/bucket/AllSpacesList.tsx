@@ -23,6 +23,7 @@ import { clashDays, clashLabel } from '@/lib/bucket/allSpaces';
 import { matchesQuery, sortItems } from '@/lib/bucket/search';
 import { isResting } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
+import { upcomingSpecialDates } from '@/lib/specialDays';
 import { todayKey } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
@@ -92,6 +93,11 @@ export function AllSpacesList() {
         today
       ),
     [placed, today]
+  );
+  const specialDays = useSettingsStore((s) => s.specialDays);
+  const nextSpecial = useMemo(
+    () => (specialDays ? (upcomingSpecialDates(today)[0] ?? null) : null),
+    [specialDays, today]
   );
   const clash = useMemo(() => clashDays(placed, today)[0], [placed, today]);
 
@@ -181,9 +187,11 @@ export function AllSpacesList() {
         )}
         contentContainerStyle={{ paddingBottom: tabBarSpace + 88 }}
         ListHeaderComponent={
-          upcoming.total > 0 && !searching ? (
+          (upcoming.total > 0 || (nextSpecial && placed.length > 0)) &&
+          !searching ? (
             <UpcomingCard
               upcoming={upcoming}
+              special={nextSpecial}
               note={clash ? clashLabel(clash) : undefined}
             />
           ) : undefined

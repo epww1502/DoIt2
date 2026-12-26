@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
-import { CalendarDays } from 'lucide-react-native';
+import { CalendarDays, PartyPopper } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
@@ -13,6 +13,7 @@ import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { goalDday } from '@/components/bucket/goalDday';
+import { SpecialDaysToggle } from '@/components/bucket/SpecialDaysToggle';
 import { SyncEmpty, useListSync } from '@/components/bucket/SyncNotice';
 import { SpaceTag } from '@/components/space/SpaceTag';
 import {
@@ -26,11 +27,13 @@ import { useGoalWeather } from '@/hooks/useGoalWeather';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
 import { clashDays, clashLabel, type PlacedItem } from '@/lib/bucket/allSpaces';
 import type { BucketItem } from '@/lib/bucket/types';
-import { buildUpcoming } from '@/lib/bucket/upcoming';
+import { buildUpcoming, mixSpecialDates } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
+import { type SpecialDate, upcomingSpecialDates } from '@/lib/specialDays';
 import { weatherIcon } from '@/constants/weatherIcon';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
+import { useSettingsStore } from '@/store/useSettingsStore';
 
 /** 목표 날짜는 먼 미래까지 고를 수 있다 */
 const MAX_GOAL_DATE = '2099-12-31';
@@ -89,6 +92,16 @@ function UpcomingList({
       ),
     [placed, today]
   );
+  const showSpecial = useSettingsStore((s) => s.specialDays);
+  const groups = useMemo(
+    () =>
+      mixSpecialDates(
+        upcoming.groups,
+        showSpecial ? upcomingSpecialDates(today) : [],
+        today
+      ),
+    [upcoming, showSpecial, today]
+  );
   const placeOf = useMemo(
     () => new Map(placed.map((p) => [p.item, p])),
     [placed]
@@ -98,10 +111,14 @@ function UpcomingList({
   // 날짜를 다시 잡는 중인 (지난) 항목
   const [redating, setRedating] = useState<PlacedItem | null>(null);
 
-  if (upcoming.total === 0) {
+  if (upcoming.total === 0 && groups.length === 0) {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar title="다가오는 일정" />
+        {/* 꺼 둔 사람도 여기서 다시 켤 수 있게 */}
+        <View className="px-5 pt-2">
+          <SpecialDaysToggle />
+        </View>
         {sync.kind !== 'ok' ? (
           <SyncEmpty sync={sync} />
         ) : (
@@ -122,6 +139,7 @@ function UpcomingList({
         contentContainerClassName="gap-6 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       >
+        <SpecialDaysToggle />
         {clashes.length > 0 ? (
           <View className="gap-1 rounded-2xl px-4 py-3 bg-accent">
             {clashes.slice(0, 3).map((clash) => (
@@ -131,18 +149,22 @@ function UpcomingList({
             ))}
           </View>
         ) : null}
-        {upcoming.groups.map((group) => (
+        {groups.map((group) => (
           <View key={group.key} className="gap-2">
             <Text weight="700" size={15}>
-              {group.label} · {group.items.length}
+              {group.label} · {group.rows.length}
             </Text>
-            {group.items.map((item) => (
-              <UpcomingRow
-                key={item.id}
-                placed={placeOf.get(item)!}
-                tagged={all}
-              />
-            ))}
+            {group.rows.map((row) =>
+              row.type === 'special' ? (
+                <SpecialDayRow key={row.special.key} special={row.special} />
+              ) : (
+                <UpcomingRow
+                  key={row.item.id}
+                  placed={placeOf.get(row.item)!}
+                  tagged={all}
+                />
+              )
+            )}
           </View>
         ))}
 
@@ -184,6 +206,37 @@ function UpcomingList({
         onClose={() => setRedating(null)}
       />
     </SafeAreaView>
+  );
+}
+
+/** 특별한 날 한 줄. 담은 일정과 구분되게 테두리만 두르고, 누르면 그날 할 것을 고른다 */
+function SpecialDayRow({ special }: { special: SpecialDate }) {
+  const day = dayjs(special.date);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${special.title}, ${goalDday(special.date)}, 그날 뭐 할지 고르기`}
+      onPress={() =>
+        router.push({ pathname: '/day/[key]', params: { key: special.key } })
+      }
+      className="flex-row items-center gap-3 rounded-2xl border border-border p-4 active:opacity-80"
+    >
+      <Icon as={PartyPopper} size={20} className="text-primary" />
+      <View className="flex-1 gap-0.5">
+        <Text weight="600" size={15} numberOfLines={1}>
+          {special.title}
+        </Text>
+        <Text variant="muted" size={12} numberOfLines={1}>
+          {day.format(
+            day.isSame(dayjs(), 'year') ? 'M월 D일 (dd)' : 'YYYY년 M월 D일 (dd)'
+          )}
+          {' · 뭐 할지 골라 봐요'}
+        </Text>
+      </View>
+      <Text weight="700" size={15} className="text-muted-foreground">
+        {goalDday(special.date)}
+      </Text>
+    </Pressable>
   );
 }
 

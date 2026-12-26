@@ -58,6 +58,8 @@ export type AppStep =
   | 'recap_export'
   /** 돌아보기를 저장·공유하지 못했다 (detail은 recap_export와 같다) */
   | 'recap_export_failed'
+  /** 특별한 날(설날·어버이날)에 하기 좋은 것을 담았다 (detail: 날 이름 seollal·parents) */
+  | 'special_day_added'
   // ── 도움말: 무엇을 찾아봤는지 (많이 열린 질문이 곧 고칠 화면이다) ──
   /** 질문을 펼쳤다 (detail: 질문 id) */
   | 'faq_opened'

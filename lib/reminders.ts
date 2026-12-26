@@ -2,8 +2,9 @@
  * 폰 안에서 예약하는 알림 (서버 없이, 새 빌드 없이 동작한다).
  * - 목표 날짜: 항목마다 고른 시점(일주일 전 오전 10시, 하루 전 오후 8시, 당일 오전 9시)
  * - 주말 추천: 다가오는 금요일 오후 7시에 버킷리스트에서 하나 추천 (설정에서 끌 수 있다)
+ * - 특별한 날: 설날·어버이날 같은 날 일주일 전 오전 10시 (설정에서 끌 수 있다)
  *
- * 항목이 바뀔 때마다 우리 예약(goal:·weekend:)을 모두 지우고 새로 건다.
+ * 항목이 바뀔 때마다 우리 예약(goal:·weekend:·day:)을 모두 지우고 새로 건다.
  * 정확한 시각 권한(SCHEDULE_EXACT_ALARM) 없이 걸어서 몇 분 늦게 울릴 수 있다.
  */
 import { Platform } from 'react-native';
@@ -13,12 +14,13 @@ import {
   loadNotifications,
   setupNotificationHandler,
 } from '@/lib/push';
+import { specialDayOfEntry } from '@/lib/specialDays';
 import type { LocalInboxEntry } from '@/store/useLocalInboxStore';
 
 export { planReminders, type ReminderSource } from './reminderPlan';
 
 const CHANNEL_ID = 'reminders';
-const OUR_PREFIXES = ['goal:', 'weekend:'];
+const OUR_PREFIXES = ['goal:', 'weekend:', 'day:'];
 
 /** 알림 권한이 있는지 (ask면 없을 때 물어본다) */
 export async function ensureReminderPermission(ask: boolean) {
@@ -84,6 +86,7 @@ export async function applyReminders(
             spaceId: entry.spaceId,
             itemId: entry.itemId,
             kind: entry.kind,
+            specialDay: specialDayOfEntry(entry),
           },
         },
         trigger: {

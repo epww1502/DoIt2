@@ -60,6 +60,7 @@ import { BackupCard, useBackupNudge } from '@/components/space/BackupCard';
 import { InProgressSection } from '@/components/bucket/InProgressSection';
 import { UpcomingCard } from '@/components/bucket/UpcomingCard';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
+import { upcomingSpecialDates } from '@/lib/specialDays';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import {
   SyncEmpty,
@@ -490,7 +491,15 @@ function SpaceList() {
   const dismissBackupNudge = useSettingsStore((s) => s.dismissBackupNudge);
   // 목표 날짜가 잡힌 것들 (맨 위 한 줄, 누르면 날짜순 모아보기)
   const upcoming = useMemo(() => buildUpcoming(items, today), [items, today]);
-  const showUpcoming = upcoming.total > 0 && !selection.selecting;
+  const specialDays = useSettingsStore((s) => s.specialDays);
+  const nextSpecial = useMemo(
+    () => (specialDays ? (upcomingSpecialDates(today)[0] ?? null) : null),
+    [specialDays, today]
+  );
+  // 특별한 날만 있어도 보인다 (아직 아무것도 안 담았으면 담기 안내가 먼저)
+  const showUpcoming =
+    (upcoming.total > 0 || (!!nextSpecial && items.length > 0)) &&
+    !selection.selecting;
   // 그 무렵에만 보이는 안내 (크리스마스·연말 추천 모음). 닫으면 그 해에는 다시 안 보인다
   const homeCardsHidden = useSettingsStore((s) => s.homeCardsHidden);
   const hideHomeCard = useSettingsStore((s) => s.hideHomeCard);
@@ -569,7 +578,9 @@ function SpaceList() {
       {seasonCard}
       {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
       {showAwaiting ? <AwaitingReviews items={awaiting} className="" /> : null}
-      {showUpcoming ? <UpcomingCard upcoming={upcoming} /> : null}
+      {showUpcoming ? (
+        <UpcomingCard upcoming={upcoming} special={nextSpecial} />
+      ) : null}
       <InProgressSection items={inProgress} />
     </View>
   ) : undefined;

@@ -65,6 +65,9 @@ type SettingsState = {
   /** 금요일 저녁 '이번 주말 뭐 할까?' 알림 */
   weekendReminder: boolean;
   setWeekendReminder: (value: boolean) => void;
+  /** 설날·어버이날 같은 특별한 날을 일정과 달력에 보이고 일주일 전에 알리기 */
+  specialDays: boolean;
+  setSpecialDays: (value: boolean) => void;
   /** 같은 공간 사람이 담거나 기록하면 알림 받기 */
   pushEnabled: boolean;
   setPushEnabled: (value: boolean) => void;
@@ -149,6 +152,8 @@ export const useSettingsStore = create<SettingsState>()(
       setBucketSort: (bucketSort) => set({ bucketSort }),
       weekendReminder: true,
       setWeekendReminder: (weekendReminder) => set({ weekendReminder }),
+      specialDays: true,
+      setSpecialDays: (specialDays) => set({ specialDays }),
       pushEnabled: true,
       setPushEnabled: (pushEnabled) => set({ pushEnabled }),
       memoryHiddenOn: null,
@@ -224,6 +229,7 @@ export const useSettingsStore = create<SettingsState>()(
         awaitingCollapsed: state.awaitingCollapsed,
         bucketSort: state.bucketSort,
         weekendReminder: state.weekendReminder,
+        specialDays: state.specialDays,
         pushEnabled: state.pushEnabled,
         memoryHiddenOn: state.memoryHiddenOn,
         backupNudgeDismissed: state.backupNudgeDismissed,

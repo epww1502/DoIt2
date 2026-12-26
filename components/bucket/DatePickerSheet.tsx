@@ -6,9 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Icon, Text } from '@/components/atoms';
 import { DATE_FORMAT } from '@/lib/date';
+import { specialDatesBetween } from '@/lib/specialDays';
 import { cn } from '@/lib/utils';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
-import { usePrimaryColor } from '@/store/useSettingsStore';
+import { usePrimaryColor, useSettingsStore } from '@/store/useSettingsStore';
+
+import { SpecialDaysToggle } from './SpecialDaysToggle';
 
 /** 일 → 월 → 연: 제목을 누를 때마다 한 단계 넓게 본다 */
 type CalendarView = 'day' | 'month' | 'year';
@@ -329,6 +332,15 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
   const days = Array.from({ length: 42 }, (_, i) => start.add(i, 'day'));
   const today = dayjs();
   const primary = usePrimaryColor();
+  const showSpecial = useSettingsStore((s) => s.specialDays);
+  // 이 달의 특별한 날 (설날·어버이날): 날짜 밑에 점, 달력 밑에 이름
+  const specials = showSpecial
+    ? specialDatesBetween(
+        first.format(DATE_FORMAT),
+        first.endOf('month').format(DATE_FORMAT)
+      )
+    : [];
+  const titleOf = new Map(specials.map((s) => [s.date, s.title]));
   const startKey = selected.format(DATE_FORMAT);
   // 하루만 골랐으면 그날 하나짜리 기간으로 본다 (같은 둥근 블록으로 그린다)
   const endKey = end ? end.format(DATE_FORMAT) : startKey;
@@ -348,6 +360,7 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
 
   return (
     <View className="gap-1">
+      <SpecialDaysToggle />
       <View className="flex-row">
         {WEEKDAYS.map((w, i) => (
           <Text
@@ -394,7 +407,12 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
                 <Pressable
                   key={d.format(DATE_FORMAT)}
                   accessibilityRole="button"
-                  accessibilityLabel={d.format('YYYY년 M월 D일')}
+                  accessibilityLabel={[
+                    d.format('YYYY년 M월 D일'),
+                    titleOf.get(key),
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
                   accessibilityState={{ selected: isSelected, disabled }}
                   disabled={disabled}
                   onPress={() => onSelect(d)}
@@ -420,6 +438,14 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
                     >
                       {d.date()}
                     </Text>
+                    {titleOf.has(key) ? (
+                      <View
+                        className={cn(
+                          'absolute bottom-1 h-1 w-1 rounded-full',
+                          isSelected ? 'bg-primary-foreground' : 'bg-primary'
+                        )}
+                      />
+                    ) : null}
                   </View>
                 </Pressable>
               );
@@ -427,6 +453,16 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
           </View>
         );
       })}
+      {/* 특별한 날이 없는 달에도 자리는 둬서 달을 넘길 때 높이가 안 바뀐다 */}
+      <Text
+        size={12}
+        numberOfLines={1}
+        className="text-center text-muted-foreground"
+      >
+        {specials
+          .map((s) => `${dayjs(s.date).date()}일 ${s.title}`)
+          .join(' · ') || ' '}
+      </Text>
     </View>
   );
 }
