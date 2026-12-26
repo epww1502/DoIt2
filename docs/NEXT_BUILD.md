@@ -63,7 +63,7 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
   update public.app_versions set min_version = '0.3.0', updated_at = now() where platform = 'ios';
   ```
 
-- `patches/expo-widgets+58.0.29.patch`: `npm install` 뒤에 저절로 적용된다(`postinstall`). expo-widgets 버전을 올리면
+- `patches/expo-widgets+58.0.35.patch`: `npm install` 뒤에 저절로 적용된다(`postinstall`). expo-widgets 버전을 올리면
   패치 파일 이름의 버전도 맞춰 다시 만들어야 한다 (`npx patch-package expo-widgets`).
 - 빌드 뒤: 0.3.0용 OTA를 한 번 내보낸다 (버전이 바뀌면 OTA는 새 빌드로만 간다).
 
@@ -107,7 +107,7 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 빌드를 준비하면서 만들고 맞춘다.
 
 - **라이브러리 버전 맞추기**: `npx expo install --fix`. 2026-12-26 기준 20개가 권장 버전보다 낮다 (Expo 58.0 → 58.1, `expo-router` 58.0 → 58.1, React Native 0.88.1 → 0.88.2 등).
-  `expo-widgets`를 올리면 `patches/expo-widgets+58.0.29.patch`를 새 버전에 맞춰 다시 만든다. `expo-router`가 올라가니 주요 화면을 한 번씩 눌러 본다.
+  `expo-widgets`를 올리면 `patches/expo-widgets+58.0.35.patch`를 새 버전에 맞춰 다시 만든다. `expo-router`가 올라가니 주요 화면을 한 번씩 눌러 본다.
 - **사진 여러 장 고르기**: 하나라도 못 불러오면 모두 빠지는 것 고치기 (아이폰 iCloud 사진에서 주로 생김). `expo-image-picker`의 `handleMultipleMedia`가 하나만 실패해도 선택 전체를 거절하므로 patch-package 패치로 실패한 것만 뺀다.
 - **기념일 새 위젯** ("함께한 지 987일"): 기념일(PR 31)이 먼저 나가 있어야 한다. 빌드 때 PR 31이 아직이면 위젯만 빼고 빌드한다.
 - **Sentry 빼기** (2026-12-26 결정): 90일 동안 잡은 것이 아이폰 네이티브 충돌 1건뿐이다. 화면 코드 오류는 앱 자체 오류 기록(`lib/errorReport.ts`)이 서버에 남긴다.
