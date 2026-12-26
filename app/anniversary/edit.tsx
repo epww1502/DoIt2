@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LunarDateSheet } from '@/components/anniversary/LunarDateSheet';
 import { PastRecordList } from '@/components/anniversary/PastRecordList';
 import { RuleField } from '@/components/anniversary/RuleField';
 import {
@@ -18,6 +19,7 @@ import {
   Chip,
   Icon,
   NavBar,
+  Segmented,
   Text,
   TextField,
 } from '@/components/atoms';
@@ -36,6 +38,7 @@ import {
   titleOf,
   upcomingDates,
 } from '@/lib/anniversary/dates';
+import { lunarLabel, toLunar } from '@/lib/anniversary/lunar';
 import { pastRecords } from '@/lib/anniversary/past';
 import {
   ANNIVERSARY_KINDS,
@@ -129,6 +132,9 @@ function AnniversaryForm({
     () => editing?.pinned ?? (kind === 'couple' && !pinnedOther)
   );
   const [picking, setPicking] = useState(false);
+  // 생일만 음력으로 챙길 수 있다. date는 늘 양력(실제 태어난 날)
+  const lunar = rules.some((r) => r.type === 'lunar');
+  const born = lunar ? toLunar(date) : null;
   const [saving, setSaving] = useState(false);
 
   const form = JSON.stringify({ title, date, rules, remind, pinned });
@@ -265,14 +271,36 @@ function AnniversaryForm({
 
           <View>
             <FieldLabel>{meta.dateLabel}</FieldLabel>
+            {kind === 'birthday' ? (
+              <View className="mb-2">
+                <Segmented
+                  options={[
+                    { value: 'solar', label: '양력' },
+                    { value: 'lunar', label: '음력' },
+                  ]}
+                  value={lunar ? 'lunar' : 'solar'}
+                  onChange={(v) =>
+                    setRules(
+                      v === 'lunar' ? [{ type: 'lunar' }] : [{ type: 'year' }]
+                    )
+                  }
+                />
+              </View>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${meta.dateLabel} 고르기, ${dayjs(date).format('YYYY년 M월 D일')}`}
+              accessibilityLabel={`${meta.dateLabel} 고르기, ${
+                born
+                  ? lunarLabel(born, true)
+                  : dayjs(date).format('YYYY년 M월 D일')
+              }`}
               onPress={() => setPicking(true)}
               className="h-12 flex-row items-center justify-between rounded-xl px-4 bg-accent active:opacity-70"
             >
               <Text weight="500" size={16}>
-                {dayjs(date).format('YYYY년 M월 D일 (dd)')}
+                {born
+                  ? lunarLabel(born, true)
+                  : dayjs(date).format('YYYY년 M월 D일 (dd)')}
               </Text>
               <Icon
                 as={CalendarDays}
@@ -280,17 +308,26 @@ function AnniversaryForm({
                 className="text-muted-foreground"
               />
             </Pressable>
+            {born ? (
+              <View className="mt-2">
+                <Text variant="muted" size={12}>
+                  {`양력으로는 ${dayjs(date).format('YYYY년 M월 D일')}. 해마다 날짜가 바뀌어요`}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
-          <View>
-            <FieldLabel>{kind === 'couple' ? '챙길 날' : '반복'}</FieldLabel>
-            <RuleField
-              kind={kind}
-              date={date}
-              value={rules}
-              onChange={setRules}
-            />
-          </View>
+          {lunar ? null : (
+            <View>
+              <FieldLabel>{kind === 'couple' ? '챙길 날' : '반복'}</FieldLabel>
+              <RuleField
+                kind={kind}
+                date={date}
+                value={rules}
+                onChange={setRules}
+              />
+            </View>
+          )}
 
           <View>
             <FieldLabel>다가오는 날</FieldLabel>
@@ -399,7 +436,7 @@ function AnniversaryForm({
         </BottomBar>
       </View>
       <DatePickerSheet
-        visible={picking}
+        visible={picking && !born}
         value={date}
         // 사귄 날과 태어난 날은 지난 날만
         maxDate={kind === 'couple' || kind === 'birthday' ? today : MAX_DATE}
@@ -409,6 +446,14 @@ function AnniversaryForm({
         }}
         onClose={() => setPicking(false)}
       />
+      {born ? (
+        <LunarDateSheet
+          visible={picking}
+          value={born}
+          onChange={setDate}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

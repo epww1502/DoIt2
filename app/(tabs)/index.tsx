@@ -65,6 +65,10 @@ import { BackupCard, useBackupNudge } from '@/components/space/BackupCard';
 import { InProgressSection } from '@/components/bucket/InProgressSection';
 import { UpcomingCard } from '@/components/bucket/UpcomingCard';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
+import { dday } from '@/lib/anniversary/dates';
+import { mixUpcoming, upcomingAnniversaries } from '@/lib/anniversary/upcoming';
+import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
+import { useThemeMode } from '@/contexts/ThemeModeContext';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import {
   SyncEmpty,
@@ -154,6 +158,7 @@ function SpaceList() {
   const refreshControl = usePullRefresh();
   const together = useTogether();
   const primary = usePrimaryColor();
+  const { colorScheme } = useThemeMode();
   const doneLabel = together ? '함께한 것' : '해낸 것';
   const items = useBucketStore((state) => state.items);
   // 공간 목록을 아직 못 받았으면 '없음' 대신 불러오는 중·다시 시도
@@ -474,10 +479,31 @@ function SpaceList() {
   const dismissBackupNudge = useSettingsStore((s) => s.dismissBackupNudge);
   // 목표 날짜가 잡힌 것들 (맨 위 한 줄, 누르면 날짜순 모아보기)
   const upcoming = useMemo(() => buildUpcoming(items, today), [items, today]);
-  const showUpcoming = upcoming.total > 0 && !selection.selecting;
   // 기념일: 맨 위에 두기로 한 것 한 줄, 그날에는 크게
   const anniversaries = useAnniversaries();
   const homeAnniversaries = pickHomeAnniversaries(anniversaries, today);
+  // 다가오는 일정 줄에도 기념일을 센다. 요약에는 위에 이미 보이는 기념일을 빼고 가장 가까운 것 하나
+  const upcomingAnniv = useMemo(
+    () =>
+      upcomingAnniversaries(
+        anniversaries.map((p) => p.item),
+        items,
+        today
+      ),
+    [anniversaries, items, today]
+  );
+  const upcomingTotal = useMemo(
+    () => mixUpcoming(upcoming, upcomingAnniv, today).total,
+    [upcoming, upcomingAnniv, today]
+  );
+  const onTop = new Set(
+    [homeAnniversaries.big, ...homeAnniversaries.lines].map((p) => p?.item.id)
+  );
+  // 위에 이미 보이는 것뿐이면 그거라도 (안 그러면 요약이 비어 버린다)
+  const nearAnniv =
+    upcomingAnniv.find((e) => !onTop.has(e.anniversary.id)) ??
+    (upcoming.next || upcoming.overdue.length ? undefined : upcomingAnniv[0]);
+  const showUpcoming = upcomingTotal > 0 && !selection.selecting;
   const showAnniversary =
     !selection.selecting &&
     (homeAnniversaries.big !== null || homeAnniversaries.lines.length > 0);
@@ -578,7 +604,23 @@ function SpaceList() {
       {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
       {showAwaiting ? <AwaitingReviews items={awaiting} className="" /> : null}
       {anniversaryCard}
-      {showUpcoming ? <UpcomingCard upcoming={upcoming} /> : null}
+      {showUpcoming ? (
+        <UpcomingCard
+          upcoming={upcoming}
+          total={upcomingTotal}
+          anniversary={
+            nearAnniv
+              ? {
+                  text: `${nearAnniv.label === nearAnniv.anniversary.title ? nearAnniv.label : `${nearAnniv.anniversary.title} ${nearAnniv.label}`} ${dday(nearAnniv.date, today)}`,
+                  color:
+                    ANNIVERSARY_STYLE[nearAnniv.anniversary.kind].ramp[
+                      colorScheme
+                    ].fg,
+                }
+              : null
+          }
+        />
+      ) : null}
       <InProgressSection items={inProgress} />
     </View>
   ) : undefined;

@@ -63,6 +63,8 @@ export type AppStep =
   | 'anniversary_idea_added'
   /** 기념일 자랑 카드를 저장·공유했다 (detail: save·share) */
   | 'anniversary_share'
+  /** 그날 축하 화면 (detail: shown·plan·share·close) */
+  | 'anniversary_celebrate'
   // ── 도움말: 무엇을 찾아봤는지 (많이 열린 질문이 곧 고칠 화면이다) ──
   /** 질문을 펼쳤다 (detail: 질문 id) */
   | 'faq_opened'

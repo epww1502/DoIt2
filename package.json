@@ -62,6 +62,7 @@
     "expo-updates": "~58.0.22",
     "expo-web-browser": "~58.1.0",
     "expo-widgets": "~58.0.29",
+    "korean-lunar-calendar": "^0.4.0",
     "lucide-react-native": "^1.61.0",
     "nativewind": "^4.2.7",
     "prettier-plugin-tailwindcss": "^0.7.4",

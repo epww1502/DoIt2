@@ -210,7 +210,7 @@ it('모르는 반복은 뺀다', () => {
   expect(
     parseRules([
       { type: 'year' },
-      { type: 'lunar' },
+      { type: 'solarTerm' },
       { type: 'month', day: 40 },
       { type: 'month', day: 3, nth: { week: 9, day: 1 } },
       { type: 'week', every: 1, days: [] },

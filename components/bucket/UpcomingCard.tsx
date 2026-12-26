@@ -11,16 +11,24 @@ import { goalDday } from './goalDday';
 export function UpcomingCard({
   upcoming,
   note,
+  total = upcoming.total,
+  anniversary = null,
 }: {
   upcoming: Upcoming;
   /** 가까운 일정 대신 보여줄 말 (전체 보기: 겹치는 날) */
   note?: string;
+  /** 기념일까지 센 수 (없으면 버킷리스트 일정 수) */
+  total?: number;
+  /** 같이 보여줄 가장 가까운 기념일 ('지우 생일 D-10')과 그 색 */
+  anniversary?: { text: string; color: string } | null;
 }) {
-  if (upcoming.total === 0) return null;
+  if (total === 0) return null;
   const { next, overdue } = upcoming;
   const detail = next
     ? `${next.title} · ${goalDday(next.goal!.date)}`
-    : `날짜가 지난 것 ${overdue.length}개`;
+    : anniversary || overdue.length === 0
+      ? ''
+      : `날짜가 지난 것 ${overdue.length}개`;
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,11 +39,16 @@ export function UpcomingCard({
       <Icon as={CalendarDays} size={18} className="text-primary" />
       <View className="flex-1 gap-0.5">
         <Text weight="700" size={15}>
-          다가오는 일정 · {upcoming.total}
+          다가오는 일정 · {total}
         </Text>
         <Text variant="muted" size={12} numberOfLines={1}>
           {note ?? detail}
-          {(note || next) && overdue.length > 0
+          {anniversary && !note ? (
+            <Text size={12} weight="600" style={{ color: anniversary.color }}>
+              {`${detail ? ' · ' : ''}${anniversary.text}`}
+            </Text>
+          ) : null}
+          {(note || next || anniversary) && overdue.length > 0
             ? ` · 지난 것 ${overdue.length}개`
             : ''}
         </Text>

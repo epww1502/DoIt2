@@ -6,6 +6,8 @@ import dayjs, { type Dayjs } from 'dayjs';
 
 import { DATE_FORMAT } from '@/lib/date';
 
+import { fromLunar, lunarLabel, toLunar } from './lunar';
+
 import {
   ANNIVERSARY_META,
   type Anniversary,
@@ -93,6 +95,18 @@ function ruleDates(
     }
     return out;
   }
+  if (rule.type === 'lunar') {
+    const born = toLunar(start);
+    if (!born) return out;
+    // 음력 한 해는 양력으로 다음 해 1~2월까지 걸치니 한 해 앞부터 본다
+    for (let y = Math.max(born.year, b.year() - 1); out.length < count; y++) {
+      const solar = fromLunar({ ...born, year: y });
+      // 바꿀 수 있는 해(2050년)를 넘으면 멈춘다
+      if (!solar) break;
+      add(dayjs(solar), y - born.year);
+    }
+    return out;
+  }
   if (rule.type === 'week') {
     if (rule.days.length === 0) return out;
     const every = Math.max(1, rule.every);
@@ -145,7 +159,7 @@ function collect(a: DateInfo, from: string, count: number): Occurrence[] {
   }
   const byDate = new Map<string, string[]>();
   // 달수는 다른 이름(3주년)이 없는 날에만 붙인다
-  const rank = { year: 0, days: 1, week: 2, month: 3 };
+  const rank = { year: 0, lunar: 0, days: 1, week: 2, month: 3 };
   for (const rule of [...a.rules].sort((x, y) => rank[x.type] - rank[y.type])) {
     for (const { date, index } of ruleDates(a.date, rule, from, count)) {
       const labels = byDate.get(date) ?? [];
@@ -169,6 +183,15 @@ export function nextOfEachRule(a: DateInfo, today: string) {
   return collect(a, today, 1);
 }
 
+/** 그날에 맞는 규칙과 몇 번째인지 (100일째면 days 규칙의 100) */
+export function rulesOn(a: DateInfo, day: string) {
+  return a.rules.flatMap((rule) =>
+    ruleDates(a.date, rule, day, 1)
+      .filter((hit) => hit.date === day)
+      .map(({ index }) => ({ rule, index }))
+  );
+}
+
 /** 오늘이 그날이면 그 이름, 아니면 null */
 export function todayLabel(a: DateInfo, today: string) {
   const next = upcomingDates(a, today, 1)[0];
@@ -184,6 +207,10 @@ export function ruleLabel(rule: AnniversaryRule, date: string) {
   switch (rule.type) {
     case 'days':
       return `${rule.n}일마다`;
+    case 'lunar': {
+      const born = toLunar(date);
+      return born ? `매년 ${lunarLabel(born)}` : '매년 음력';
+    }
     case 'year':
       return rule.nth
         ? `매년 ${d.format('M월')} ${nthLabel(rule.nth)}`
@@ -303,6 +330,7 @@ export function parseRules(value: unknown): AnniversaryRule[] {
       return [{ type: 'days', n: r.n }];
     }
     if (r.type === 'year') return [{ type: 'year', ...extra }];
+    if (r.type === 'lunar') return [{ type: 'lunar' }];
     if (r.type === 'month' && isInt(r.day, 1, 31)) {
       return [{ type: 'month', day: r.day, ...extra }];
     }

@@ -30,7 +30,10 @@ function hasOpenGoal(item: BucketItem, today: string) {
 }
 
 /** 이 항목이 들어갈 묶음: 오늘 / 이번 주(7일 안) / 달마다 */
-function groupOf(start: string, today: string): { key: string; label: string } {
+export function groupOf(
+  start: string,
+  today: string
+): { key: string; label: string } {
   // 기간이 이미 시작했으면 오늘로 본다
   if (start <= today) return { key: 'today', label: '오늘' };
   const now = dayjs(today);

@@ -23,7 +23,9 @@ export type AnniversaryRule =
   /** 달마다 day일 (31: 짧은 달에는 마지막 날). nth가 있으면 몇째 주 요일에 */
   | { type: 'month'; day: number; nth?: NthWeekday }
   /** every주마다 days 요일에. 시작한 날이 든 주부터 센다 */
-  | { type: 'week'; every: number; days: number[] };
+  | { type: 'week'; every: number; days: number[] }
+  /** 해마다 시작한 날의 음력 월·일에 (생일). date는 그날을 양력으로 바꾼 실제 날 */
+  | { type: 'lunar' };
 
 export type Anniversary = {
   id: string;

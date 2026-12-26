@@ -27,6 +27,7 @@ import { ReminderSync } from '@/components/sync/ReminderSync';
 import { SpaceSync } from '@/components/sync/SpaceSync';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
 import { ChristmasNotice } from '@/components/sync/ChristmasNotice';
+import { AnniversaryCelebration } from '@/components/sync/AnniversaryCelebration';
 import { PolicyNotice } from '@/components/sync/PolicyNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
 import { hexToRgbTriple } from '@/constants/palettes';
@@ -140,6 +141,8 @@ function RootLayoutInner() {
       <IconCleanupNotice />
       {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
       <ChristmasNotice />
+      {/* 화면 없이: 큰 기념일 날 처음 열면 축하 화면을 한 번 (다른 안내가 끝난 뒤) */}
+      <AnniversaryCelebration />
       <View className="flex-1 bg-background" style={themeVars}>
         {/* 오프라인 안내 띠: 화면 위를 차지해서 아래 화면을 밀어 내린다 */}
         <OfflineBanner />
@@ -192,6 +195,10 @@ function RootLayoutInner() {
               options={{ animation: 'slide_from_bottom' }}
             />
             <Stack.Screen name="anniversary/share" />
+            <Stack.Screen
+              name="anniversary/celebrate"
+              options={{ animation: 'fade', gestureEnabled: false }}
+            />
             <Stack.Screen name="space/index" />
             <Stack.Screen name="space/profile" />
             <Stack.Screen name="space/list" />

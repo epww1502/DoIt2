@@ -1,0 +1,120 @@
+/**
+ * 다가오는 일정에 기념일을 섞는다. 기념일마다 다음 한 번만, 가까운 것 몇 개만.
+ * 그날로 정해 둔 버킷리스트가 있으면 따로 보이지 않고 기념일 줄 밑에 붙는다.
+ */
+import dayjs from 'dayjs';
+
+import { groupOf, type Upcoming } from '@/lib/bucket/upcoming';
+import type { BucketItem } from '@/lib/bucket/types';
+import { DATE_FORMAT } from '@/lib/date';
+
+import { upcomingDates } from './dates';
+import type { Anniversary } from './types';
+
+/** 며칠 안에 오는 기념일만 */
+export const ANNIVERSARY_WINDOW_DAYS = 60;
+/** 다가오는 일정에 섞는 기념일 수 (정기 모임은 따로 가장 가까운 하나만 더한다) */
+export const MAX_UPCOMING_ANNIVERSARIES = 3;
+
+export type UpcomingAnniversary = {
+  anniversary: Anniversary;
+  date: string;
+  label: string;
+  /** 그날로 정해 둔 (아직 안 한) 버킷리스트 */
+  planned: BucketItem[];
+};
+
+/** 그날로 정해 둔 (아직 안 한) 항목. 기간으로 잡은 것은 그 자리에 그대로 둔다 */
+function plannedFor(item: BucketItem, day: string) {
+  return !!item.goal && !item.done && item.goal.date === day;
+}
+
+/** 자주 오는 정기 모임 (맨 위에 둔 것은 다른 기념일처럼 센다) */
+const minor = (a: Anniversary) => a.kind === 'meet' && !a.pinned;
+
+/** 가까운 기념일 몇 개 (기념일마다 다음 한 번) */
+export function upcomingAnniversaries(
+  anniversaries: Anniversary[],
+  items: BucketItem[],
+  today: string,
+  {
+    days = ANNIVERSARY_WINDOW_DAYS,
+    max = MAX_UPCOMING_ANNIVERSARIES,
+  }: { days?: number; max?: number } = {}
+): UpcomingAnniversary[] {
+  const last = dayjs(today).add(days, 'day').format(DATE_FORMAT);
+  const near = anniversaries
+    .flatMap((anniversary) => {
+      const next = upcomingDates(anniversary, today, 1)[0];
+      if (!next || next.date > last) return [];
+      return [
+        {
+          anniversary,
+          date: next.date,
+          label: next.label,
+          planned: items.filter((it) => plannedFor(it, next.date)),
+        },
+      ];
+    })
+    .sort(
+      (x, y) =>
+        x.date.localeCompare(y.date) ||
+        Number(y.anniversary.pinned) - Number(x.anniversary.pinned)
+    );
+  // 큰 날은 가까운 max개, 정기 모임은 매주 돌아와서 가장 가까운 하나만 (모임이 생일을 밀어내지 않게)
+  const big = near.filter((e) => !minor(e.anniversary)).slice(0, max);
+  const meet = near.find((e) => minor(e.anniversary));
+  return [...big, ...(meet ? [meet] : [])].sort((x, y) =>
+    x.date.localeCompare(y.date)
+  );
+}
+
+export type UpcomingRowEntry =
+  | { type: 'item'; item: BucketItem }
+  | { type: 'anniversary'; entry: UpcomingAnniversary };
+
+export type MixedGroup = {
+  key: string;
+  label: string;
+  rows: UpcomingRowEntry[];
+};
+
+/**
+ * 버킷리스트 묶음(오늘·7일 안·달마다)에 기념일을 날짜 자리에 끼워 넣는다.
+ * 기념일 날로 정해 둔 항목은 기념일 줄 밑으로 옮겨서 두 번 보이지 않게 한다
+ */
+export function mixUpcoming(
+  upcoming: Upcoming,
+  entries: UpcomingAnniversary[],
+  today: string
+): { groups: MixedGroup[]; total: number } {
+  const attached = new Set(entries.flatMap((e) => e.planned));
+  type Dated = { date: string; row: UpcomingRowEntry };
+  const dated: Dated[] = [];
+  for (const group of upcoming.groups) {
+    for (const item of group.items) {
+      if (attached.has(item)) continue;
+      dated.push({ date: item.goal!.date, row: { type: 'item', item } });
+    }
+  }
+  for (const entry of entries) {
+    dated.push({ date: entry.date, row: { type: 'anniversary', entry } });
+  }
+  // 같은 날이면 기념일을 먼저
+  dated.sort(
+    (x, y) =>
+      x.date.localeCompare(y.date) ||
+      Number(y.row.type === 'anniversary') -
+        Number(x.row.type === 'anniversary')
+  );
+
+  const groups: MixedGroup[] = [];
+  for (const { date, row } of dated) {
+    const { key, label } = groupOf(date, today);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.rows.push(row);
+    else groups.push({ key, label, rows: [row] });
+  }
+  const shown = dated.length + upcoming.overdue.length;
+  return { groups, total: shown };
+}

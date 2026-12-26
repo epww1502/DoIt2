@@ -30,6 +30,8 @@ function initialRule(type: RuleType, date: string): AnniversaryRule {
       return { type, day: d.date() };
     case 'week':
       return { type, every: 1, days: [d.day()] };
+    case 'lunar':
+      return { type };
   }
 }
 
