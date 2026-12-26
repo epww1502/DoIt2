@@ -5,7 +5,7 @@
  */
 import dayjs from 'dayjs';
 import { Check } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Text as RNText, View, type TextStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -426,7 +426,58 @@ function Cover({ report, people, spaceName, s, height, active, primary }: P) {
 
 /* ---------------- 2. 우리 역할 ---------------- */
 
-function Roles({ report, people, s, active, primary }: P) {
+/**
+ * 장 전체를 카드 높이에 맞춘다. 넘치면 사진·글자·막대를 모두 같은 비율로 줄인다.
+ * 처음에는 투명하게 그려 높이만 재고, 맞춘 뒤에 보이며 움직이기 시작한다 (깜빡이지 않게)
+ */
+function FitBox({
+  width,
+  height,
+  active,
+  children,
+}: {
+  width: number;
+  height: number;
+  active: boolean;
+  children: (active: boolean) => ReactNode;
+}) {
+  const [natural, setNatural] = useState<number | null>(null);
+  const k = natural ? Math.min(1, height / natural) : 1;
+  return (
+    <View style={{ flex: 1, overflow: 'hidden' }}>
+      <View
+        onLayout={(e) => {
+          const h = Math.ceil(e.nativeEvent.layout.height);
+          setNatural((prev) => (prev === h ? prev : h));
+        }}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width,
+          minHeight: height,
+          opacity: natural === null ? 0 : 1,
+          transform:
+            k < 1 && natural
+              ? [{ translateY: (-(1 - k) * natural) / 2 }, { scale: k }]
+              : undefined,
+        }}
+      >
+        {children(active && natural !== null)}
+      </View>
+    </View>
+  );
+}
+
+function Roles(props: P) {
+  return (
+    <FitBox width={props.width} height={props.height} active={props.active}>
+      {(on) => <RolesBody {...props} active={on} />}
+    </FitBox>
+  );
+}
+
+function RolesBody({ report, people, s, active, primary }: P) {
   const roles = report.roles!;
   const pair = roles.people.length === 2;
   const over = report.partner
@@ -434,7 +485,7 @@ function Roles({ report, people, s, active, primary }: P) {
     : `${people.length}명의 우리는`;
   const colorOf = (i: number) => (i === 0 ? primary : OTHER);
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flexGrow: 1 }}>
       <Head
         s={s}
         active={active}
@@ -443,15 +494,12 @@ function Roles({ report, people, s, active, primary }: P) {
         line={roles.line}
       />
       {pair ? (
-        // 화면이 작거나 글씨가 크면 사진이 줄어든다 (아래 막대·설명과 겹치지 않게)
         <View
           style={{
             flexDirection: 'row',
             gap: s(8),
             marginHorizontal: s(14),
             marginTop: s(16),
-            flexShrink: 1,
-            minHeight: 0,
           }}
         >
           {roles.people.map(({ person, role, photo }, i) => (
@@ -476,7 +524,7 @@ function Roles({ report, people, s, active, primary }: P) {
                 photo={photo}
                 tint={colorOf(i)}
                 radius={s(10)}
-                style={{ height: s(110), flexShrink: 1, minHeight: s(16) }}
+                style={{ height: s(110) }}
               />
               <View
                 style={{
@@ -603,7 +651,7 @@ function Roles({ report, people, s, active, primary }: P) {
           })}
         </View>
       ) : null}
-      {/* 맨 아래에 붙이되, 자리가 모자라면 막대 밑으로 밀려 내려간다 */}
+      {/* 맨 아래에 붙이되, 자리가 모자라면 막대 밑으로 이어진다 */}
       <Motion
         kind="fade"
         active={active}
