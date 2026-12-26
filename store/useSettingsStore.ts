@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { TitleFont } from '@/constants/fonts';
 import type { BucketSort } from '@/lib/bucket/search';
+import type { FeatureTip } from '@/lib/onboarding';
 import {
   DEFAULT_PALETTE,
   paletteHex,
@@ -108,6 +109,11 @@ type SettingsState = {
   /** 주말 추천 알림을 받을지 물은 안내에 답했거나 닫았는지 */
   weekendTipDismissed: boolean;
   dismissWeekendTip: () => void;
+  /** 기능 안내(위젯·공유로 담기 등): 닫은 것들과, 마지막으로 띄운 것과 그날 (lib/onboarding.ts nextFeatureTip) */
+  featureTipsSeen: string[];
+  lastFeatureTip: { tip: FeatureTip; day: string } | null;
+  showFeatureTip: (tip: FeatureTip, day: string) => void;
+  dismissFeatureTip: (tip: FeatureTip) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -168,6 +174,15 @@ export const useSettingsStore = create<SettingsState>()(
       dismissRecordTip: () => set({ recordTipDismissed: true }),
       weekendTipDismissed: false,
       dismissWeekendTip: () => set({ weekendTipDismissed: true }),
+      featureTipsSeen: [],
+      lastFeatureTip: null,
+      showFeatureTip: (tip, day) => set({ lastFeatureTip: { tip, day } }),
+      dismissFeatureTip: (tip) =>
+        set((state) => ({
+          featureTipsSeen: state.featureTipsSeen.includes(tip)
+            ? state.featureTipsSeen
+            : [...state.featureTipsSeen, tip],
+        })),
       setSpaceTipPending: (spaceTipPending) => set({ spaceTipPending }),
       homeCardsHidden: [],
       hideHomeCard: (key) =>
@@ -224,6 +239,8 @@ export const useSettingsStore = create<SettingsState>()(
         pickTipDismissed: state.pickTipDismissed,
         recordTipDismissed: state.recordTipDismissed,
         weekendTipDismissed: state.weekendTipDismissed,
+        featureTipsSeen: state.featureTipsSeen,
+        lastFeatureTip: state.lastFeatureTip,
         reviewAsked: state.reviewAsked,
       }),
     }

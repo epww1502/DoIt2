@@ -273,15 +273,18 @@ describe('계절 모음', () => {
   const keys = (text: string) =>
     seasonPicks([], kst(text)).map((s) => s.collection.key);
 
-  it('한국 날짜로 12월 1~25일은 크리스마스, 15~31일은 연말·새해, 그 뒤에는 사라진다', () => {
+  it('한국 날짜로 12월 1~25일은 크리스마스, 15~31일은 연말·새해, 12월 29일~1월 3일은 새해, 그 뒤에는 사라진다', () => {
     expect(keys('2026-11-30T23:59:59')).toEqual([]);
     expect(keys('2026-12-01T00:00:00')).toEqual(['xmas']);
     expect(keys('2026-12-14T23:59:59')).toEqual(['xmas']);
     expect(keys('2026-12-19T12:00:00')).toEqual(['xmas', 'yearend']);
     expect(keys('2026-12-25T23:59:59')).toEqual(['xmas', 'yearend']);
     expect(keys('2026-12-26T00:00:00')).toEqual(['yearend']);
-    expect(keys('2026-12-31T23:59:59')).toEqual(['yearend']);
-    expect(keys('2027-01-01T00:00:00')).toEqual([]);
+    expect(keys('2026-12-29T00:00:00')).toEqual(['newyear', 'yearend']);
+    expect(keys('2026-12-31T23:59:59')).toEqual(['newyear', 'yearend']);
+    expect(keys('2027-01-01T00:00:00')).toEqual(['newyear']);
+    expect(keys('2027-01-03T23:59:59')).toEqual(['newyear']);
+    expect(keys('2027-01-04T00:00:00')).toEqual([]);
   });
 
   it('모음마다 고를 게 충분하고, 그 때에 맞는 것만 있으며, 서로 겹치지 않는다', () => {

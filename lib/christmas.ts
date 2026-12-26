@@ -1,5 +1,5 @@
 /**
- * The Christmas dressing: when it is on, when the opening notice may show, and the small celebration.
+ * The Christmas dressing: when it is on, when the opening notices (Christmas, new year) may show, and the small celebration.
  * Everything here goes by the Korean date and turns itself off after December 25.
  */
 import { create } from 'zustand';
@@ -22,9 +22,59 @@ export const christmasNoticeKey = (now: Date) =>
 
 /** Whether the opening notice is still to be shown: inside its dates and never closed on this phone */
 export function christmasNoticeDue(now: Date, closed: string[]) {
+  return seasonNoticeDue(now, closed)?.key === 'xmas';
+}
+
+/** A notice shown once when the app opens, for a season collection (see SEASON_COLLECTIONS) */
+export type SeasonNotice = {
+  key: 'xmas' | 'newyear';
+  /** The collection it opens. It shows only while that collection has something left */
+  collection: string;
+  from: [number, number];
+  to: [number, number];
+  title: string;
+  body: string;
+  /** Snow and Christmas art on the dialog */
+  christmas: boolean;
+};
+
+export const SEASON_NOTICES: SeasonNotice[] = [
+  {
+    key: 'xmas',
+    collection: 'xmas',
+    from: NOTICE_FROM,
+    to: XMAS_TO,
+    title: '이번 크리스마스, 뭐 할지 정했어요?',
+    body: '혼자여도, 함께여도 좋은\n크리스마스 추천을 모아 뒀어요.',
+    christmas: true,
+  },
+  {
+    key: 'newyear',
+    collection: 'newyear',
+    from: [12, 29],
+    to: [1, 1],
+    title: '새해 첫날, 뭐 할지 정했어요?',
+    body: '해돋이부터 떡국까지\n새해에 하기 좋은 것을 모아 뒀어요.',
+    christmas: false,
+  },
+];
+
+/** Key kept on the phone once a notice was closed or tapped. A season over the new year counts as the year it starts */
+export function seasonNoticeKey(notice: SeasonNotice, now: Date) {
+  if (notice.key === 'xmas') return christmasNoticeKey(now);
+  const { year, month } = koreanDay(now);
+  return `${notice.key}-notice:${month < notice.from[0] ? year - 1 : year}`;
+}
+
+/** The notice to show today, if any: inside its dates and never closed on this phone */
+export function seasonNoticeDue(now: Date, closed: string[]) {
+  const today = koreanDay(now);
   return (
-    inDayWindow(koreanDay(now), NOTICE_FROM, XMAS_TO) &&
-    !closed.includes(christmasNoticeKey(now))
+    SEASON_NOTICES.find(
+      (n) =>
+        inDayWindow(today, n.from, n.to) &&
+        !closed.includes(seasonNoticeKey(n, now))
+    ) ?? null
   );
 }
 

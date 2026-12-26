@@ -22,6 +22,7 @@ import {
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  Platform,
   Pressable,
   ScrollView,
   SectionList,
@@ -78,7 +79,7 @@ import { YearReportBanner } from '@/components/bucket/YearReportBanner';
 import { HomeTipCard } from '@/components/bucket/HomeTipCard';
 import { InviteCard } from '@/components/space/InviteCard';
 import { useWeekendAsk } from '@/hooks/useWeekendAsk';
-import { homeTip } from '@/lib/onboarding';
+import { homeTip, nextFeatureTip, type FeatureTip } from '@/lib/onboarding';
 import { trackStep } from '@/lib/steps';
 import {
   askStoreReview,
@@ -271,6 +272,18 @@ function SpaceList() {
   const recordTipDismissed = useSettingsStore((s) => s.recordTipDismissed);
   const guided = useSettingsStore((s) => s.guided);
   const weekendAsk = useWeekendAsk();
+  // 0.3.0 기능(위젯·공유로 담기·꾹 누르기·캘린더) 안내. 웹에는 없는 기능이라 앱에서만
+  const featureTipsSeen = useSettingsStore((s) => s.featureTipsSeen);
+  const lastFeatureTip = useSettingsStore((s) => s.lastFeatureTip);
+  const featureTip =
+    Platform.OS === 'web'
+      ? null
+      : nextFeatureTip({
+          seen: featureTipsSeen,
+          last: lastFeatureTip,
+          today: todayKey(),
+          hasGoal: todo.some((it) => !!it.goal),
+        });
   const tip = homeTip({
     guided,
     todoCount: todo.length,
@@ -279,7 +292,16 @@ function SpaceList() {
     pickTipDismissed,
     recordTipDismissed,
     weekendAsk,
+    featureTip,
   });
+  // 기능 안내가 처음 보인 날을 적어 둔다 (닫은 뒤 다음 것까지 며칠 쉰다)
+  useEffect(() => {
+    const shown = tip as FeatureTip;
+    if (!featureTip || tip !== featureTip) return;
+    if (lastFeatureTip?.tip === shown) return;
+    useSettingsStore.getState().showFeatureTip(shown, todayKey());
+    trackStep('tip_tapped', `${shown}_shown`);
+  }, [tip, featureTip, lastFeatureTip]);
   // 이 폰에서 방금 새 기록을 남겼을 때만 센다. 기록 수가 늘어난 것만 보면 앱을 켜서 목록을 불러올 때,
   // 서버에서 받을 때, 공간을 바꿀 때도 늘어난 것으로 보인다 (그래서 켤 때마다 다시 세고 다시 물었다)
   const reviewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
