@@ -9,6 +9,7 @@ import {
   memoryProps,
   nextProps,
   pickProps,
+  togetherProps,
   widgetDays,
 } from '@/lib/widgets/data';
 import {
@@ -70,6 +71,12 @@ export function WidgetSync() {
               props: ddayProps(items, day, anniversaries),
             }))
           );
+          ios.togetherWidget.updateTimeline(
+            days.map((day) => ({
+              date: at(day),
+              props: togetherProps(day, anniversaries),
+            }))
+          );
           ios.nextWidget.updateSnapshot(nextProps(items, today, anniversaries));
         } else {
           const android =
@@ -84,6 +91,11 @@ export function WidgetSync() {
           android.ddayWidget.updateSnapshot({
             days: Object.fromEntries(
               days.map((day) => [day, ddayProps(items, day, anniversaries)])
+            ),
+          });
+          android.togetherWidget.updateSnapshot({
+            days: Object.fromEntries(
+              days.map((day) => [day, togetherProps(day, anniversaries)])
             ),
           });
           android.nextWidget.updateSnapshot(

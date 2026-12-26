@@ -252,6 +252,24 @@
               }
             },
             {
+              "name": "DoItTogether",
+              "displayName": "함께한 날",
+              "description": "사귄 날부터 며칠째인지, 다음 기념일은 언제인지 보여줘요",
+              "supportedFamilies": ["systemSmall"],
+              "ios": {
+                "supportedFamilies": ["systemSmall"],
+                "initialLayout": "./widgets/ios.tsx"
+              },
+              "android": {
+                "minWidth": 110,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./widgets/android.tsx"
+              }
+            },
+            {
               "name": "DoItNext",
               "displayName": "다음에 할 것",
               "description": "아직 안 한 것을 보여주고, 누르면 그 항목으로 가요",

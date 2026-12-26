@@ -5,6 +5,7 @@
  */
 import dayjs from 'dayjs';
 
+import { dayCount, headlineChip } from '@/lib/anniversary/dates';
 import { upcomingAnniversaries } from '@/lib/anniversary/upcoming';
 import type { Anniversary, AnniversaryKind } from '@/lib/anniversary/types';
 import { memoryLabel, pickMemory } from '@/lib/bucket/memory';
@@ -39,6 +40,18 @@ export type DdayProps = {
   title: string;
   /** '11월 29일 (일)' */
   date: string;
+  url: string;
+};
+
+export type TogetherProps = {
+  /** '함께한 지' · '결혼한 지'. 사귄 날·결혼한 날이 없으면 빈 글자 */
+  above: string;
+  /** '987' */
+  count: string;
+  /** 기념일 이름 ('우리 사귄 날') */
+  title: string;
+  /** 다음 큰 날: '1000일 D-13' */
+  next: string;
   url: string;
 };
 
@@ -126,6 +139,32 @@ export function ddayProps(
     title: short(next.title),
     date: dayjs(start).format('M월 D일'),
     url: itemUrl(next.id),
+  };
+}
+
+/**
+ * 함께한 지 며칠 (새 위젯, 0.3.1부터). 맨 위에 둔 사귄 날·결혼한 날 → 사귄 날 → 결혼한 날 순으로 하나.
+ * 아직 오지 않은 날은 세지 않는다
+ */
+export function togetherProps(
+  today: string,
+  anniversaries: WidgetAnniversaries = NO_ANNIVERSARIES
+): TogetherProps {
+  const counted = anniversaries.list.filter(
+    (a) => (a.kind === 'couple' || a.kind === 'wedding') && a.date <= today
+  );
+  const rank = (a: Anniversary) =>
+    (a.pinned ? 0 : 2) + (a.kind === 'couple' ? 0 : 1);
+  const a = [...counted].sort((x, y) => rank(x) - rank(y))[0];
+  if (!a) {
+    return { above: '', count: '', title: '', next: '', url: HOME_URL };
+  }
+  return {
+    above: a.kind === 'couple' ? '함께한 지' : '결혼한 지',
+    count: String(dayCount(a.date, today)),
+    title: short(a.title),
+    next: headlineChip(a, today),
+    url: anniversaryUrl(a.id, anniversaries.space),
   };
 }
 

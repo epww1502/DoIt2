@@ -4,6 +4,7 @@ import {
   memoryProps,
   nextProps,
   pickProps,
+  togetherProps,
   widgetDays,
 } from '@/lib/widgets/data';
 
@@ -175,5 +176,45 @@ describe('위젯의 기념일', () => {
     expect(
       nextProps([item('x')], '2026-11-01', anns([birthday])).items
     ).toHaveLength(1);
+  });
+});
+
+describe('함께한 지 위젯', () => {
+  const couple = {
+    id: 'c',
+    kind: 'couple',
+    title: '우리 사귄 날',
+    date: '2024-12-27',
+    rules: [{ type: 'days', every: 100 }, { type: 'year' }],
+    remind: [],
+    pinned: false,
+    createdAt: '2026-01-01T00:00:00Z',
+  } as const;
+  const wedding = {
+    ...couple,
+    id: 'w',
+    kind: 'wedding',
+    title: '결혼한 날',
+    pinned: true,
+  } as const;
+  const anns = (list: unknown[]) => ({ list: list as never[], space: 'local' });
+
+  it('사귄 날부터 센 날 수와 다음 큰 날', () => {
+    expect(togetherProps('2026-12-27', anns([couple]))).toEqual({
+      above: '함께한 지',
+      count: '731',
+      title: '우리 사귄 날',
+      next: expect.stringContaining('D-'),
+      url: 'doit2://anniversary/edit?id=c&space=local&from=widget',
+    });
+  });
+
+  it('맨 위에 둔 것이 먼저, 없으면 빈 값', () => {
+    expect(togetherProps('2026-12-27', anns([couple, wedding])).above).toBe(
+      '결혼한 지'
+    );
+    expect(togetherProps('2026-12-27', anns([])).above).toBe('');
+    // 아직 오지 않은 날은 세지 않는다
+    expect(togetherProps('2024-12-01', anns([couple])).above).toBe('');
   });
 });
