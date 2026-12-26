@@ -1,5 +1,6 @@
 import {
   Cake,
+  CalendarHeart,
   Gem,
   Heart,
   Pencil,
@@ -11,12 +12,13 @@ import {
 import {
   AMBER,
   BLUE,
+  CORAL,
   PINK,
   PURPLE,
   TEAL,
   type Ramp,
 } from '@/constants/categoryTint';
-import type { AnniversaryKind } from '@/lib/anniversary/types';
+import type { Anniversary, AnniversaryKind } from '@/lib/anniversary/types';
 
 const GRAY: Ramp = {
   light: { bg: '#E8EDF2', border: '#B6C0CC', fg: '#4B5563' },
@@ -35,3 +37,11 @@ export const ANNIVERSARY_STYLE: Record<
   meet: { icon: Users, ramp: TEAL },
   custom: { icon: Pencil, ramp: GRAY },
 };
+
+/** 해마다 오는 날(설날·어버이날)은 직접 넣은 기념일과 구분되게 */
+const YEARLY_STYLE = { icon: CalendarHeart, ramp: CORAL };
+
+/** 기념일 하나의 아이콘과 색 */
+export function anniversaryStyle(a: Anniversary) {
+  return a.yearly ? YEARLY_STYLE : ANNIVERSARY_STYLE[a.kind];
+}

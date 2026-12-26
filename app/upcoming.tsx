@@ -33,9 +33,12 @@ import type { BucketItem } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
 import { weatherIcon } from '@/constants/weatherIcon';
-import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
+import {
+  ANNIVERSARY_STYLE,
+  anniversaryStyle,
+} from '@/constants/anniversaryStyle';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
-import { useAnniversaries } from '@/hooks/useAnniversaries';
+import { useAnniversaries, useWithYearlyDays } from '@/hooks/useAnniversaries';
 import { dday } from '@/lib/anniversary/dates';
 import { lunarLabel, toLunar } from '@/lib/anniversary/lunar';
 import type { Anniversary } from '@/lib/anniversary/types';
@@ -80,7 +83,9 @@ function SpaceUpcoming() {
   );
   const anniversaries = useAnniversaries();
   const own = useMemo(() => anniversaries.map((p) => p.item), [anniversaries]);
-  return <UpcomingList placed={placed} anniversaries={own} />;
+  // 해마다 오는 날(설날·어버이날)도 같이. 전체 보기에서는 공간마다 따로라 섞지 않는다
+  const withYearly = useWithYearlyDays(own);
+  return <UpcomingList placed={placed} anniversaries={withYearly} />;
 }
 
 function AllUpcoming() {
@@ -355,7 +360,7 @@ function AnniversaryRow({
 }) {
   const spaceId = useBucketStore((s) => s.spaceId);
   const { colorScheme } = useThemeMode();
-  const { icon, ramp } = ANNIVERSARY_STYLE[a.kind];
+  const { icon, ramp } = anniversaryStyle(a);
   const tint = ramp[colorScheme];
   const day = dayjs(date);
   const when = day.format(
@@ -374,10 +379,18 @@ function AnniversaryRow({
         accessibilityRole="button"
         accessibilityLabel={`${name}, ${when}, ${dday(date, today)}`}
         onPress={() =>
-          router.push({
-            pathname: '/anniversary/edit',
-            params: { id: a.id, space: spaceId ?? LOCAL_KEY },
-          })
+          // 해마다 오는 날은 고칠 게 없어서 '이날 뭐 할까요?'로
+          router.push(
+            a.yearly
+              ? {
+                  pathname: '/anniversary/plan',
+                  params: { day: date, id: a.id, space: spaceId ?? LOCAL_KEY },
+                }
+              : {
+                  pathname: '/anniversary/edit',
+                  params: { id: a.id, space: spaceId ?? LOCAL_KEY },
+                }
+          )
         }
         className="flex-row items-center gap-3 active:opacity-80"
       >

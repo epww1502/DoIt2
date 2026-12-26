@@ -40,6 +40,8 @@ export type Anniversary = {
   /** 목록 맨 위에 보이기 (공간마다 하나) */
   pinned: boolean;
   createdAt: string;
+  /** 해마다 오는 날 (설날·어버이날). 앱이 만든 것이라 고치거나 지울 수 없다 */
+  yearly?: boolean;
 };
 
 export type AnniversaryInput = Omit<Anniversary, 'id' | 'createdAt'>;

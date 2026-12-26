@@ -180,6 +180,105 @@ const IDEAS: Record<AnniversaryKind, Idea[]> = {
   custom: [LETTER, CAKE, PHOTO, DINNER],
 };
 
+/** 해마다 오는 날(yearly.ts)마다 어울리는 것. '기념일 케이크'처럼 엉뚱한 것이 나오지 않게 */
+const YEARLY_IDEAS: Record<string, Idea[]> = {
+  'yearly:seollal': [
+    ['가족과 만두 빚기', 'cook', 'indoor', ['속 재료 사기', '같이 빚기']],
+    ['윷놀이 한판 하기', 'hobby', 'indoor', ['윷 챙기기', '벌칙 정하기']],
+    [
+      '한복 입고 사진 찍기',
+      'memory',
+      'outdoor',
+      ['한복 빌리기', '장소 정하기'],
+    ],
+  ],
+  'yearly:valentine': [
+    ['초콜릿 직접 만들기', 'cook', 'indoor', ['재료 사기', '포장하기']],
+    LETTER,
+    DINNER,
+  ],
+  'yearly:whiteday': [
+    [
+      '사탕 꾸러미 만들어 주기',
+      'event',
+      'indoor',
+      ['좋아하는 사탕 고르기', '포장하기'],
+    ],
+    LETTER,
+    DINNER,
+  ],
+  'yearly:children': [
+    [
+      '놀이공원 가기',
+      'activity',
+      'outdoor',
+      ['표 예매하기', '타고 싶은 것 정하기'],
+    ],
+    [
+      '돗자리 펴고 소풍 가기',
+      'activity',
+      'outdoor',
+      ['도시락 싸기', '장소 정하기'],
+    ],
+    [
+      '어릴 때 하던 놀이 다시 하기',
+      'hobby',
+      'indoor',
+      ['놀이 고르기', '준비물 챙기기'],
+    ],
+  ],
+  'yearly:parents': [
+    [
+      '부모님께 손편지 쓰기',
+      'event',
+      'indoor',
+      ['편지지 고르기', '카네이션 준비하기'],
+    ],
+    [
+      '부모님과 식사하기',
+      'food',
+      'indoor',
+      ['좋아하시는 곳 고르기', '예약하기'],
+    ],
+    [
+      '부모님과 사진 찍기',
+      'memory',
+      'indoor',
+      ['사진관 예약하기', '옷 맞춰 입기'],
+    ],
+  ],
+  'yearly:chuseok': [
+    ['송편 빚기', 'cook', 'indoor', ['재료 사기', '같이 빚기']],
+    [
+      '보름달 보며 소원 빌기',
+      'memory',
+      'outdoor',
+      ['달 뜨는 시각 보기', '볼 곳 정하기'],
+    ],
+    ['가족사진 찍기', 'memory', 'indoor', ['옷 맞춰 입기', '삼각대 챙기기']],
+  ],
+  'yearly:pepero': [
+    ['빼빼로 직접 만들기', 'cook', 'indoor', ['재료 사기', '포장하기']],
+    LETTER,
+    DINNER,
+  ],
+  'yearly:christmas': [
+    [
+      '트리 같이 꾸미기',
+      'event',
+      'indoor',
+      ['장식 고르기', '불 켜고 사진 찍기'],
+    ],
+    [
+      '크리스마스 케이크 만들기',
+      'cook',
+      'indoor',
+      ['도안 정하기', '재료 사기'],
+    ],
+    ['선물 교환하기', 'event', 'indoor', ['금액 정하기', '몰래 포장하기']],
+  ],
+};
+
 /** 계절·행사 추천을 고를 때 넣는 말 (templates.ts가 알아듣는 말) */
 const REQUEST: Record<AnniversaryKind, string> = {
   couple: '특별한 데이트',
@@ -223,6 +322,8 @@ function shuffle<T>(list: T[], random: () => number) {
 
 export type IdeaOptions = {
   kind: AnniversaryKind;
+  /** 기념일 id. 해마다 오는 날이면 그날에 맞춘 것을 쓴다 */
+  id?: string;
   /** 그날 (YYYY-MM-DD). 그날의 계절·행사로 추천을 고른다 */
   day: string;
   /** 이미 담은 것의 이름: 다시 권하지 않는다 */
@@ -238,6 +339,7 @@ export type IdeaOptions = {
  */
 export function anniversaryIdeas({
   kind,
+  id,
   day,
   existing,
   together,
@@ -252,7 +354,8 @@ export function anniversaryIdeas({
     out.push(s);
   };
   const own = Math.min(3, count);
-  for (const idea of shuffle(IDEAS[kind], random).slice(0, own)) {
+  const ideas = (id && YEARLY_IDEAS[id]) || IDEAS[kind];
+  for (const idea of shuffle(ideas, random).slice(0, own)) {
     add(toSuggestion(idea));
   }
   const [y, m, d] = day.split('-').map(Number);
@@ -266,6 +369,6 @@ export function anniversaryIdeas({
   }).items;
   for (const s of seasonal) add(s);
   // 계절 추천이 모자라면 종류에 맞춘 것으로 채운다
-  for (const idea of shuffle(IDEAS[kind], random)) add(toSuggestion(idea));
+  for (const idea of shuffle(ideas, random)) add(toSuggestion(idea));
   return out;
 }

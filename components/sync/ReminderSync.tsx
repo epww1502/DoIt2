@@ -6,6 +6,7 @@ import {
   planReminders,
   type ReminderSource,
 } from '@/lib/reminders';
+import { hasCoupleDay, yearlyDays } from '@/lib/anniversary/yearly';
 import { useAnniversaryStore } from '@/store/useAnniversaryStore';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
 import { useLocalInboxStore } from '@/store/useLocalInboxStore';
@@ -48,6 +49,16 @@ function collectSources(): ReminderSource[] {
       anniversaries: bySpace[key],
     });
   }
+  // 해마다 오는 날(설날·어버이날)은 공간과 상관없이 한 번만. 연인 기념일이 어디든 있으면 발렌타인데이 같은 날도
+  if (useSettingsStore.getState().yearlyDays) {
+    const all = Object.values(bySpace).flat();
+    sources.push({
+      spaceId: null,
+      title: 'DoIt2',
+      items: [],
+      anniversaries: yearlyDays({ couple: hasCoupleDay(all) }),
+    });
+  }
   return sources;
 }
 
@@ -74,6 +85,7 @@ export function ReminderSync() {
   const spaces = useSpaceStore((s) => s.spaces);
   const anniversaries = useAnniversaryStore((s) => s.bySpace);
   const weekend = useSettingsStore((s) => s.weekendReminder);
+  const yearly = useSettingsStore((s) => s.yearlyDays);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -87,7 +99,7 @@ export function ReminderSync() {
       sub.remove();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [items, cache, spaces, anniversaries, weekend]);
+  }, [items, cache, spaces, anniversaries, weekend, yearly]);
 
   return null;
 }

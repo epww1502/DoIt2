@@ -181,6 +181,8 @@ export default function SettingsScreen() {
             <PushGroupRows />
             <Separator />
             <WeekendToggleRow />
+            <Separator />
+            <YearlyDaysToggleRow />
           </CardContent>
         </Card>
 
@@ -544,6 +546,20 @@ function PushGroupRows() {
         onClose={() => setSheetOpen(false)}
       />
     </>
+  );
+}
+
+/** 설날·어버이날처럼 해마다 오는 날을 다가오는 일정에 보이고 일주일 전에 알리기 */
+function YearlyDaysToggleRow() {
+  const on = useSettingsStore((s) => s.yearlyDays);
+  const setOn = useSettingsStore((s) => s.setYearlyDays);
+  return (
+    <ToggleRow
+      title="해마다 오는 날 챙기기"
+      description="설날·어버이날·추석·크리스마스를 다가오는 일정에 보여 주고 일주일 전에 알려줘요"
+      value={on}
+      onChange={setOn}
+    />
   );
 }
 
