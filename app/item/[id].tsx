@@ -59,6 +59,7 @@ import {
   SETTING_META,
 } from '@/lib/bucket/types';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
+import { askDecideDate } from '@/lib/bucket/decideDate';
 import { openDateSheet } from '@/lib/bucket/wantAsk';
 import { openMapTarget } from '@/lib/openPlace';
 import { todayKey } from '@/lib/date';
@@ -69,7 +70,12 @@ import { useBucketItem, useBucketStore } from '@/store/useBucketStore';
 export default function BucketDetailScreen() {
   const refreshControl = usePullRefresh();
   const together = useTogether();
-  const { id, pick } = useLocalSearchParams<{ id: string; pick?: string }>();
+  const { id, pick, decide } = useLocalSearchParams<{
+    id: string;
+    pick?: string;
+    /** '모두 되는 날이 생겼어요' 알림을 눌렀으면 그 날 (YYYY-MM-DD) */
+    decide?: string;
+  }>();
   const item = useBucketItem(id);
   const removeItems = useBucketStore((state) => state.removeItems);
   const clearDone = useBucketStore((state) => state.clearDone);
@@ -109,6 +115,15 @@ export default function BucketDetailScreen() {
     pickHandled.current = true;
     if (canPick) openDateSheet({ spaceId, itemId: id, title });
   }, [pick, title, spaceId, canPick, id]);
+
+  // '모두 되는 날' 알림을 눌러 들어왔으면 그 날로 정할지 바로 묻는다 (지난 날이거나 이미 정했으면 말고)
+  const decideHandled = useRef(false);
+  useEffect(() => {
+    if (!decide || !item || decideHandled.current) return;
+    decideHandled.current = true;
+    if (canPick && decide >= todayKey())
+      askDecideDate({ item, from: decide, clearVotes: dateVotes.clear });
+  }, [decide, item, canPick, dateVotes.clear]);
 
   if (!item) {
     return (

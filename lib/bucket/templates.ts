@@ -569,8 +569,13 @@ export function pickTemplates(options: PickOptions): PickResult {
   const shownHere = new Set(shown.map(sameText));
   const shownLately = new Set(recent.map(sameText));
 
+  // 날짜가 있는 행사(크리스마스, 첫눈, 밸런타인 등)는 그 기간이 지나면 빼 둔다. 직접 찾으면 그때는 보여 준다
+  const asked = new Set(wishes.flatMap((w) => [...w.occasions]));
+  const inSeason = (t: Template) =>
+    t.occasions.length === 0 ||
+    t.occasions.some((o) => occasions.has(o) || asked.has(o));
   const scored = getTemplates()
-    .filter((t) => !saved.has(sameText(t.title)))
+    .filter((t) => inSeason(t) && !saved.has(sameText(t.title)))
     .map((t) => {
       let score = 0;
       // Season: this month fits best, next month counts as coming up
@@ -626,7 +631,7 @@ export function pickTemplates(options: PickOptions): PickResult {
   if (picked.length === 0) {
     picked.push(
       ...getTemplates()
-        .slice()
+        .filter(inSeason)
         .sort(() => random() - 0.5)
         .slice(0, count)
         .map((t) => ({ t, score: 0, asked: 0 }))

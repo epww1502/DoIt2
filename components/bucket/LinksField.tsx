@@ -5,7 +5,7 @@ import { Text } from '@/components/atoms';
 import { FieldLabel } from '@/components/bucket/FieldLabel';
 import { LinkCard } from '@/components/bucket/LinkCard';
 import { colors } from '@/constants/colors';
-import { FONT_WEIGHTS } from '@/constants/fonts';
+import { fontStyle } from '@/constants/fonts';
 import { normalizeUrl } from '@/lib/bucket/link';
 import { MAX_LINKS, type ItemLink } from '@/lib/bucket/types';
 import { showAlert } from '@/lib/dialog';
@@ -96,7 +96,7 @@ export function LinksField({
               onFocus={onFocus}
               className="flex-1 text-foreground"
               style={{
-                fontFamily: FONT_WEIGHTS['500'],
+                ...fontStyle('500'),
                 fontSize: 15,
                 paddingVertical: 0,
               }}

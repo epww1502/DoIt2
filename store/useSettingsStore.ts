@@ -26,6 +26,9 @@ type SettingsState = {
   /** 제목·버튼·칩 글씨체 (바꾸면 앱을 다시 불러와야 적용된다) */
   titleFont: TitleFont;
   setTitleFont: (value: TitleFont) => void;
+  /** 고른 글씨체를 날짜·설명 같은 보통 글씨에도 쓴다 (끄면 제목·버튼만) */
+  fontEverywhere: boolean;
+  setFontEverywhere: (value: boolean) => void;
   /** 앱 테마색 (버튼·칩·탭 아이콘 등) */
   palette: PaletteKey;
   setPalette: (value: PaletteKey) => void;
@@ -116,6 +119,8 @@ export const useSettingsStore = create<SettingsState>()(
       setWeatherScene: (weatherScene) => set({ weatherScene }),
       titleFont: 'jua',
       setTitleFont: (titleFont) => set({ titleFont }),
+      fontEverywhere: false,
+      setFontEverywhere: (fontEverywhere) => set({ fontEverywhere }),
       palette: DEFAULT_PALETTE,
       setPalette: (palette) => set({ palette }),
       haptics: true,
@@ -192,6 +197,7 @@ export const useSettingsStore = create<SettingsState>()(
         pickStyle: state.pickStyle,
         weatherScene: state.weatherScene,
         titleFont: state.titleFont,
+        fontEverywhere: state.fontEverywhere,
         palette: state.palette,
         haptics: state.haptics,
         redoMinRating: state.redoMinRating,

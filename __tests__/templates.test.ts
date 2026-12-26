@@ -96,6 +96,37 @@ describe('템플릿 추천', () => {
     }
   });
 
+  it('행사 날짜가 지나면 그 행사 추천은 빼고, 직접 찾을 때만 보여 준다', () => {
+    const xmas = new Set(
+      getTemplates()
+        // 크리스마스에만 묶인 것 (연말에도 묶인 건 26일에도 나와도 된다)
+        .filter(
+          (t) =>
+            t.occasions.length > 0 && t.occasions.every((o) => o === 'xmas')
+        )
+        .map((t) => t.title)
+    );
+    expect(xmas.size).toBeGreaterThan(0);
+    for (let i = 0; i < 20; i++) {
+      const { items } = pickTemplates({
+        existing: [],
+        together: true,
+        now: at(2026, 12, 26),
+        count: 40,
+        random: seeded(i + 1),
+      });
+      expect(items.filter((it) => xmas.has(it.title))).toEqual([]);
+    }
+    const asked = pickTemplates({
+      existing: [],
+      requests: ['크리스마스에 할 거'],
+      together: true,
+      now: at(2026, 12, 26),
+      random: seeded(),
+    });
+    expect(asked.items.some((it) => xmas.has(it.title))).toBe(true);
+  });
+
   it('한 카테고리에서 2개까지만 고른다', () => {
     const { items } = pickTemplates({
       existing: [],
