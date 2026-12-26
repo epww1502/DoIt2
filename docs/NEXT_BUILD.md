@@ -94,6 +94,29 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
   2개 이상이면 앱을 켤 때 한 번 알리고(`IconCleanupNotice`), 아이콘 화면에서는 지금 아이콘 그대로 '이 아이콘 하나만 남기기'를 누를 수 있다.
 - 위 두 가지의 화면 코드는 0.3.0 빌드에 OTA로 가도 모듈·함수가 없어서 아무것도 보이지 않는다.
 
+### 0.3.1에 더할 것 (2026-12-23)
+
+- **탭바와 + 버튼을 흐린 유리처럼** (`expo-blur`): 지금은 흐림 없이 반투명 색만 깔아서(`components/TabBar.tsx`, `components/atoms/Fab.tsx`) 뒤의 글자가 그대로 비친다.
+  흐림을 넣으면 뒤가 뿌옇게 보여 글자가 잘 읽힌다. + 버튼은 바탕에 테마색을 넣지 않고 + 모양에만 넣는다.
+  아직 코드는 없다. 모듈이 없는 0.3.0에서는 지금의 반투명으로 보이게 나눠야 하고, 안드로이드는 흐림이 되는지와 스크롤이 느려지지 않는지 확인한다.
+- **위치 권한 안내 문구**: "가까운 곳만 뽑으려면"을 더한 새 문구가 `app.json`에 들어 있다. 새 빌드부터 보인다.
+- **사진을 공유해서 담기, 백그라운드 작업·애니메이션 모듈, 안드로이드 앱 크기 줄이기**: PR 24(`feature/prebuild-modules`)에 있다. 빌드 직전에 합친다 (지금은 `app/item/new.tsx`가 main과 충돌해서 먼저 맞춰야 한다). 자세한 것과 점검할 것은 그 PR의 이 문서에 있다.
+
+### 0.3.1에 넣기로 한 것 (2026-12-26)
+
+빌드를 준비하면서 만들고 맞춘다.
+
+- **라이브러리 버전 맞추기**: `npx expo install --fix`. 2026-12-26 기준 20개가 권장 버전보다 낮다 (Expo 58.0 → 58.1, `expo-router` 58.0 → 58.1, React Native 0.88.1 → 0.88.2 등).
+  `expo-widgets`를 올리면 `patches/expo-widgets+58.0.29.patch`를 새 버전에 맞춰 다시 만든다. `expo-router`가 올라가니 주요 화면을 한 번씩 눌러 본다.
+- **사진 여러 장 고르기**: 하나라도 못 불러오면 모두 빠지는 것 고치기 (아이폰 iCloud 사진에서 주로 생김). `expo-image-picker`의 `handleMultipleMedia`가 하나만 실패해도 선택 전체를 거절하므로 patch-package 패치로 실패한 것만 뺀다.
+- **기념일 새 위젯** ("함께한 지 987일"): 기념일(PR 31)이 먼저 나가 있어야 한다. 빌드 때 PR 31이 아직이면 위젯만 빼고 빌드한다.
+- **Sentry 빼기** (2026-12-26 결정): 90일 동안 잡은 것이 아이폰 네이티브 충돌 1건뿐이다. 화면 코드 오류는 앱 자체 오류 기록(`lib/errorReport.ts`)이 서버에 남긴다.
+  - 걷어 낼 것: `@sentry/react-native` 패키지와 `app.json` 플러그인, `app.config.js`의 Sentry 부분, `metro.config.js`의 `getSentryExpoConfig`, `lib/sentry.ts`와 그것을 부르는 곳(`app/_layout.tsx`, `lib/errorReport.ts`, `components/sync/SpaceSync.tsx`), `package.json`의 `sourcemaps` 스크립트와 `update` 스크립트의 소스맵 단계, `scripts/upload-sourcemaps.js`.
+  - 0.3.0 앱에는 Sentry 모듈이 들어 있으니, 걷어 낸 화면 코드가 OTA로 0.3.0에 가도 문제는 없다 (보내지 않을 뿐). 그래도 빌드와 같이 합친다.
+  - 빌드가 스토어에 나간 뒤: 개인정보처리방침에서 Sentry 줄을 빼고 시행일을 바꿔 사이트에 올린다. App Store Connect '앱이 수집하는 개인정보'와 Play Console '데이터 보안'에서 진단 데이터(충돌 기록)를 뺀다. 0.3.0을 쓰는 사람이 남아 있는 동안은 방침에 남겨 두는 편이 안전하다.
+  - EAS 환경 변수 `SENTRY_AUTH_TOKEN`과 Sentry 프로젝트는 그 뒤에 직접 지운다.
+- 위 '0.3.1 빌드 전후 점검'과 '같이 정리할 것'의 Sentry 소스맵 항목은 하지 않는다.
+
 ### 0.3.1 빌드 전후 점검 (2026-11-24)
 
 - 빌드 전: App Store Connect API 키(`28L5QSV5H7`)가 지난번에 401이었으니 새 키로 바꿔 둔다.
