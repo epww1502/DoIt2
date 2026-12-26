@@ -145,8 +145,8 @@ export type PushData = {
   decideDay?: string | null;
   /** 항목이 아닌 화면으로 가는 알림 (inquiries: 관리자에게 온 새 문의) */
   screen?: string | null;
-  /** 'anniversary'면 기념일 모아보기로 간다 */
-  kind?: string | null;
+  /** 특별한 날 알림: 그날 뭐 할지 고르는 화면으로 (specialDays.ts의 key) */
+  specialDay?: string | null;
 };
 
 /** 꺼져 있던 앱을 알림을 눌러 켰는지 (onNotificationOpen이 처리하기 전까지) */

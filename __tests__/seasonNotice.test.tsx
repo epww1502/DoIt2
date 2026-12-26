@@ -2,8 +2,7 @@ import React, { act } from 'react';
 import { AppState, Linking } from 'react-native';
 import TestRenderer from 'react-test-renderer';
 
-import { POLICY_DATE } from '@/components/sync/PolicyNotice';
-import { ChristmasNotice } from '@/components/sync/ChristmasNotice';
+import { SeasonNotice } from '@/components/sync/SeasonNotice';
 import { checkRequiredUpdate } from '@/lib/appVersion';
 import { showAlert, useDialogStore } from '@/lib/dialog';
 import { trackStep } from '@/lib/steps';
@@ -40,7 +39,7 @@ let tree: TestRenderer.ReactTestRenderer | null = null;
 /** 앱을 켜고 안내가 뜰 만큼 기다린다 */
 async function openApp(before?: () => void) {
   await act(async () => {
-    tree = TestRenderer.create(<ChristmasNotice />);
+    tree = TestRenderer.create(<SeasonNotice />);
   });
   before?.();
   await act(async () => {
@@ -62,7 +61,7 @@ beforeEach(async () => {
     welcomed: true,
     homeCardsHidden: [],
     spaceTipPending: false,
-    policyNoticeSeen: POLICY_DATE,
+    policyNoticeSeen: '2026-11-23',
   });
 });
 afterEach(() => {
@@ -82,6 +81,35 @@ describe('앱을 열 때 뜨는 크리스마스 안내', () => {
       ['season_notice', 'close'],
     ]);
     act(() => tree?.unmount());
+    await openApp();
+    expect(shown()).toEqual([]);
+  });
+
+  it('12월 29일부터 1월 1일까지는 새해 안내가 뜨고, 닫으면 새해 첫날에도 안 뜬다', async () => {
+    jest.setSystemTime(new Date('2026-12-28T20:00:00+09:00'));
+    await openApp();
+    expect(shown()).toEqual([]);
+    act(() => tree?.unmount());
+
+    jest.setSystemTime(new Date('2026-12-30T09:00:00+09:00'));
+    await openApp();
+    expect(shown()).toEqual(['새해 첫날, 뭐 할지 정했어요?']);
+    expect(useDialogStore.getState().queue[0].christmas).toBe(false);
+    const [dialog] = useDialogStore.getState().queue;
+    useDialogStore.getState().shift();
+    void dialog.buttons.find((b) => b.style === 'cancel')?.onPress?.();
+    expect(useSettingsStore.getState().homeCardsHidden).toEqual([
+      'newyear-notice:2026',
+    ]);
+    act(() => tree?.unmount());
+
+    jest.setSystemTime(new Date('2027-01-01T09:00:00+09:00'));
+    await openApp();
+    expect(shown()).toEqual([]);
+    act(() => tree?.unmount());
+
+    jest.setSystemTime(new Date('2027-01-02T09:00:00+09:00'));
+    useSettingsStore.setState({ homeCardsHidden: [] });
     await openApp();
     expect(shown()).toEqual([]);
   });
@@ -125,7 +153,7 @@ describe('앱을 열 때 뜨는 크리스마스 안내', () => {
     });
     await none();
     useSettingsStore.setState({
-      policyNoticeSeen: POLICY_DATE,
+      policyNoticeSeen: '2026-11-23',
       welcomed: false,
     });
     await none();

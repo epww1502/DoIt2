@@ -4,19 +4,14 @@ import { useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Icon, Segmented, Text } from '@/components/atoms';
-import {
-  exactLunar,
-  type LunarDate,
-  leapMonthOf,
-  lunarMonthDays,
-  shiftLunarMonth,
-  toLunar,
-} from '@/lib/anniversary/lunar';
+import { Button, Icon, Text } from '@/components/atoms';
 import { DATE_FORMAT } from '@/lib/date';
+import { specialDatesBetween } from '@/lib/specialDays';
 import { cn } from '@/lib/utils';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
-import { usePrimaryColor } from '@/store/useSettingsStore';
+import { usePrimaryColor, useSettingsStore } from '@/store/useSettingsStore';
+
+import { SpecialDaysToggle } from './SpecialDaysToggle';
 
 /** 일 → 월 → 연: 제목을 누를 때마다 한 단계 넓게 본다 */
 type CalendarView = 'day' | 'month' | 'year';
@@ -40,16 +35,7 @@ type DatePickerSheetProps = {
   onRangeChange?: (start: string, end: string | null) => void;
   /** 기간으로 정해 둔 마지막 날 (onRangeChange와 함께) */
   rangeEnd?: string | null;
-  /**
-   * 주면 위에 양력/음력 고르기가 생긴다 (음력 생일). 날짜를 고르면 onChange 대신 이것을 부른다.
-   * 음력으로 골라도 넘기는 날짜는 그날의 양력 날짜
-   */
-  onCalendarSelect?: (value: string, lunar: boolean) => void;
-  /** 처음에 음력으로 보여줄지 (onCalendarSelect와 함께) */
-  lunar?: boolean;
 };
-
-type LunarMonth = Omit<LunarDate, 'day'>;
 
 /** 아래에서 올라오는 달력. 날짜를 고르면 닫힌다 (기간 고르기는 확인을 눌러야) */
 export function DatePickerSheet({
@@ -60,8 +46,6 @@ export function DatePickerSheet({
   maxDate,
   onRangeChange,
   rangeEnd,
-  onCalendarSelect,
-  lunar,
 }: DatePickerSheetProps) {
   return (
     <Modal
@@ -78,13 +62,10 @@ export function DatePickerSheet({
           value={value}
           maxDate={maxDate}
           onClose={onClose}
-          onSelect={(next, isLunar) => {
-            if (onCalendarSelect) onCalendarSelect(next, isLunar);
-            else onChange(next);
+          onSelect={(next) => {
+            onChange(next);
             onClose();
           }}
-          lunarOption={!!onCalendarSelect}
-          initialLunar={!!lunar}
           rangeEnd={rangeEnd}
           onRangeSelect={
             onRangeChange
@@ -103,9 +84,7 @@ export function DatePickerSheet({
 type CalendarProps = {
   value: string;
   maxDate?: string;
-  onSelect: (value: string, lunar: boolean) => void;
-  lunarOption?: boolean;
-  initialLunar?: boolean;
+  onSelect: (value: string) => void;
   onClose: () => void;
   rangeEnd?: string | null;
   onRangeSelect?: (start: string, end: string | null) => void;
@@ -121,8 +100,6 @@ function Calendar({
   onClose,
   rangeEnd,
   onRangeSelect,
-  lunarOption,
-  initialLunar,
 }: CalendarProps) {
   const insets = useSafeAreaInsets();
   const ranged = !!onRangeSelect;
@@ -152,95 +129,34 @@ function Calendar({
   /** 지금 보고 있는 달 (월 화면에서는 그 해, 연 화면에서는 그 연도가 들어 있는 묶음) */
   const [cursor, setCursor] = useState<Dayjs>(selected.startOf('month'));
 
-  // 음력으로 볼 때: 지금 보고 있는 음력 달 (윤달도 한 달)
-  const [isLunar, setIsLunar] = useState(!!initialLunar && !!toLunar(value));
-  const born = toLunar(selected.format(DATE_FORMAT));
-  const [lunarCursor, setLunarCursor] = useState<LunarMonth>(
-    born
-      ? { year: born.year, month: born.month, leap: born.leap }
-      : { year: selected.year(), month: 1, leap: false }
-  );
-  const lunarStart = exactLunar({ ...lunarCursor, day: 1 });
-
   const yearPageStart =
     Math.floor(cursor.year() / YEARS_PER_PAGE) * YEARS_PER_PAGE;
 
-  const title = isLunar
-    ? view === 'day'
-      ? `음력 ${lunarCursor.year}년 ${lunarCursor.leap ? '윤' : ''}${lunarCursor.month}월`
-      : view === 'month'
-        ? `음력 ${lunarCursor.year}년`
-        : `${yearPageStart}년 ~ ${yearPageStart + YEARS_PER_PAGE - 1}년`
-    : view === 'day'
+  const title =
+    view === 'day'
       ? cursor.format('YYYY년 M월')
       : view === 'month'
         ? cursor.format('YYYY년')
         : `${yearPageStart}년 ~ ${yearPageStart + YEARS_PER_PAGE - 1}년`;
 
   const move = (dir: -1 | 1) => {
-    if (isLunar && view === 'day') {
-      setLunarCursor(shiftLunarMonth(lunarCursor, dir));
-    } else if (isLunar && view === 'month') {
-      setLunarCursor({ year: lunarCursor.year + dir, month: 1, leap: false });
-      setCursor(cursor.add(dir, 'year'));
-    } else if (view === 'day') setCursor(cursor.add(dir, 'month'));
+    if (view === 'day') setCursor(cursor.add(dir, 'month'));
     else if (view === 'month') setCursor(cursor.add(dir, 'year'));
     else setCursor(cursor.add(dir * YEARS_PER_PAGE, 'year'));
   };
 
   // 다음으로 넘어갈 칸이 전부 고를 수 없는 미래면 오른쪽 화살표를 막는다
-  const lunarNext = exactLunar({
-    ...(view === 'day'
-      ? shiftLunarMonth(lunarCursor, 1)
-      : { year: lunarCursor.year + 1, month: 1, leap: false }),
-    day: 1,
-  });
   const nextStart =
-    isLunar && view !== 'year'
-      ? lunarNext
-        ? dayjs(lunarNext)
-        : max.add(1, 'day')
-      : view === 'day'
-        ? cursor.add(1, 'month').startOf('month')
-        : view === 'month'
-          ? cursor.add(1, 'year').startOf('year')
-          : dayjs(`${yearPageStart + YEARS_PER_PAGE}-01-01`);
+    view === 'day'
+      ? cursor.add(1, 'month').startOf('month')
+      : view === 'month'
+        ? cursor.add(1, 'year').startOf('year')
+        : dayjs(`${yearPageStart + YEARS_PER_PAGE}-01-01`);
   const canGoNext = !nextStart.isAfter(max);
-
-  /** 양력 ↔ 음력: 보던 날짜가 들어 있는 달로 맞춘다 */
-  const switchCalendar = (next: boolean) => {
-    if (next === isLunar) return;
-    // 고른 날이 보던 달 안에 있으면 그날로, 아니면 보던 달로
-    const anchor = isLunar
-      ? born &&
-        born.year === lunarCursor.year &&
-        born.month === lunarCursor.month &&
-        born.leap === lunarCursor.leap
-        ? selected
-        : lunarStart
-          ? dayjs(lunarStart)
-          : selected
-      : selected.isSame(cursor, 'month')
-        ? selected
-        : cursor.date(Math.min(15, cursor.daysInMonth()));
-    if (next) {
-      const l = toLunar(anchor.format(DATE_FORMAT));
-      if (!l) return;
-      setLunarCursor({ year: l.year, month: l.month, leap: l.leap });
-    } else {
-      setCursor(anchor.startOf('month'));
-    }
-    setView('day');
-    setIsLunar(next);
-  };
 
   const zoomOut = () => {
     if (view === 'day') setView('month');
-    else if (view === 'month') {
-      // 음력으로 보던 해의 묶음에서 시작한다
-      if (isLunar) setCursor(cursor.year(lunarCursor.year));
-      setView('year');
-    }
+    else if (view === 'month') setView('year');
   };
 
   return (
@@ -256,16 +172,6 @@ function Calendar({
           className="shrink gap-4 rounded-t-3xl bg-background px-5 pt-5"
           style={{ paddingBottom: insets.bottom + 12 }}
         >
-          {lunarOption ? (
-            <Segmented
-              options={[
-                { value: 'solar', label: '양력' },
-                { value: 'lunar', label: '음력' },
-              ]}
-              value={isLunar ? 'lunar' : 'solar'}
-              onChange={(v) => switchCalendar(v === 'lunar')}
-            />
-          ) : null}
           {/* 제목: 누르면 일 → 월 → 연으로 넓게 본다 */}
           <View className="flex-row items-center justify-between">
             <Pressable
@@ -314,35 +220,7 @@ function Calendar({
             </View>
           </View>
 
-          {isLunar && view === 'day' ? (
-            <LunarDayGrid
-              month={lunarCursor}
-              selected={selected}
-              max={max}
-              onSelect={(d) => onSelect(d.format(DATE_FORMAT), true)}
-            />
-          ) : isLunar && view === 'month' ? (
-            <CellGrid
-              columns={3}
-              cells={lunarMonths(lunarCursor.year).map((m) => {
-                const start = exactLunar({ ...m, day: 1 });
-                return {
-                  key: `${m.month}${m.leap ? 'L' : ''}`,
-                  label: `${m.leap ? '윤' : ''}${m.month}월`,
-                  selected:
-                    !!born &&
-                    born.year === m.year &&
-                    born.month === m.month &&
-                    born.leap === m.leap,
-                  disabled: !start || dayjs(start).isAfter(max),
-                  onPress: () => {
-                    setLunarCursor(m);
-                    setView('day');
-                  },
-                };
-              })}
-            />
-          ) : view === 'day' ? (
+          {view === 'day' ? (
             <DayGrid
               month={cursor}
               selected={selected}
@@ -351,7 +229,7 @@ function Calendar({
               onSelect={(d) =>
                 ranged
                   ? pickRangeDay(d.format(DATE_FORMAT))
-                  : onSelect(d.format(DATE_FORMAT), false)
+                  : onSelect(d.format(DATE_FORMAT))
               }
             />
           ) : view === 'month' ? (
@@ -379,14 +257,9 @@ function Calendar({
                 return {
                   key: String(year),
                   label: `${year}`,
-                  selected: year === (isLunar ? born?.year : selected.year()),
+                  selected: year === selected.year(),
                   disabled: year > max.year(),
                   onPress: () => {
-                    if (isLunar) {
-                      setLunarCursor({ year, month: 1, leap: false });
-                      setView('month');
-                      return;
-                    }
                     // 미래 달로 넘어가지 않게, 고른 해가 올해면 이번 달을 넘지 않는다
                     const next = cursor.year(year);
                     setCursor(next.isAfter(max) ? max.startOf('month') : next);
@@ -429,8 +302,7 @@ function Calendar({
                 onSelect(
                   dayjs().isAfter(max)
                     ? max.format(DATE_FORMAT)
-                    : dayjs().format(DATE_FORMAT),
-                  isLunar
+                    : dayjs().format(DATE_FORMAT)
                 )
               }
             />
@@ -460,6 +332,15 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
   const days = Array.from({ length: 42 }, (_, i) => start.add(i, 'day'));
   const today = dayjs();
   const primary = usePrimaryColor();
+  const showSpecial = useSettingsStore((s) => s.specialDays);
+  // 이 달의 특별한 날 (설날·어버이날): 날짜 밑에 점, 달력 밑에 이름
+  const specials = showSpecial
+    ? specialDatesBetween(
+        first.format(DATE_FORMAT),
+        first.endOf('month').format(DATE_FORMAT)
+      )
+    : [];
+  const titleOf = new Map(specials.map((s) => [s.date, s.title]));
   const startKey = selected.format(DATE_FORMAT);
   // 하루만 골랐으면 그날 하나짜리 기간으로 본다 (같은 둥근 블록으로 그린다)
   const endKey = end ? end.format(DATE_FORMAT) : startKey;
@@ -479,6 +360,7 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
 
   return (
     <View className="gap-1">
+      <SpecialDaysToggle />
       <View className="flex-row">
         {WEEKDAYS.map((w, i) => (
           <Text
@@ -525,7 +407,12 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
                 <Pressable
                   key={d.format(DATE_FORMAT)}
                   accessibilityRole="button"
-                  accessibilityLabel={d.format('YYYY년 M월 D일')}
+                  accessibilityLabel={[
+                    d.format('YYYY년 M월 D일'),
+                    titleOf.get(key),
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
                   accessibilityState={{ selected: isSelected, disabled }}
                   disabled={disabled}
                   onPress={() => onSelect(d)}
@@ -551,6 +438,14 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
                     >
                       {d.date()}
                     </Text>
+                    {titleOf.has(key) ? (
+                      <View
+                        className={cn(
+                          'absolute bottom-1 h-1 w-1 rounded-full',
+                          isSelected ? 'bg-primary-foreground' : 'bg-primary'
+                        )}
+                      />
+                    ) : null}
                   </View>
                 </Pressable>
               );
@@ -558,109 +453,16 @@ function DayGrid({ month, selected, end, max, onSelect }: DayGridProps) {
           </View>
         );
       })}
-    </View>
-  );
-}
-
-/** 그해의 음력 달 (윤달이 있으면 그 달 바로 뒤에) */
-function lunarMonths(year: number): LunarMonth[] {
-  const leap = leapMonthOf(year);
-  return Array.from({ length: 12 }, (_, i) => i + 1).flatMap((month) =>
-    month === leap
-      ? [
-          { year, month, leap: false },
-          { year, month, leap: true },
-        ]
-      : [{ year, month, leap: false }]
-  );
-}
-
-/**
- * 음력 한 달. 칸 자리와 요일은 그날의 실제(양력) 요일이고, 숫자만 음력 날짜다.
- * 양력 달력과 같은 모양 (6줄 고정)
- */
-function LunarDayGrid({
-  month,
-  selected,
-  max,
-  onSelect,
-}: {
-  month: LunarMonth;
-  selected: Dayjs;
-  max: Dayjs;
-  onSelect: (day: Dayjs) => void;
-}) {
-  const count = lunarMonthDays(month);
-  const firstKey = exactLunar({ ...month, day: 1 });
-  const first = firstKey ? dayjs(firstKey) : null;
-  const today = dayjs();
-  const lead = first ? first.day() : 0;
-  const cells = Array.from({ length: 42 }, (_, i) => {
-    const n = i - lead + 1;
-    return first && n >= 1 && n <= count
-      ? { n, day: first.add(n - 1, 'day') }
-      : null;
-  });
-  return (
-    <View className="gap-1">
-      <View className="flex-row">
-        {WEEKDAYS.map((w, i) => (
-          <Text
-            key={w}
-            size={12}
-            className={cn(
-              'flex-1 text-center text-muted-foreground',
-              i === 0 && 'text-destructive'
-            )}
-          >
-            {w}
-          </Text>
-        ))}
-      </View>
-      {Array.from({ length: 6 }, (_, row) => (
-        <View key={row} className="flex-row">
-          {cells.slice(row * 7, row * 7 + 7).map((c, col) => {
-            if (!c) return <View key={col} className="h-11 flex-1" />;
-            const disabled = c.day.isAfter(max);
-            const isSelected = c.day.isSame(selected, 'day');
-            const isToday = c.day.isSame(today, 'day');
-            return (
-              <Pressable
-                key={col}
-                accessibilityRole="button"
-                accessibilityLabel={`음력 ${month.leap ? '윤' : ''}${month.month}월 ${c.n}일, 양력 ${c.day.format('M월 D일')}`}
-                accessibilityState={{ selected: isSelected, disabled }}
-                disabled={disabled}
-                onPress={() => onSelect(c.day)}
-                className="h-11 flex-1 items-center justify-center"
-              >
-                <View
-                  className={cn(
-                    'h-10 w-10 items-center justify-center rounded-full',
-                    isSelected
-                      ? 'bg-primary'
-                      : isToday && 'border border-primary'
-                  )}
-                >
-                  <Text
-                    size={15}
-                    weight={isSelected ? '700' : '400'}
-                    className={cn(
-                      isSelected
-                        ? 'text-primary-foreground'
-                        : disabled
-                          ? 'text-muted'
-                          : 'text-foreground'
-                    )}
-                  >
-                    {c.n}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
+      {/* 특별한 날이 없는 달에도 자리는 둬서 달을 넘길 때 높이가 안 바뀐다 */}
+      <Text
+        size={12}
+        numberOfLines={1}
+        className="text-center text-muted-foreground"
+      >
+        {specials
+          .map((s) => `${dayjs(s.date).date()}일 ${s.title}`)
+          .join(' · ') || ' '}
+      </Text>
     </View>
   );
 }

@@ -1,20 +1,10 @@
 import { router } from 'expo-router';
-import { Heart, ListPlus, Search } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  FabMenu,
-  Icon,
-  InlineError,
-  Text,
-  TextField,
-} from '@/components/atoms';
-import {
-  HomeAnniversaries,
-  pickHomeAnniversaries,
-} from '@/components/anniversary/HomeAnniversaries';
+import { Fab, Icon, InlineError, Text, TextField } from '@/components/atoms';
 import { AddToSheet } from '@/components/space/AddToSheet';
 import { SpaceSwitcher } from '@/components/space/SpaceSwitcher';
 import { SpaceTag } from '@/components/space/SpaceTag';
@@ -26,7 +16,6 @@ import {
   useAllSpaceList,
   useAllSpacesSync,
 } from '@/hooks/useAllSpaces';
-import { useAnniversaries } from '@/hooks/useAnniversaries';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
@@ -34,6 +23,7 @@ import { clashDays, clashLabel } from '@/lib/bucket/allSpaces';
 import { matchesQuery, sortItems } from '@/lib/bucket/search';
 import { isResting } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
+import { upcomingSpecialDates } from '@/lib/specialDays';
 import { todayKey } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
@@ -79,11 +69,7 @@ export function AllSpacesList() {
   const [filter, setFilter] = useState<BucketFilter>(ALL_FILTER);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
-  /** 무엇을 담으려고 공간을 고르는 중인지 */
-  const [adding, setAdding] = useState<'/item/new' | '/anniversary/new' | null>(
-    null
-  );
-  const anniversaries = useAnniversaries();
+  const [adding, setAdding] = useState(false);
 
   const today = todayKey();
   const todo = useMemo(
@@ -108,10 +94,12 @@ export function AllSpacesList() {
       ),
     [placed, today]
   );
+  const specialDays = useSettingsStore((s) => s.specialDays);
+  const nextSpecial = useMemo(
+    () => (specialDays ? (upcomingSpecialDates(today)[0] ?? null) : null),
+    [specialDays, today]
+  );
   const clash = useMemo(() => clashDays(placed, today)[0], [placed, today]);
-
-  const home = pickHomeAnniversaries(anniversaries, today);
-  const showAnniversary = home.big !== null || home.lines.length > 0;
 
   const loading = others.status === 'loading' || sync.kind === 'loading';
   const failed = spaces.filter((s) => others.failed.includes(s.id));
@@ -199,14 +187,13 @@ export function AllSpacesList() {
         )}
         contentContainerStyle={{ paddingBottom: tabBarSpace + 88 }}
         ListHeaderComponent={
-          !searching && (upcoming.total > 0 || showAnniversary) ? (
-            <View className="gap-3">
-              <HomeAnniversaries placed={anniversaries} today={today} />
-              <UpcomingCard
-                upcoming={upcoming}
-                note={clash ? clashLabel(clash) : undefined}
-              />
-            </View>
+          (upcoming.total > 0 || (nextSpecial && placed.length > 0)) &&
+          !searching ? (
+            <UpcomingCard
+              upcoming={upcoming}
+              special={nextSpecial}
+              note={clash ? clashLabel(clash) : undefined}
+            />
           ) : undefined
         }
         ListFooterComponent={
@@ -230,7 +217,7 @@ export function AllSpacesList() {
               title="아직 담은 게 없어요"
               description="어느 공간에든 담으면 여기에 모여요."
               actionLabel="담기"
-              onAction={() => setAdding('/item/new')}
+              onAction={() => setAdding(true)}
             />
           ) : (
             <EmptyState
@@ -244,29 +231,19 @@ export function AllSpacesList() {
           )
         }
       />
-      <FabMenu
-        accessibilityLabel="새로 담기"
-        bottom={tabBarSpace + 12}
-        items={[
-          {
-            label: '기념일 추가',
-            icon: Heart,
-            onPress: () => setAdding('/anniversary/new'),
-          },
-          {
-            label: '버킷리스트 담기',
-            icon: ListPlus,
-            onPress: () => setAdding('/item/new'),
-          },
-        ]}
-      />
+      <View className="absolute right-5" style={{ bottom: tabBarSpace + 12 }}>
+        <Fab
+          accessibilityLabel="버킷리스트 담기"
+          onPress={() => setAdding(true)}
+        />
+      </View>
       <AddToSheet
-        visible={adding !== null}
-        onClose={() => setAdding(null)}
+        visible={adding}
+        onClose={() => setAdding(false)}
         onPick={(spaceId) => {
-          setAdding(null);
+          setAdding(false);
           enterSpaceOf(spaceId);
-          if (adding) router.push(adding);
+          router.push('/item/new');
         }}
       />
     </View>

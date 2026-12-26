@@ -63,12 +63,7 @@ export function Button({
       )}
       {...props}
     >
-      {/* 글자 폭에 딱 맞추면 안드로이드에서 끝 글자가 잘릴 때가 있어 버튼 폭만큼 준다 */}
-      <Text
-        weight="600"
-        size={16}
-        className={cn('self-stretch text-center', labelVariants({ variant }))}
-      >
+      <Text weight="600" size={16} className={labelVariants({ variant })}>
         {label}
       </Text>
     </Pressable>

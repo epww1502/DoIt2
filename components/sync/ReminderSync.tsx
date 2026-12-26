@@ -6,7 +6,6 @@ import {
   planReminders,
   type ReminderSource,
 } from '@/lib/reminders';
-import { useAnniversaryStore } from '@/store/useAnniversaryStore';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
 import { useLocalInboxStore } from '@/store/useLocalInboxStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -21,21 +20,11 @@ function collectSources(): ReminderSource[] {
   const { spaces, status } = useSpaceStore.getState();
   const lists = new Map<string, typeof items>(Object.entries(cache));
   lists.set(spaceId ?? LOCAL_KEY, items);
-  // 한 번도 안 열어 본 공간이어도 기념일은 알린다
-  const { bySpace } = useAnniversaryStore.getState();
-  for (const key of Object.keys(bySpace)) {
-    if (!lists.has(key)) lists.set(key, []);
-  }
 
   const sources: ReminderSource[] = [];
   for (const [key, list] of lists) {
     if (key === LOCAL_KEY) {
-      sources.push({
-        spaceId: null,
-        title: '📱 나만 보기',
-        items: list,
-        anniversaries: bySpace[LOCAL_KEY],
-      });
+      sources.push({ spaceId: null, title: '📱 나만 보기', items: list });
       continue;
     }
     const space = spaces.find((s) => s.id === key);
@@ -45,7 +34,6 @@ function collectSources(): ReminderSource[] {
       spaceId: key,
       title: space ? `${space.emoji} ${space.name}` : 'DoIt2',
       items: list,
-      anniversaries: bySpace[key],
     });
   }
   return sources;
@@ -55,6 +43,7 @@ function collectSources(): ReminderSource[] {
 export function syncReminders() {
   const plan = planReminders(collectSources(), {
     weekend: useSettingsStore.getState().weekendReminder,
+    specialDays: useSettingsStore.getState().specialDays,
   });
   applyReminders(plan)
     .then((placed) => {
@@ -65,15 +54,15 @@ export function syncReminders() {
 }
 
 /**
- * 화면 없이 폰 안 알림(목표 날짜·주말 추천·기념일)을 맞추는 컴포넌트 (루트 레이아웃에 한 번).
+ * 화면 없이 폰 안 알림(목표 날짜·주말 추천·특별한 날)을 맞추는 컴포넌트 (루트 레이아웃에 한 번).
  * 항목·설정이 바뀌거나 앱으로 돌아오면 예약을 다시 건다.
  */
 export function ReminderSync() {
   const items = useBucketStore((s) => s.items);
   const cache = useBucketStore((s) => s.cache);
   const spaces = useSpaceStore((s) => s.spaces);
-  const anniversaries = useAnniversaryStore((s) => s.bySpace);
   const weekend = useSettingsStore((s) => s.weekendReminder);
+  const specialDays = useSettingsStore((s) => s.specialDays);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -87,7 +76,7 @@ export function ReminderSync() {
       sub.remove();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [items, cache, spaces, anniversaries, weekend]);
+  }, [items, cache, spaces, weekend, specialDays]);
 
   return null;
 }

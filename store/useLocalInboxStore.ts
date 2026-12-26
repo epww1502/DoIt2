@@ -1,5 +1,5 @@
 /**
- * 폰 안에서 예약한 알림(목표 날짜·주말 추천·기념일) 기록.
+ * 폰 안에서 예약한 알림(목표 날짜·주말 추천) 기록.
  * 예약할 때 같이 적어 두고, 시간이 지난 것만 알림센터에 보여준다.
  * (예약 알림은 울린 뒤에 앱이 알 수 없어서, 예약한 시각으로 판단한다)
  */
@@ -8,9 +8,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type LocalInboxEntry = {
-  /** 예약 알림 id (goal:항목:시점, weekend:날짜, ann:기념일:날짜:시점) */
+  /** 예약 알림 id (goal:항목:시점, weekend:날짜, day:특별한 날:날짜) */
   id: string;
-  kind: 'goal' | 'weekend' | 'anniversary';
+  kind: 'goal' | 'weekend' | 'day';
   /** 울리는 시각 (ms) */
   at: number;
   title: string;

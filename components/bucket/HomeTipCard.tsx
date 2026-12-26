@@ -1,14 +1,21 @@
 import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 
 import { Icon, Text } from '@/components/atoms';
 import { syncReminders } from '@/components/sync/ReminderSync';
 import { showAlert } from '@/lib/dialog';
-import type { HomeTip } from '@/lib/onboarding';
+import type { FeatureTip, HomeTip } from '@/lib/onboarding';
 import { ensureReminderPermission } from '@/lib/reminders';
 import { trackStep } from '@/lib/steps';
 import { useSettingsStore } from '@/store/useSettingsStore';
+
+type TipView = {
+  title: string;
+  detail: string;
+  action: { label: string; onPress: () => void } | null;
+  close: () => void;
+};
 
 type HomeTipCardProps = {
   tip: Exclude<HomeTip, null>;
@@ -21,6 +28,7 @@ type HomeTipCardProps = {
  * - weekend: 금요일 저녁에 하나 추천받기 (누르면 알림 권한을 묻는다)
  * - pick: '오늘 뭐 하지'에서 뽑아 보기 (누르면 그 탭으로)
  * - record: 다녀온 뒤 기록 남기기 (어디를 누르면 되는지 알려준다)
+ * - widget·share·shortcut·calendar: 있는 줄 모르는 기능을 어디서 쓰는지 알려준다
  */
 export function HomeTipCard({ tip, together }: HomeTipCardProps) {
   const settings = useSettingsStore.getState();
@@ -63,6 +71,7 @@ export function HomeTipCard({ tip, together }: HomeTipCardProps) {
       action: null,
       close: settings.dismissRecordTip,
     },
+    ...featureTips(),
   }[tip];
 
   return (
@@ -98,4 +107,47 @@ export function HomeTipCard({ tip, together }: HomeTipCardProps) {
       </Pressable>
     </View>
   );
+}
+
+/** 기능 안내 넷. '알겠어요'나 닫기를 누르면 다시 나오지 않는다 */
+function featureTips() {
+  const ios = Platform.OS === 'ios';
+  const tip = (
+    key: FeatureTip,
+    title: string,
+    detail: string
+  ): [FeatureTip, TipView] => {
+    const close = () => {
+      trackStep('tip_tapped', `${key}_close`);
+      useSettingsStore.getState().dismissFeatureTip(key);
+    };
+    return [
+      key,
+      { title, detail, action: { label: '알겠어요', onPress: close }, close },
+    ];
+  };
+  return Object.fromEntries([
+    tip(
+      'widget',
+      '홈 화면에 위젯을 놓아 보세요',
+      ios
+        ? '홈 화면 빈 곳을 꾹 눌러 왼쪽 위 + → DoIt2. 다가오는 날, 1년 전 오늘이 보여요'
+        : '홈 화면 빈 곳을 꾹 눌러 위젯 → DoIt2. 다가오는 날, 1년 전 오늘이 보여요'
+    ),
+    tip(
+      'share',
+      '다른 앱에서 바로 담을 수 있어요',
+      '지도·인스타·블로그에서 공유 → DoIt2를 누르면 담기 화면이 열려요'
+    ),
+    tip(
+      'shortcut',
+      '앱 아이콘을 꾹 눌러 보세요',
+      '새로 담기, 오늘 뭐 하지, 일지 보기를 바로 열 수 있어요'
+    ),
+    tip(
+      'calendar',
+      '정한 날짜를 폰 캘린더에도 넣어 보세요',
+      "날짜를 정한 항목을 열고 '캘린더에 넣기'를 누르면 돼요"
+    ),
+  ]) as Record<FeatureTip, TipView>;
 }

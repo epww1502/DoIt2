@@ -10,7 +10,6 @@ export {
 } from './Card';
 export { Chip } from './Chip';
 export { Fab } from './Fab';
-export { FabMenu } from './FabMenu';
 export { Icon } from './Icon';
 export { IconCircle } from './IconCircle';
 export { NavBar } from './NavBar';

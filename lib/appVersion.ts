@@ -57,31 +57,6 @@ export async function checkRequiredUpdate(): Promise<RequiredUpdate | null> {
   }
 }
 
-export type StoreUpdate = { latestVersion: string; storeUrl: string };
-
-/**
- * 스토어에 더 새 버전이 있으면 그 정보를 (꼭 해야 하는 업데이트는 checkRequiredUpdate가 따로 막는다).
- * latest_version이 비어 있거나, 이미 그 버전 이상이거나, 인터넷이 없으면 null
- */
-export async function checkStoreUpdate(): Promise<StoreUpdate | null> {
-  if (!isSupabaseConfigured) return null;
-  try {
-    const { data, error } = await supabase
-      .from('app_versions')
-      .select('latest_version, store_url')
-      .eq('platform', Platform.OS)
-      .maybeSingle();
-    // 새 칸을 넣기 전의 서버면 error가 온다 (그때는 알리지 않는다)
-    if (error || !data?.latest_version) return null;
-    if (compareVersions(installedVersion(), data.latest_version) >= 0) {
-      return null;
-    }
-    return { latestVersion: data.latest_version, storeUrl: data.store_url };
-  } catch {
-    return null;
-  }
-}
-
 /**
  * 서버 app_versions.store_url에 적힌 주소를 연다 (표에서 바꾸면 바로 반영된다).
  * play.google.com 주소면 안드로이드가 Play 스토어 앱으로 열어준다.

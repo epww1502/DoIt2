@@ -9,10 +9,13 @@ import { spacesSettled, useSpaceStore } from '@/store/useSpaceStore';
 /** 알림을 누르면 그 공간으로 바꾸고 (하나면) 그 항목을 연다 */
 export async function openFromNotification(data: PushData) {
   const { spaceId, itemId } = data;
-  const anniversary = data.kind === 'anniversary';
   if (data.screen === 'inquiries') {
     // 관리자 모드를 거쳐야 PIN을 묻는다
     router.push('/admin');
+    return;
+  }
+  if (data.specialDay) {
+    router.push({ pathname: '/day/[key]', params: { key: data.specialDay } });
     return;
   }
   // 화면부터 연다. 서버 답을 기다렸다 열면 누르고 몇 초 동안 아무 일도 없는 것처럼 보인다.
@@ -25,7 +28,7 @@ export async function openFromNotification(data: PushData) {
     const { status, spaces } = useSpaceStore.getState();
     const mine =
       spaceId === null
-        ? Boolean(itemId) || anniversary // '나만 보기'의 알림 (목표 날짜·주말 추천·기념일)
+        ? Boolean(itemId) // '나만 보기' 항목의 알림 (목표 날짜·주말 추천)
         : spaces.some((s) => s.id === spaceId) ||
           (status !== 'ready' && spaceId in useBucketStore.getState().cache);
     if (mine) {
@@ -49,9 +52,7 @@ export async function openFromNotification(data: PushData) {
       .pull()
       .catch(() => {});
   }
-  if (anniversary) {
-    router.push('/anniversary');
-  } else if (itemId) {
+  if (itemId) {
     router.push({
       pathname: '/item/[id]',
       // 모두 되는 날이 생긴 알림이면 그 날로 정할지 묻고, 날짜를 묻는 알림이면 되는 날 고르는 창까지 연다

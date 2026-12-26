@@ -9,13 +9,8 @@ import {
   memoryProps,
   nextProps,
   pickProps,
-  togetherProps,
   widgetDays,
 } from '@/lib/widgets/data';
-import {
-  anniversaryKey,
-  useAnniversaryStore,
-} from '@/store/useAnniversaryStore';
 import { useBucketStore, useBucketStoreHydrated } from '@/store/useBucketStore';
 
 /** 담은 것이 연달아 바뀔 때 위젯을 한 번만 고치려고 기다리는 시간 */
@@ -35,9 +30,6 @@ function widgetsAvailable() {
 export function WidgetSync() {
   const hydrated = useBucketStoreHydrated();
   const items = useBucketStore((s) => s.items);
-  // 위젯은 지금 보고 있는 목록을 보여주니 기념일도 그 공간 것만
-  const spaceId = useBucketStore((s) => s.spaceId);
-  const list = useAnniversaryStore((s) => s.bySpace[anniversaryKey(spaceId)]);
   /** 마지막으로 뽑기 후보를 넘겼을 때의 '안 한 것' 목록 */
   const pickKey = useRef<string | null>(null);
 
@@ -48,10 +40,6 @@ export function WidgetSync() {
       try {
         const today = todayKey();
         const days = widgetDays(today);
-        const anniversaries = {
-          list: list ?? [],
-          space: anniversaryKey(spaceId),
-        };
         // 위젯 모듈이 없는 빌드에서 불러오지 않게, 쓸 때만 불러온다. 화면 부품이 달라서 폰마다 파일이 다르다
         if (Platform.OS === 'ios') {
           const ios =
@@ -66,18 +54,9 @@ export function WidgetSync() {
             }))
           );
           ios.ddayWidget.updateTimeline(
-            days.map((day) => ({
-              date: at(day),
-              props: ddayProps(items, day, anniversaries),
-            }))
+            days.map((day) => ({ date: at(day), props: ddayProps(items, day) }))
           );
-          ios.togetherWidget.updateTimeline(
-            days.map((day) => ({
-              date: at(day),
-              props: togetherProps(day, anniversaries),
-            }))
-          );
-          ios.nextWidget.updateSnapshot(nextProps(items, today, anniversaries));
+          ios.nextWidget.updateSnapshot(nextProps(items, today));
         } else {
           const android =
             // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -90,17 +69,10 @@ export function WidgetSync() {
           });
           android.ddayWidget.updateSnapshot({
             days: Object.fromEntries(
-              days.map((day) => [day, ddayProps(items, day, anniversaries)])
+              days.map((day) => [day, ddayProps(items, day)])
             ),
           });
-          android.togetherWidget.updateSnapshot({
-            days: Object.fromEntries(
-              days.map((day) => [day, togetherProps(day, anniversaries)])
-            ),
-          });
-          android.nextWidget.updateSnapshot(
-            nextProps(items, today, anniversaries)
-          );
+          android.nextWidget.updateSnapshot(nextProps(items, today));
         }
 
         const key = items
@@ -132,7 +104,7 @@ export function WidgetSync() {
       clearTimeout(timer);
       sub.remove();
     };
-  }, [hydrated, items, list, spaceId]);
+  }, [hydrated, items]);
 
   return null;
 }
