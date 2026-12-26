@@ -10,7 +10,6 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LunarDateSheet } from '@/components/anniversary/LunarDateSheet';
 import { PastRecordList } from '@/components/anniversary/PastRecordList';
 import { RuleField } from '@/components/anniversary/RuleField';
 import {
@@ -19,7 +18,6 @@ import {
   Chip,
   Icon,
   NavBar,
-  Segmented,
   Text,
   TextField,
 } from '@/components/atoms';
@@ -271,22 +269,6 @@ function AnniversaryForm({
 
           <View>
             <FieldLabel>{meta.dateLabel}</FieldLabel>
-            {kind === 'birthday' ? (
-              <View className="mb-2">
-                <Segmented
-                  options={[
-                    { value: 'solar', label: '양력' },
-                    { value: 'lunar', label: '음력' },
-                  ]}
-                  value={lunar ? 'lunar' : 'solar'}
-                  onChange={(v) =>
-                    setRules(
-                      v === 'lunar' ? [{ type: 'lunar' }] : [{ type: 'year' }]
-                    )
-                  }
-                />
-              </View>
-            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${meta.dateLabel} 고르기, ${
@@ -436,7 +418,7 @@ function AnniversaryForm({
         </BottomBar>
       </View>
       <DatePickerSheet
-        visible={picking && !born}
+        visible={picking}
         value={date}
         // 사귄 날과 태어난 날은 지난 날만
         maxDate={kind === 'couple' || kind === 'birthday' ? today : MAX_DATE}
@@ -444,16 +426,24 @@ function AnniversaryForm({
           setRules(moveRules(rules, date, next));
           setDate(next);
         }}
+        // 생일은 양력·음력 중에 고른다 (음력이면 해마다 양력 날짜가 바뀐다)
+        lunar={lunar}
+        onCalendarSelect={
+          kind === 'birthday'
+            ? (next, isLunar) => {
+                setRules(
+                  isLunar
+                    ? [{ type: 'lunar' }]
+                    : lunar
+                      ? [{ type: 'year' }]
+                      : moveRules(rules, date, next)
+                );
+                setDate(next);
+              }
+            : undefined
+        }
         onClose={() => setPicking(false)}
       />
-      {born ? (
-        <LunarDateSheet
-          visible={picking}
-          value={born}
-          onChange={setDate}
-          onClose={() => setPicking(false)}
-        />
-      ) : null}
     </SafeAreaView>
   );
 }

@@ -49,3 +49,36 @@ export function fromLunar(lunar: LunarDate): string | null {
 export function lunarLabel(l: LunarDate, withYear = false) {
   return `음력 ${withYear ? `${l.year}년 ` : ''}${l.leap ? '윤' : ''}${l.month}월 ${l.day}일`;
 }
+
+/** 그해의 윤달 (몇 월 뒤에 오는지). 없으면 null */
+export function leapMonthOf(year: number): number | null {
+  for (let m = 1; m <= 12; m++) {
+    if (exactLunar({ year, month: m, day: 1, leap: true })) return m;
+  }
+  return null;
+}
+
+/** 그 음력 달의 날 수 (29 또는 30). 그 달이 없으면 0 */
+export function lunarMonthDays(l: Omit<LunarDate, 'day'>): number {
+  if (exactLunar({ ...l, day: 30 })) return 30;
+  return exactLunar({ ...l, day: 1 }) ? 29 : 0;
+}
+
+/** 다음(dir 1)·이전(dir -1) 음력 달. 윤달도 한 달로 친다 */
+export function shiftLunarMonth(
+  l: Omit<LunarDate, 'day'>,
+  dir: -1 | 1
+): Omit<LunarDate, 'day'> {
+  if (dir === 1) {
+    if (!l.leap && leapMonthOf(l.year) === l.month) return { ...l, leap: true };
+    return l.month === 12
+      ? { year: l.year + 1, month: 1, leap: false }
+      : { year: l.year, month: l.month + 1, leap: false };
+  }
+  if (l.leap) return { ...l, leap: false };
+  const prev =
+    l.month === 1
+      ? { year: l.year - 1, month: 12 }
+      : { year: l.year, month: l.month - 1 };
+  return { ...prev, leap: leapMonthOf(prev.year) === prev.month };
+}

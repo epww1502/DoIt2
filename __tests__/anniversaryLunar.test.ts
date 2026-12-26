@@ -1,5 +1,11 @@
 import { parseRules, ruleLabel, upcomingDates } from '@/lib/anniversary/dates';
-import { fromLunar, toLunar } from '@/lib/anniversary/lunar';
+import {
+  fromLunar,
+  leapMonthOf,
+  lunarMonthDays,
+  shiftLunarMonth,
+  toLunar,
+} from '@/lib/anniversary/lunar';
 import { pastOccurrences } from '@/lib/anniversary/past';
 import type { Anniversary } from '@/lib/anniversary/types';
 
@@ -92,5 +98,36 @@ describe('음력 생일의 지난 날', () => {
       fromLunar({ year: 2021, month: 8, day: 15, leap: false }),
       born,
     ]);
+  });
+});
+
+describe('음력 달력 넘기기', () => {
+  it('윤달이 있는 해는 그 달 뒤에 윤달이 온다 (2025년 윤6월)', () => {
+    expect(leapMonthOf(2025)).toBe(6);
+    expect(leapMonthOf(2026)).toBeNull();
+    const june = { year: 2025, month: 6, leap: false };
+    expect(shiftLunarMonth(june, 1)).toEqual({ ...june, leap: true });
+    expect(shiftLunarMonth({ ...june, leap: true }, 1)).toEqual({
+      year: 2025,
+      month: 7,
+      leap: false,
+    });
+    expect(shiftLunarMonth({ year: 2025, month: 7, leap: false }, -1)).toEqual({
+      ...june,
+      leap: true,
+    });
+    expect(shiftLunarMonth({ year: 2026, month: 1, leap: false }, -1)).toEqual({
+      year: 2025,
+      month: 12,
+      leap: false,
+    });
+  });
+
+  it('달마다 29일 또는 30일', () => {
+    const days = Array.from({ length: 12 }, (_, i) =>
+      lunarMonthDays({ year: 2026, month: i + 1, leap: false })
+    );
+    expect(days.every((d) => d === 29 || d === 30)).toBe(true);
+    expect(lunarMonthDays({ year: 2026, month: 6, leap: true })).toBe(0);
   });
 });
