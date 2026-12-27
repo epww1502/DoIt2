@@ -1148,11 +1148,20 @@ export const useBucketStore = create<BucketState>()(
           if (pending.upserts.has(row.id) && !fields) return;
           const items = get().items;
           const local = items.find((it) => it.id === row.id);
+          let received = remote.fromRow(row, local);
+          const missing = remote.missingFields(row);
+          if (missing.length > 0) {
+            // 빠진 칸은 폰 것을 둔다. 폰에 없던 항목이면 채울 수 없으니 목록을 새로 받는다
+            if (!local) {
+              void get()
+                .pull()
+                .catch(() => {});
+              return;
+            }
+            received = remote.overlayFields(received, local, missing);
+          }
           // 아직 안 올라간 내 체크는 받은 목록 위에 다시 얹는다
-          let next = withPendingTodos(
-            remote.fromRow(row, local),
-            pending.todoOps.get(row.id)
-          );
+          let next = withPendingTodos(received, pending.todoOps.get(row.id));
           // 내가 바꾸고 아직 안 올라간 칸은 폰 것을 유지하고, 나머지는 받은 것으로
           if (fields && local) next = remote.overlayFields(next, local, fields);
           set({
@@ -1188,10 +1197,11 @@ export const useBucketStore = create<BucketState>()(
           }
           const target = findItem(row.item_id);
           if (!target) return;
-          const review = remote.reviewFromRow(
-            row,
-            myReview(target, row.user_id)
-          );
+          const before = myReview(target, row.user_id);
+          const review = remote.reviewFromRow(row, before);
+          // 큰 칸이 안 바뀌었으면 빠져서 온다 (applyRemoteRow와 같다). 폰 것을 그대로 둔다
+          if (before && row.review === undefined) review.review = before.review;
+          if (before && row.photos === undefined) review.photos = before.photos;
           replaceItem(row.item_id, {
             ...target,
             reviews: [

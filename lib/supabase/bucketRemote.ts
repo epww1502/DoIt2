@@ -319,6 +319,15 @@ export function overlayFields(
   return next as unknown as BucketItem;
 }
 
+/**
+ * 실시간으로 받은 행에 아예 없는 칸들. 서버는 큰 칸(위치를 붙인 할 것이 많을 때 등)이 이번에 안 바뀌었으면
+ * 빼고 보낸다. 비운 것(null)과 달라서, 폰에 있던 값을 그대로 둬야 한다.
+ */
+export function missingFields(row: object): string[] {
+  const received = row as Record<string, unknown>;
+  return [...PATCHABLE, 'todos'].filter((f) => received[f] === undefined);
+}
+
 /** 할 것 체크·추가를 서버의 지금 목록에 반영한다 */
 export async function applyTodoOps(itemId: string, ops: TodoOp[]) {
   if (ops.length === 0) return;
