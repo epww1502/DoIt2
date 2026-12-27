@@ -32,6 +32,7 @@ import {
 import { celebrateChristmas } from '@/lib/christmas';
 import { notifySpace } from '@/lib/push';
 import * as remote from '@/lib/supabase/bucketRemote';
+import type { LinkMove } from '@/lib/anniversary/link';
 import { trashItems } from '@/lib/trash';
 import { myReview, reviewPhotos } from '@/lib/bucket/reviews';
 import type {
@@ -82,6 +83,8 @@ type BucketState = {
   addItemsTo: (target: string | null, inputs: BucketInput[]) => Promise<void>;
   /** 바꿀 칸만 넘겨도 된다 */
   updateItem: (id: string, input: Partial<BucketInput>) => void;
+  /** 기념일 날짜를 바꿔서 연결된 것을 함께 옮긴다 (하나하나 알리지 않는다) */
+  followAnniversary: (moves: LinkMove[]) => void;
   /**
    * 할 것 하나를 체크하거나 푼다 / 할 것을 하나 더한다.
    * 공간에서는 목록 전체 대신 이 변경만 서버에 보내서, 동시에 체크해도 서로 지우지 않는다
@@ -689,6 +692,18 @@ export const useBucketStore = create<BucketState>()(
           );
         },
 
+        followAnniversary: (moves) => {
+          const changed: BucketItem[] = [];
+          for (const { id, goal, anniversary } of moves) {
+            const prev = findItem(id);
+            if (!prev) continue;
+            const next = { ...prev, goal, anniversary };
+            replaceItem(id, next);
+            changed.push(next);
+          }
+          pushItems(changed, undefined, false, ['goal', 'anniversary']);
+        },
+
         checkTodo: (itemId, todoId, done) => {
           changeTodos(itemId, [{ type: 'check', todoId, done }]);
           // 체크했을 때만 같은 공간 사람들에게 알린다 (잠깐 모았다가)
@@ -825,6 +840,7 @@ export const useBucketStore = create<BucketState>()(
           replaceItem(id, item);
           pushItems([item], undefined, false, ['done', 'started', 'repeat']);
           if (renew) {
+            // 기념일 연결은 이번 것(올해 생일)에만 남긴다
             const copy: BucketItem = {
               id: remote.newItemId(),
               kind: renew.kind,

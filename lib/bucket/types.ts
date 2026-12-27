@@ -237,6 +237,19 @@ export type BucketItem = {
   repeat?: RepeatInfo | null;
   /** 시작하기를 눌러 진행 중 (해내면 시작일은 done.startDate로 옮겨 간다) */
   started?: StartedInfo | null;
+  /** 어느 기념일의 언제 할 것인지 (기념일 화면에서 담거나 골랐을 때) */
+  anniversary?: AnniversaryLink | null;
+};
+
+export type AnniversaryLink = {
+  /** 기념일 id. 지워진 기념일이면 연결이 없는 것으로 본다 */
+  id: string;
+  /** 그 기념일의 몇 번째 날인지. YYYY-MM-DD (목표 날짜는 다른 날로 잡아도 된다) */
+  date: string;
+  /** '1주년', '지우 생일' */
+  label: string;
+  /** 그 기념일 때문에 새로 담았는지 (원래 목록에 있던 것을 골랐으면 false) */
+  added: boolean;
 };
 
 /** 항목에 붙인 링크. 제목·사진은 붙일 때 그 페이지에서 받아 둔다 (못 받으면 없다) */
@@ -403,4 +416,5 @@ export type BucketInput = Pick<
   | 'links'
   | 'repeat'
   | 'started'
+  | 'anniversary'
 >;

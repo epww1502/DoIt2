@@ -188,6 +188,7 @@ export type Database = {
       };
       bucket_items: {
         Row: {
+          anniversary: Json | null;
           category: string;
           created_at: string;
           created_by: string | null;
@@ -209,6 +210,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          anniversary?: Json | null;
           category: string;
           created_at?: string;
           created_by?: string | null;
@@ -230,6 +232,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          anniversary?: Json | null;
           category?: string;
           created_at?: string;
           created_by?: string | null;

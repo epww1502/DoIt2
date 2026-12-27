@@ -21,10 +21,12 @@ import {
   DEFAULT_GOAL_REMIND,
   isResting,
   newTodoId,
+  type AnniversaryLink,
   type BucketItem,
 } from '@/lib/bucket/types';
 import { todayKey } from '@/lib/date';
 import { showAlert } from '@/lib/dialog';
+import { showToast } from '@/lib/toast';
 import { trackStep } from '@/lib/steps';
 import {
   anniversaryKey,
@@ -71,9 +73,15 @@ export default function PlanAnniversaryScreen() {
   const todo = useMemo(() => {
     const open = items.filter((it) => !it.done && !isResting(it, day));
     // 이미 그날로 정한 것을 맨 위에
-    const planned = (it: BucketItem) => Number(it.goal?.date === day);
+    const planned = (it: BucketItem) => Number(isChosen(it, day, params.id));
     return open.sort((a, b) => planned(b) - planned(a));
-  }, [items, day]);
+  }, [items, day, params.id]);
+
+  /** 이 기념일에 할 것으로 잇는다. added: 이 화면에서 새로 담았는지 */
+  const linkTo = (added: boolean): AnniversaryLink | null =>
+    anniversary && occasion
+      ? { id: anniversary.id, date: day, label: occasion, added }
+      : null;
 
   // 다시 뽑을 때마다 바뀐다
   const [round, setRound] = useState(0);
@@ -107,6 +115,7 @@ export default function PlanAnniversaryScreen() {
     addItem({
       ...suggestionToInput(idea, null, newTodoId),
       goal: { date: day, remind: DEFAULT_GOAL_REMIND },
+      anniversary: linkTo(true),
     });
     if (anniversary) trackStep('anniversary_idea_added', anniversary.kind);
     router.back();
@@ -114,12 +123,22 @@ export default function PlanAnniversaryScreen() {
   };
 
   const choose = (item: BucketItem) => {
-    if (item.goal?.date === day) {
+    // 이 기념일에 담은 것을 다른 해로 옮긴 것이면 '새로 담은 것'을 그대로 둔다
+    const added =
+      item.anniversary?.id === params.id && !!item.anniversary?.added;
+    const link = linkTo(added);
+    const linked = link ? { anniversary: link } : {};
+    if (isChosen(item, day, params.id)) {
+      // 날짜만 같던 것도 이제 이 기념일에 잇는다
+      if (link && item.anniversary?.id !== link.id) {
+        updateItem(item.id, linked);
+      }
       router.back();
       return;
     }
     const apply = () => {
       updateItem(item.id, {
+        ...linked,
         goal: {
           date: day,
           remind: item.goal?.remind ?? DEFAULT_GOAL_REMIND,
@@ -137,6 +156,19 @@ export default function PlanAnniversaryScreen() {
       `지금은 ${goalLabel(item.goal)}로 정해져 있어요.`,
       [
         { text: '그대로 두기', style: 'cancel' },
+        // 기념일이 평일이면 가까운 주말로 잡아 둔 채 잇는다
+        ...(link
+          ? [
+              {
+                text: '날짜는 두고 기념일에만 잇기',
+                onPress: () => {
+                  updateItem(item.id, linked);
+                  router.back();
+                  showToast(`'${link.label}'에 할 것으로 이었어요`);
+                },
+              },
+            ]
+          : []),
         { text: `${label}로 옮기기`, onPress: apply },
       ]
     );
@@ -249,7 +281,7 @@ export default function PlanAnniversaryScreen() {
                 </Text>
               ) : null}
             </View>
-            {item.goal?.date === day ? (
+            {isChosen(item, day, params.id) ? (
               <Text weight="600" size={13} className="text-primary">
                 정했어요
               </Text>
@@ -259,4 +291,11 @@ export default function PlanAnniversaryScreen() {
       />
     </SafeAreaView>
   );
+}
+
+/** 이미 이날(이 기념일)에 하기로 했는지 */
+function isChosen(item: BucketItem, day: string, anniversaryId?: string) {
+  const link = item.anniversary;
+  if (link && link.id === anniversaryId && link.date === day) return true;
+  return item.goal?.date === day;
 }

@@ -10,6 +10,7 @@ import { DATE_FORMAT } from '@/lib/date';
 import type { SpecialDate } from '@/lib/specialDays';
 
 import { upcomingDates } from './dates';
+import { isPlannedFor } from './link';
 import type { Anniversary } from './types';
 
 /** 며칠 안에 오는 기념일만 */
@@ -21,14 +22,9 @@ export type UpcomingAnniversary = {
   anniversary: Anniversary;
   date: string;
   label: string;
-  /** 그날로 정해 둔 (아직 안 한) 버킷리스트 */
+  /** 그날 하기로 한 (아직 안 한) 버킷리스트. 연결된 것은 다른 날로 잡았어도 들어 있다 */
   planned: BucketItem[];
 };
-
-/** 그날로 정해 둔 (아직 안 한) 항목. 기간으로 잡은 것은 그 자리에 그대로 둔다 */
-function plannedFor(item: BucketItem, day: string) {
-  return !!item.goal && !item.done && item.goal.date === day;
-}
 
 /** 자주 오는 정기 모임 (맨 위에 둔 것은 다른 기념일처럼 센다) */
 const minor = (a: Anniversary) => a.kind === 'meet' && !a.pinned;
@@ -44,6 +40,7 @@ export function upcomingAnniversaries(
   }: { days?: number; max?: number } = {}
 ): UpcomingAnniversary[] {
   const last = dayjs(today).add(days, 'day').format(DATE_FORMAT);
+  const alive = new Set(anniversaries.map((a) => a.id));
   const near = anniversaries
     .flatMap((anniversary) => {
       const next = upcomingDates(anniversary, today, 1)[0];
@@ -53,7 +50,9 @@ export function upcomingAnniversaries(
           anniversary,
           date: next.date,
           label: next.label,
-          planned: items.filter((it) => plannedFor(it, next.date)),
+          planned: items.filter((it) =>
+            isPlannedFor(it, anniversary.id, next.date, alive)
+          ),
         },
       ];
     })
@@ -95,7 +94,10 @@ export function mixUpcoming(
   /** 설날 같은 특별한 날 (담은 일정이 아니라서 total에는 세지 않는다) */
   specials: SpecialDate[] = []
 ): { groups: MixedGroup[]; total: number } {
-  const attached = new Set(entries.flatMap((e) => e.planned));
+  // 다른 날(가까운 토요일)로 잡은 것은 그 날짜 자리에도 그대로 둔다
+  const attached = new Set(
+    entries.flatMap((e) => e.planned.filter((it) => it.goal?.date === e.date))
+  );
   type Dated = { date: string; row: UpcomingRowEntry };
   const dated: Dated[] = [];
   for (const group of upcoming.groups) {

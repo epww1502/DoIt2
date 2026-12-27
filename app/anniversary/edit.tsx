@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LinkedItems } from '@/components/anniversary/LinkedItems';
 import { PastRecordList } from '@/components/anniversary/PastRecordList';
 import { RuleField } from '@/components/anniversary/RuleField';
 import {
@@ -36,6 +37,11 @@ import {
   titleOf,
   upcomingDates,
 } from '@/lib/anniversary/dates';
+import {
+  followAnniversary,
+  isPlannedFor,
+  removableWith,
+} from '@/lib/anniversary/link';
 import { lunarLabel, toLunar } from '@/lib/anniversary/lunar';
 import { pastRecords } from '@/lib/anniversary/past';
 import {
@@ -48,10 +54,11 @@ import {
   type AnniversaryKind,
   type AnniversaryRule,
 } from '@/lib/anniversary/types';
-import type { GoalRemind } from '@/lib/bucket/types';
+import type { BucketItem, GoalRemind } from '@/lib/bucket/types';
 import { todayKey } from '@/lib/date';
 import { showAlert } from '@/lib/dialog';
 import { ensureReminderPermission } from '@/lib/reminders';
+import { showToast } from '@/lib/toast';
 import {
   anniversaryKey,
   useAnniversaryStore,
@@ -61,6 +68,7 @@ import { useSpace } from '@/store/useSpaceStore';
 
 const MAX_DATE = '2099-12-31';
 const NO_ITEMS: Anniversary[] = [];
+const NO_TODO: BucketItem[] = [];
 
 /** 기념일 추가 2(kind)이자 고치기(id, space) */
 export default function EditAnniversaryScreen() {
@@ -142,7 +150,11 @@ function AnniversaryForm({
     saving,
     onDiscard: () => {},
     // 새로 담았으면 종류 고르는 화면까지 닫는다
-    exit: () => router.dismiss(editing ? 1 : 2),
+    exit: () => {
+      // 위젯으로 바로 열었으면 뒤에 화면이 없다
+      if (router.canDismiss()) router.dismiss(editing ? 1 : 2);
+      else router.replace('/');
+    },
   });
 
   const items = useBucketStore((s) => s.items);
@@ -155,8 +167,20 @@ function AnniversaryForm({
         : [],
     [editing, spaceId, currentSpace, items, today]
   );
+  // 이 기념일에 하기로 한 것 (연결한 것과, 다음 그날로 날짜를 잡아 둔 것)
+  const spaceItems = useBucketStore((s) =>
+    s.spaceId === spaceId ? s.items : (s.cache[spaceId ?? LOCAL_KEY] ?? NO_TODO)
+  );
   const nextDay = editing ? upcomingDates(editing, today, 1)[0] : undefined;
   const spaceParam = spaceId ?? LOCAL_KEY;
+  const alive = new Set(siblings.map((a) => a.id));
+  const planned = editing
+    ? spaceItems.filter(
+        (it) =>
+          (!it.done && it.anniversary?.id === editing.id) ||
+          (nextDay && isPlannedFor(it, editing.id, nextDay.date, alive))
+      )
+    : [];
 
   const name = titleOf(kind, title);
   const preview = upcomingDates(
@@ -181,35 +205,75 @@ function AnniversaryForm({
       showAlert('저장하지 못했어요', '연결을 확인하고 다시 눌러 주세요.');
       return;
     }
+    if (editing) {
+      const moves = followAnniversary(
+        spaceItems,
+        editing,
+        { kind, title: name, date, rules },
+        today
+      );
+      if (moves.length > 0) {
+        enterSpaceOf(spaceId);
+        useBucketStore.getState().followAnniversary(moves);
+        const moved = moves.filter(
+          (m) =>
+            m.goal?.date !== spaceItems.find((it) => it.id === m.id)?.goal?.date
+        ).length;
+        if (moved > 0) showToast(`할 것 ${moved}개의 날짜도 같이 옮겼어요`);
+      }
+    }
     if (remind.length > 0) {
       void ensureReminderPermission(true).catch(() => {});
     }
     leave();
   };
 
-  const confirmRemove = () =>
+  /** 기념일을 먼저 지우고, 지워졌을 때만 같이 담은 것을 휴지통으로 옮긴다 */
+  const remove = async (withItems: string[]) => {
+    setSaving(true);
+    try {
+      await useAnniversaryStore.getState().remove(spaceId, editing!.id);
+    } catch {
+      setSaving(false);
+      showAlert('지우지 못했어요', '연결을 확인하고 다시 해 주세요.');
+      return;
+    }
+    if (withItems.length > 0) {
+      // 지우기는 지금 보고 있는 공간의 목록에서 한다
+      enterSpaceOf(spaceId);
+      useBucketStore.getState().removeItems(withItems);
+      showToast(`할 것 ${withItems.length}개는 휴지통에 있어요`, {
+        label: '보기',
+        onPress: () => router.push('/trash'),
+      });
+    }
+    leave();
+  };
+
+  const confirmRemove = () => {
+    const ids = removableWith(spaceItems, editing!.id).map((it) => it.id);
+    const title = `'${editing!.title}' 기념일을 지울까요?`;
+    if (ids.length === 0) {
+      showAlert(title, '휴지통에 남지 않고 바로 지워져요.', [
+        { text: '취소', style: 'cancel' },
+        { text: '지우기', style: 'destructive', onPress: () => remove([]) },
+      ]);
+      return;
+    }
     showAlert(
-      `'${editing!.title}' 기념일을 지울까요?`,
-      '휴지통에 남지 않고 바로 지워져요.',
+      title,
+      `이 기념일에 하려고 담은 것 중 아직 안 한 ${ids.length}개도 같이 지울 수 있어요. 같이 지운 것은 휴지통에 48시간 남고, 해낸 기록은 그대로 있어요.`,
       [
         { text: '취소', style: 'cancel' },
+        { text: '기념일만 지우기', onPress: () => remove([]) },
         {
-          text: '지우기',
+          text: `할 것 ${ids.length}개도 같이 지우기`,
           style: 'destructive',
-          onPress: async () => {
-            setSaving(true);
-            try {
-              await useAnniversaryStore.getState().remove(spaceId, editing!.id);
-            } catch {
-              setSaving(false);
-              showAlert('지우지 못했어요', '연결을 확인하고 다시 해 주세요.');
-              return;
-            }
-            leave();
-          },
+          onPress: () => remove(ids),
         },
       ]
     );
+  };
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
@@ -251,6 +315,13 @@ function AnniversaryForm({
                   })
                 }
               />
+            </View>
+          ) : null}
+
+          {planned.length > 0 ? (
+            <View>
+              <FieldLabel>하기로 한 것</FieldLabel>
+              <LinkedItems items={planned} spaceId={spaceId} />
             </View>
           ) : null}
 

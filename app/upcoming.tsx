@@ -474,6 +474,14 @@ function AnniversaryRow({
             <Text weight="600" size={14} numberOfLines={1} className="flex-1">
               {item.title}
             </Text>
+            {/* 가까운 주말처럼 다른 날로 잡은 것 */}
+            {item.goal?.date !== date ? (
+              <Text variant="muted" size={12}>
+                {item.goal
+                  ? dayjs(item.goal.date).format('M월 D일 (dd)')
+                  : '날짜 미정'}
+              </Text>
+            ) : null}
           </Pressable>
         ))
       ) : (

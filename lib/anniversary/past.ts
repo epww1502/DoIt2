@@ -1,6 +1,7 @@
 /**
  * 지난 기념일에 한 것: 지난 기념일 날(1주년, 100일, 생일…)에 남긴 기록을 모은다.
  * 기간 기록(여행처럼 며칠에 걸친 것)은 그 기간에 기념일이 들어 있으면 넣는다.
+ * 그 기념일에 연결해 둔 것은 다른 날에 했어도 넣는다.
  */
 import { allRecordPhotos, type AuthoredPhoto } from '@/lib/bucket/reviews';
 import type { BucketItem } from '@/lib/bucket/types';
@@ -34,19 +35,22 @@ export function pastOccurrences(a: DateInfo, today: string) {
  * 한 기록은 한 번만 (기간 기록이 기념일 두 번에 걸쳐도 가까운 쪽에)
  */
 export function pastRecords(
-  a: DateInfo,
+  a: DateInfo & { id?: string },
   items: BucketItem[],
   today: string
 ): PastRecord[] {
   const days = pastOccurrences(a, today);
-  if (days.length === 0) return [];
   const out: PastRecord[] = [];
   for (const item of items) {
     const done = item.done;
     if (!done?.date) continue;
     const from =
       done.startDate && done.startDate < done.date ? done.startDate : done.date;
-    const hit = days.find((o) => o.date >= from && o.date <= done.date);
+    const link = item.anniversary;
+    const hit =
+      link && link.id === a.id && link.date < today
+        ? link
+        : days.find((o) => o.date >= from && o.date <= done.date);
     if (!hit) continue;
     out.push({
       item,

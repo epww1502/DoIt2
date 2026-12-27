@@ -23,7 +23,8 @@ import {
   type PlaceInfo,
   type RecordPhoto,
   type RepeatInfo,
-  type StartedInfo,
+  type AnniversaryLink,
+  StartedInfo,
 } from '@/lib/bucket/types';
 
 import { supabase } from './client';
@@ -157,6 +158,7 @@ export function fromRow(
     goal: (row.goal as GoalInfo | null) ?? null,
     repeat: (row.repeat as RepeatInfo | null) ?? null,
     started: (row.started as StartedInfo | null) ?? null,
+    anniversary: (row.anniversary as AnniversaryLink | null) ?? null,
     reviews: row.item_reviews
       ? row.item_reviews.map((r) =>
           reviewFromRow(
@@ -194,6 +196,7 @@ function toRow(
     goal: (item.goal ?? null) as Json,
     repeat: (item.repeat ?? null) as Json,
     started: (item.started ?? null) as Json,
+    anniversary: (item.anniversary ?? null) as Json,
     created_at: item.createdAt,
   };
   if (!withTodos) delete row.todos;
@@ -260,6 +263,7 @@ const PATCHABLE = new Set([
   'goal',
   'repeat',
   'started',
+  'anniversary',
 ]);
 
 /** 올릴 행에서 바뀐 칸만 남긴다 (모르는 칸 이름은 무시). withTodos면 할 것도 넣는다 */
