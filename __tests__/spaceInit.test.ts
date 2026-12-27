@@ -1,6 +1,7 @@
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
 
-import { InvalidAccountCodeError } from '@/lib/supabase/account';
+import { AdminPinError, InvalidAccountCodeError } from '@/lib/supabase/account';
+import { showAlert } from '@/lib/dialog';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
@@ -27,6 +28,7 @@ jest.mock('@/lib/supabase/client', () => ({
     }),
   },
 }));
+jest.mock('@/lib/dialog', () => ({ showAlert: jest.fn() }));
 jest.mock('@/lib/connection', () => ({ noteFailure: jest.fn() }));
 jest.mock('@/lib/photoCache', () => ({ clearSavedPhotos: jest.fn() }));
 jest.mock('@/lib/bucket/photo', () => ({ deletePhoto: jest.fn() }));
@@ -36,7 +38,9 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 jest.mock('@/lib/supabase/account', () => {
   class InvalidAccountCodeError extends Error {}
+  class AdminPinError extends Error {}
   return {
+    AdminPinError,
     InvalidAccountCodeError,
     signInWithAccountCode: (code: string) => mockRestore(code),
     ensureAccountCode: () => mockIssue(),
@@ -110,6 +114,20 @@ describe('켤 때 계정 확인', () => {
     expect(mockSignOut).toHaveBeenCalled();
     expect(useSpaceStore.getState().status).toBe('error');
     expect(useSettingsStore.getState().accountCode?.userId).toBe('old-user');
+  });
+
+  it('관리자 계정은 PIN이 있어야 해서 저절로 돌아가지 않고, 저장한 코드는 남긴다', async () => {
+    saved('admin-user', 'ADMI-NADM-INAD');
+    mockGetSession.mockResolvedValue(noSession);
+    mockSignInAnonymously.mockResolvedValue(anon('temp-user'));
+    mockRestore.mockRejectedValue(new AdminPinError(null));
+    await useSpaceStore.getState().init();
+    expect(showAlert).toHaveBeenCalled();
+    expect(useSpaceStore.getState().status).toBe('ready');
+    expect(useSpaceStore.getState().userId).toBe('temp-user');
+    await flush();
+    expect(mockIssue).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().accountCode?.userId).toBe('admin-user');
   });
 
   it('저장한 코드를 더 못 쓰면 새 계정으로 시작하고 새 코드를 저장한다', async () => {

@@ -5,10 +5,12 @@ import { deletePhoto } from '@/lib/bucket/photo';
 import {
   deleteMyAccount,
   ensureAccountCode,
+  AdminPinError,
   InvalidAccountCodeError,
   signInWithAccountCode,
 } from '@/lib/supabase/account';
 import { noteFailure } from '@/lib/connection';
+import { showAlert } from '@/lib/dialog';
 import { clearSavedPhotos } from '@/lib/photoCache';
 import { removePhoto, uploadPhoto } from '@/lib/supabase/bucketRemote';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase/client';
@@ -36,7 +38,7 @@ type SpaceState = {
 
   init: () => Promise<void>;
   /** 계정 코드로 다른 폰에서 쓰던 계정을 불러온다. 실패하면 보여줄 문구를 담은 Error */
-  restoreAccount: (code: string) => Promise<void>;
+  restoreAccount: (code: string, pin?: string) => Promise<void>;
   /** 계정을 지우고 새 익명 계정으로 다시 시작한다. 실패하면 보여줄 문구를 담은 Error */
   deleteAccount: () => Promise<void>;
   refreshSpaces: () => Promise<void>;
@@ -164,13 +166,21 @@ export const useSpaceStore = create<SpaceState>((set, get) => {
             try {
               userId = await signInWithAccountCode(saved.code);
             } catch (e) {
-              if (!(e instanceof InvalidAccountCodeError)) {
+              if (e instanceof AdminPinError) {
+                // 관리자 계정은 PIN 없이 저절로 돌아갈 수 없다. 저장한 코드는 두고
+                // 직접 불러오게 알린다 (계정 불러오기 화면이 그 코드를 채워 준다)
+                showAlert(
+                  '관리자 계정에서 로그아웃됐어요',
+                  '설정 > 내 프로필의 계정 불러오기에서 PIN을 넣으면 돌아갈 수 있어요.'
+                );
+              } else if (!(e instanceof InvalidAccountCodeError)) {
                 // 인터넷 문제: 잠깐 들어간 익명 계정을 이 폰에서 지워야 다음에 다시 코드로 돌아간다
                 await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
                 throw e;
+              } else {
+                // 코드를 더 이상 못 쓴다 (계정을 지웠거나 다른 폰에서 새 코드를 만듦)
+                useSettingsStore.getState().setAccountCode(null);
               }
-              // 코드를 더 이상 못 쓴다 (계정을 지웠거나 다른 폰에서 새 코드를 만듦)
-              useSettingsStore.getState().setAccountCode(null);
             }
           }
         }
@@ -185,8 +195,8 @@ export const useSpaceStore = create<SpaceState>((set, get) => {
       }
     },
 
-    restoreAccount: async (code) => {
-      const userId = await signInWithAccountCode(code);
+    restoreAccount: async (code, pin) => {
+      const userId = await signInWithAccountCode(code, pin);
       set({ userId, spaces: [] });
       // 다음에 로그인이 사라져도 이 계정으로 돌아오게 코드를 저장해 둔다
       useSettingsStore.getState().setAccountCode({ userId, code });
