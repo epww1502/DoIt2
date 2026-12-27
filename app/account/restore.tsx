@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,6 +36,7 @@ function savedCode() {
 
 /** 다른 폰에서 쓰던 계정을 계정 코드로 불러오기. 관리자 계정이면 코드 다음에 PIN을 묻는다 */
 export default function RestoreAccountScreen() {
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const restoreAccount = useSpaceStore((s) => s.restoreAccount);
   const keyboardHeight = useKeyboardHeight();
   const [code, setCode] = useState(savedCode);
@@ -48,6 +49,14 @@ export default function RestoreAccountScreen() {
     ? pin.length === ADMIN_PIN_LENGTH
     : code.replace(/-/g, '').length === CODE_LENGTH;
 
+  /** 시작 화면에서 왔으면 맨 아래에 홈 대신 시작 화면이 깔려 있어서, 홈으로 바꿔 준다 */
+  const goHome = () => {
+    // 불러온 계정이 비어 있어도 처음 온 사람으로 보고 시작 화면에 다시 보내지 않게
+    useSettingsStore.getState().setWelcomed(true);
+    router.dismissAll();
+    if (from === 'welcome') router.replace('/');
+  };
+
   const restore = async () => {
     setBusy(true);
     setError(null);
@@ -57,7 +66,7 @@ export default function RestoreAccountScreen() {
       if (useSpaceStore.getState().status === 'error') {
         // 계정은 불러왔지만 공간 목록을 아직 못 받았다
         await useBucketStore.getState().switchSpace(null);
-        router.dismissAll();
+        goHome();
         showAlert(
           '계정을 불러왔어요',
           '공간 목록은 아직 받지 못했어요. 인터넷이 연결되면 저절로 다시 받아요. 설정의 공간 카드에서 다시 시도할 수도 있어요.'
@@ -70,7 +79,7 @@ export default function RestoreAccountScreen() {
         .getState()
         .switchSpace(first?.id ?? null)
         .catch(() => {});
-      router.dismissAll();
+      goHome();
       showAlert(
         '계정을 불러왔어요',
         first ? `'${first.name}' 공간으로 돌아왔어요.` : undefined

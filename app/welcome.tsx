@@ -335,7 +335,7 @@ export default function WelcomeScreen() {
               label="다른 폰에서 쓰던 계정 불러오기"
               onPress={() => {
                 awaitingJoin.current = false;
-                router.push('/account/restore');
+                router.push('/account/restore?from=welcome');
               }}
             />
           </View>
