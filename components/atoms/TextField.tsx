@@ -28,7 +28,7 @@ export function TextField({
     <View
       className={cn(
         'flex-row items-center rounded-xl px-4',
-        isSearch ? 'h-11 bg-accent' : 'h-12 bg-accent',
+        isSearch ? 'h-11 bg-accent' : 'h-12 border border-input bg-card',
         className
       )}
     >
@@ -53,7 +53,7 @@ export function TextField({
           accessibilityLabel="지우기"
           hitSlop={8}
           onPress={() => onChangeText?.('')}
-          className="ml-2 h-5 w-5 items-center justify-center rounded-full bg-muted-foreground/40"
+          className="ml-2 h-5 w-5 items-center justify-center rounded-full bg-muted-foreground/70 active:opacity-60"
         >
           <Icon as={X} size={13} className="text-white" />
         </Pressable>

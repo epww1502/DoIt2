@@ -23,7 +23,7 @@ export function NavBar({ title, onBack, right }: NavBarProps) {
           accessibilityLabel="뒤로가기"
           hitSlop={8}
           onPress={onBack ?? (() => router.back())}
-          className="h-10 w-10 items-center justify-center"
+          className="h-10 w-10 items-center justify-center rounded-full active:bg-accent"
         >
           <Icon as={ChevronLeft} size={24} />
         </Pressable>

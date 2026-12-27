@@ -104,7 +104,7 @@ export function FabMenu({ accessibilityLabel, bottom, items }: FabMenuProps) {
                 </Pressable>
               </Animated.View>
             ))}
-            <Fab icon={X} solid accessibilityLabel="닫기" onPress={close} />
+            <Fab icon={X} accessibilityLabel="닫기" onPress={close} />
           </View>
         </View>
       </Modal>

@@ -6,25 +6,28 @@ import { cn } from '@/lib/utils';
 import { Text } from './Text';
 
 // 아기자기한 테마: 알약 모양 버튼 (높이는 그대로)
-const buttonVariants = cva('items-center justify-center rounded-full', {
-  variants: {
-    variant: {
-      // 메인 색 배경
-      primary: 'bg-primary',
-      // 테두리만
-      outline: 'border border-border bg-card',
-      // 텍스트만 ("나중에 할게요")
-      ghost: 'bg-transparent',
-      // 지우기처럼 되돌리기 어려운 동작
-      destructive: 'bg-destructive',
+const buttonVariants = cva(
+  'items-center justify-center rounded-full active:scale-[0.97] active:opacity-80',
+  {
+    variants: {
+      variant: {
+        // 메인 색 배경
+        primary: 'bg-primary',
+        // 테두리만
+        outline: 'border border-border bg-card',
+        // 텍스트만 ("나중에 할게요")
+        ghost: 'bg-transparent',
+        // 지우기처럼 되돌리기 어려운 동작
+        destructive: 'bg-destructive',
+      },
+      size: {
+        lg: 'h-14 px-5',
+        md: 'h-11 px-4',
+      },
     },
-    size: {
-      lg: 'h-14 px-5',
-      md: 'h-11 px-4',
-    },
-  },
-  defaultVariants: { variant: 'primary', size: 'lg' },
-});
+    defaultVariants: { variant: 'primary', size: 'lg' },
+  }
+);
 
 const labelVariants = cva('', {
   variants: {

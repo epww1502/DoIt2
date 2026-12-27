@@ -75,7 +75,7 @@ export function HomeTipCard({ tip, together }: HomeTipCardProps) {
   }[tip];
 
   return (
-    <View className="mx-5 mb-4 flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-accent">
+    <View className="flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-accent">
       <View className="flex-1 gap-0.5">
         <Text weight="600" size={14}>
           {title}

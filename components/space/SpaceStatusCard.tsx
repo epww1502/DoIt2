@@ -54,7 +54,7 @@ export function SpaceStatusCard() {
         }
         router.push(spaceCount > 0 ? '/space/list' : '/space/new');
       }}
-      className="flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-accent active:opacity-70"
+      className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 active:opacity-70"
     >
       <SpaceAvatar
         emoji={current.emoji}

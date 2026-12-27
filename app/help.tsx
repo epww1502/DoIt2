@@ -71,7 +71,7 @@ function Question({
   onToggle: () => void;
 }) {
   return (
-    <View className="rounded-2xl bg-accent">
+    <View className="rounded-2xl border border-border bg-card">
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}

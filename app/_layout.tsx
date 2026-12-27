@@ -33,7 +33,7 @@ import { PolicyNotice } from '@/components/sync/PolicyNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
 import { hexToRgbTriple } from '@/constants/palettes';
 import { NAV_THEME } from '@/constants/theme';
-import { surfaceVars } from '@/constants/themeSurface';
+import { onPrimary, primaryText, surfaceVars } from '@/constants/themeSurface';
 import { ThemeModeProvider, useThemeMode } from '@/contexts/ThemeModeContext';
 import { useFontsLoader } from '@/hooks/useFontsLoader';
 import { useStartupUpdate } from '@/hooks/useStartupUpdate';
@@ -93,9 +93,13 @@ function RootLayoutInner() {
     () =>
       vars({
         '--color-primary': hexToRgbTriple(primary),
+        '--color-primary-text': hexToRgbTriple(
+          primaryText(primary, colorScheme === 'dark' ? 'dark' : 'light')
+        ),
+        '--color-on-primary': hexToRgbTriple(onPrimary(primary)),
         ...surfaceVars(surface),
       }),
-    [primary, surface]
+    [primary, surface, colorScheme]
   );
   const navTheme = useMemo(() => {
     const base = NAV_THEME[colorScheme ?? 'light'];
@@ -142,8 +146,6 @@ function RootLayoutInner() {
       <IconCleanupNotice />
       {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
       <SeasonNotice />
-      {/* 스토어에 새 버전이 나왔으면 한 번 권한다 (막지는 않는다) */}
-      <StoreUpdateNotice />
       {/* 화면 없이: 큰 기념일 날 처음 열면 축하 화면을 한 번 (다른 안내가 끝난 뒤) */}
       <AnniversaryCelebration />
       <View className="flex-1 bg-background" style={themeVars}>
@@ -240,6 +242,8 @@ function RootLayoutInner() {
         </SafeAreaProvider>
         {/* 새 버전을 다 받아 두면 아래에 '다시 시작' 띠 */}
         <UpdateReadyBanner />
+        {/* 스토어에 새 버전이 나왔으면 홈 아래에 띠로 권한다 (막지는 않는다) */}
+        <StoreUpdateNotice />
         {/* '하고 싶어요'를 누른 뒤 날짜를 정해 볼지 묻는 토스트와 날 고르는 창 */}
         <WantAskHost />
         {/* 팝업도 테마 변수 안에 둬야 테마색·바탕색을 따라간다 */}

@@ -35,7 +35,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
             className={cn(
-              'flex-1 flex-row items-center justify-center gap-1 rounded-full',
+              'flex-1 flex-row items-center justify-center gap-1 rounded-full active:opacity-60',
               selected && 'border border-border bg-card'
             )}
           >

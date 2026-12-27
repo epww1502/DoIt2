@@ -6,6 +6,8 @@ import { categoryTint } from '@/constants/categoryTint';
 import { useThemeMode } from '@/contexts/ThemeModeContext';
 import type { CategoryKey } from '@/lib/bucket/types';
 import { cn } from '@/lib/utils';
+import { onPrimary } from '@/constants/themeSurface';
+import { usePrimaryColor } from '@/store/useSettingsStore';
 
 import { Icon } from './Icon';
 import { Text } from './Text';
@@ -28,6 +30,7 @@ export function Chip({
   onPress,
 }: ChipProps) {
   const { colorScheme } = useThemeMode();
+  const onColor = onPrimary(usePrimaryColor());
   const tint =
     category && !selected ? categoryTint(category, colorScheme) : null;
   const textClass = selected ? 'text-primary-foreground' : 'text-foreground';
@@ -39,7 +42,7 @@ export function Chip({
       accessibilityLabel={label}
       onPress={onPress}
       className={cn(
-        'h-10 flex-row items-center justify-center gap-1 rounded-full border px-4',
+        'h-10 flex-row items-center justify-center gap-1 rounded-full border px-4 active:opacity-70',
         selected ? 'border-primary bg-primary' : 'border-border bg-card'
       )}
       style={
@@ -50,7 +53,7 @@ export function Chip({
         <CategoryIcon
           category={category}
           size={15}
-          color={selected ? '#FFFFFF' : undefined}
+          color={selected ? onColor : undefined}
         />
       ) : icon ? (
         <Icon as={icon} size={15} className={textClass} />

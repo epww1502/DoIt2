@@ -29,6 +29,7 @@ import {
 import { useAnniversaries } from '@/hooks/useAnniversaries';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useTabBarScroll } from '@/hooks/useTabBarShrink';
+import { useBottomNoticeLift } from '@/hooks/useBottomNotice';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { clashDays, clashLabel } from '@/lib/bucket/allSpaces';
 import { matchesQuery, sortItems } from '@/lib/bucket/search';
@@ -68,6 +69,7 @@ const NO_SELECTION = {
 export function AllSpacesList() {
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const noticeLift = useBottomNoticeLift();
   const tabBarScroll = useTabBarScroll();
   const refreshControl = usePullRefresh();
   useAllSpacesSync();
@@ -257,7 +259,7 @@ export function AllSpacesList() {
       />
       <FabMenu
         accessibilityLabel="새로 담기"
-        bottom={tabBarSpace + 12}
+        bottom={tabBarSpace + noticeLift + 12}
         items={[
           {
             label: '기념일 추가',

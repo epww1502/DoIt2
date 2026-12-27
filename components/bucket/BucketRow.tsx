@@ -7,6 +7,7 @@ import { Icon, Text } from '@/components/atoms';
 import { SOFT_SHADOW } from '@/constants/shadow';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
 import {
+  dayCount,
   getCategory,
   isInProgress,
   itemTodos,
@@ -15,6 +16,7 @@ import {
   type BucketItem,
 } from '@/lib/bucket/types';
 
+import { todayKey } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 import { goalDday, goalPassed } from './goalDday';
@@ -60,21 +62,15 @@ export function BucketRow({ item, want, onOpen, tag, ...selection }: RowProps) {
       style={SOFT_SHADOW}
     >
       <ItemIcon item={item} size={48} iconSize={22} />
-      <View className="flex-1 gap-0.5 pr-6">
-        <View className="flex-row items-center gap-2">
-          <Text
-            weight="600"
-            size={16}
-            numberOfLines={1}
-            className="flex-shrink"
-          >
-            {item.title}
-          </Text>
+      <View className="flex-1 gap-1 pr-2">
+        {/* 제목은 두 줄까지 다 보이고, 배지는 아랫줄로 내린다 */}
+        <Text weight="600" size={16} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <View className="flex-row items-center gap-1.5">
           <StartedBadge item={item} />
           <GoalBadge item={item} />
           <TodoBadge item={item} />
-        </View>
-        <View className="flex-row items-center gap-1.5">
           {tag}
           <Text variant="muted" size={13} numberOfLines={1} className="shrink">
             {meta}
@@ -102,7 +98,7 @@ function TodoBadge({ item }: { item: BucketItem }) {
   return (
     <View className="flex-row items-center gap-0.5 rounded-full px-1.5 py-0.5 bg-accent">
       <Icon as={Check} size={11} strokeWidth={3} className="text-primary" />
-      <Text weight="700" size={11} className="text-primary">
+      <Text weight="700" size={12} className="text-primary">
         {done}/{todos.length}
       </Text>
     </View>
@@ -166,8 +162,8 @@ function StartedBadge({ item }: { item: BucketItem }) {
   if (!isInProgress(item)) return null;
   return (
     <View className="rounded-full bg-primary px-2 py-0.5">
-      <Text weight="700" size={11} className="text-primary-foreground">
-        진행 중
+      <Text weight="700" size={12} className="text-primary-foreground">
+        {Math.max(dayCount(item.started!.date, todayKey()), 1)}일째
       </Text>
     </View>
   );
@@ -186,7 +182,7 @@ function GoalBadge({ item }: { item: BucketItem }) {
     >
       <Text
         weight="700"
-        size={11}
+        size={12}
         className={passed ? 'text-muted-foreground' : 'text-primary'}
       >
         {goalDday(item.goal.date)}

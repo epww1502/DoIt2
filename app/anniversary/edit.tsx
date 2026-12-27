@@ -277,7 +277,7 @@ function AnniversaryForm({
                   : dayjs(date).format('YYYY년 M월 D일')
               }`}
               onPress={() => setPicking(true)}
-              className="h-12 flex-row items-center justify-between rounded-xl px-4 bg-accent active:opacity-70"
+              className="h-12 flex-row items-center justify-between rounded-xl border border-input bg-card px-4 active:opacity-70"
             >
               <Text weight="500" size={16}>
                 {born
