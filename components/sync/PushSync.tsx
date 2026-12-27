@@ -53,7 +53,12 @@ export async function openFromNotification(data: PushData) {
       .pull()
       .catch(() => {});
   }
-  if (anniversary) {
+  if (data.letterId) {
+    router.push({
+      pathname: '/anniversary/letter',
+      params: { id: data.letterId },
+    });
+  } else if (anniversary) {
     router.push('/anniversary');
   } else if (itemId) {
     router.push({

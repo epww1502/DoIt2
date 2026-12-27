@@ -12,6 +12,8 @@ type LeaveGuardOptions = {
   onDiscard: () => void;
   /** 저장을 마치고 나가는 법. 기본은 한 화면 뒤로 */
   exit?: () => void;
+  /** 나가기 전에 남겨 둘 수 있으면: 그 버튼과 할 일 (임시 저장) */
+  keep?: { label: string; onPress: () => void };
 };
 
 /**
@@ -23,6 +25,7 @@ export function useLeaveGuard({
   saving = false,
   onDiscard,
   exit = () => router.back(),
+  keep,
 }: LeaveGuardOptions) {
   const [leaving, setLeaving] = useState(false);
   const left = useRef(false);
@@ -49,6 +52,17 @@ export function useLeaveGuard({
             go();
           },
         },
+        ...(keep
+          ? [
+              {
+                text: keep.label,
+                onPress: () => {
+                  keep.onPress();
+                  go();
+                },
+              },
+            ]
+          : []),
       ]);
     }
   );

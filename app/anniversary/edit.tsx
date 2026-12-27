@@ -2,6 +2,8 @@ import dayjs from 'dayjs';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   CalendarDays,
+  ChevronRight,
+  Mail,
   Share2,
   Sparkles,
   type LucideIcon,
@@ -64,6 +66,7 @@ import {
   useAnniversaryStore,
 } from '@/store/useAnniversaryStore';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
+import { useLetterStore } from '@/store/useLetterStore';
 import { useSpace } from '@/store/useSpaceStore';
 
 const MAX_DATE = '2099-12-31';
@@ -120,6 +123,7 @@ function AnniversaryForm({
   const today = todayKey();
   const { keyboardHeight, scrollRef, onScroll } = useKeyboardAwareForm();
   const space = useSpace(spaceId);
+  const shared = !!space && !space.is_personal;
   const siblings = useAnniversaryStore(
     (s) => s.bySpace[anniversaryKey(spaceId)] ?? NO_ITEMS
   );
@@ -238,6 +242,7 @@ function AnniversaryForm({
       showAlert('지우지 못했어요', '연결을 확인하고 다시 해 주세요.');
       return;
     }
+    useLetterStore.getState().dropDraft(editing!.id);
     if (withItems.length > 0) {
       // 지우기는 지금 보고 있는 공간의 목록에서 한다
       enterSpaceOf(spaceId);
@@ -253,8 +258,10 @@ function AnniversaryForm({
   const confirmRemove = () => {
     const ids = removableWith(spaceItems, editing!.id).map((it) => it.id);
     const title = `'${editing!.title}' 기념일을 지울까요?`;
+    // 써 둔 편지가 있는지와 상관없이 늘 같은 말을 한다 (있다는 것을 알리지 않게)
+    const letters = shared ? ' 주고받은 편지도 같이 지워져요.' : '';
     if (ids.length === 0) {
-      showAlert(title, '휴지통에 남지 않고 바로 지워져요.', [
+      showAlert(title, `휴지통에 남지 않고 바로 지워져요.${letters}`, [
         { text: '취소', style: 'cancel' },
         { text: '지우기', style: 'destructive', onPress: () => remove([]) },
       ]);
@@ -262,7 +269,7 @@ function AnniversaryForm({
     }
     showAlert(
       title,
-      `이 기념일에 하려고 담은 것 중 아직 안 한 ${ids.length}개도 같이 지울 수 있어요. 같이 지운 것은 휴지통에 48시간 남아요. 기념일은 휴지통 없이 바로 지워지고, 해낸 기록은 그대로 있어요.`,
+      `이 기념일에 하려고 담은 것 중 아직 안 한 ${ids.length}개도 같이 지울 수 있어요. 같이 지운 것은 휴지통에 48시간 남아요. 기념일은 휴지통 없이 바로 지워지고, 해낸 기록은 그대로 있어요.${letters}`,
       [
         { text: '취소', style: 'cancel' },
         {
@@ -327,6 +334,30 @@ function AnniversaryForm({
               <FieldLabel>하기로 한 것</FieldLabel>
               <LinkedItems items={planned} spaceId={spaceId} />
             </View>
+          ) : null}
+
+          {/* 써 둔 편지가 있어도 똑같이 보인다 (옆 사람이 같이 볼 수 있다) */}
+          {editing && shared ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({
+                  pathname: '/anniversary/letters',
+                  params: { id: editing.id, space: spaceParam },
+                })
+              }
+              className="-my-2 h-12 flex-row items-center gap-2.5 px-1 active:opacity-60"
+            >
+              <Icon as={Mail} size={18} className="text-muted-foreground" />
+              <Text size={15} className="flex-1 text-muted-foreground">
+                편지
+              </Text>
+              <Icon
+                as={ChevronRight}
+                size={18}
+                className="text-muted-foreground"
+              />
+            </Pressable>
           ) : null}
 
           {/* 사귄 날은 이름이 따로 필요 없다 */}

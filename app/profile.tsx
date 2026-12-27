@@ -29,6 +29,7 @@ import { useAnniversaryStore } from '@/store/useAnniversaryStore';
 import { useBucketStore } from '@/store/useBucketStore';
 import { useRecentPlacesStore } from '@/store/useRecentPlacesStore';
 import { useInboxStore } from '@/store/useInboxStore';
+import { useLetterStore } from '@/store/useLetterStore';
 import { useLocalInboxStore } from '@/store/useLocalInboxStore';
 import { useProfileStore } from '@/store/useProfileStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -260,6 +261,7 @@ function DeleteAccountLink() {
       // 이 폰에 남은 데이터도 비운다
       useBucketStore.getState().resetAll();
       useAnniversaryStore.getState().clear();
+      useLetterStore.getState().clear();
       useProfileStore.setState({ profile: null });
       useRecentPlacesStore.getState().clear();
       useInboxStore.getState().clear();
@@ -280,6 +282,7 @@ function DeleteAccountLink() {
         '되돌릴 수 없어요.',
         '· 혼자 쓰는 공간과 그 안의 기록·사진이 모두 지워져요.',
         '· 함께 쓰는 공간에서는 나가요. 내가 담은 항목은 공간에 남아요.',
+        '· 내가 쓴 기념일 편지는 받은 사람에게서도 지워져요.',
         "· 프로필, 계정 코드, 이 폰의 '나만 보기' 기록도 지워져요.",
       ].join('\n'),
       [

@@ -23,12 +23,15 @@ export type InboxEntry = {
     | 'photos'
     | 'liked'
     | 'wanted'
-    | 'dates';
+    | 'dates'
+    | 'letter';
   at: number;
   title: string;
   body: string;
   spaceId: string | null;
   itemId: string | null;
+  /** 도착한 편지 알림이면 그 편지 */
+  letterId?: string | null;
   unread: boolean;
 };
 
@@ -42,6 +45,7 @@ function fromRow(r: NotificationRow): InboxEntry {
     body: r.body,
     spaceId: r.space_id,
     itemId: r.item_id,
+    letterId: r.letter_id,
     unread: !r.read_at,
   };
 }

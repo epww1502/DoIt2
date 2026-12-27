@@ -30,6 +30,8 @@ export type AppStep =
   | 'first_record'
   /** 첫 화면의 안내를 눌렀다 (detail: pick·weekend, 주말 알림을 허용하면 weekend_on, 기능 안내는 widget_shown·widget_close처럼) */
   | 'tip_tapped'
+  /** '아직 하고 싶어요?'에 답했다 (detail: date·keep·delete) */
+  | 'old_wish'
   // ── 0.3.0 빌드에서 넣은 기능이 실제로 쓰이는지 ──
   /** 다른 앱에서 공유로 넘어와 담기 화면이 열렸다 (detail: map·link·text) */
   | 'share_in'
@@ -63,7 +65,9 @@ export type AppStep =
   | 'anniversary_idea_added'
   /** 기념일 자랑 카드를 저장·공유했다 (detail: save·share) */
   | 'anniversary_share'
-  /** 그날 축하 화면 (detail: shown·plan·share·close) */
+  /** 기념일 편지 (detail: sent·draft·opened·reply·save_image·save_pdf). 내용은 남기지 않는다 */
+  | 'anniversary_letter'
+  /** 그날 축하 화면 (detail: shown·letter·plan·share·close) */
   | 'anniversary_celebrate'
   /** 스토어 새 버전 알림 (detail: shown·open·later) */
   | 'store_update_notice'

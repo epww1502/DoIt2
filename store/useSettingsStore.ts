@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { TitleFont } from '@/constants/fonts';
+import { markWishAsked, type OldWishAsked } from '@/lib/bucket/oldWish';
 import type { BucketSort } from '@/lib/bucket/search';
 import type { FeatureTip } from '@/lib/onboarding';
 import {
@@ -117,6 +118,9 @@ type SettingsState = {
   lastFeatureTip: { tip: FeatureTip; day: string } | null;
   showFeatureTip: (tip: FeatureTip, day: string) => void;
   dismissFeatureTip: (tip: FeatureTip) => void;
+  /** '아직 하고 싶어요?'에 답한 항목과 그날 (lib/bucket/oldWish.ts) */
+  oldWishAsked: OldWishAsked;
+  answerOldWish: (itemId: string) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -188,6 +192,11 @@ export const useSettingsStore = create<SettingsState>()(
             ? state.featureTipsSeen
             : [...state.featureTipsSeen, tip],
         })),
+      oldWishAsked: {},
+      answerOldWish: (itemId) =>
+        set((state) => ({
+          oldWishAsked: markWishAsked(state.oldWishAsked, itemId),
+        })),
       setSpaceTipPending: (spaceTipPending) => set({ spaceTipPending }),
       homeCardsHidden: [],
       hideHomeCard: (key) =>
@@ -247,6 +256,7 @@ export const useSettingsStore = create<SettingsState>()(
         weekendTipDismissed: state.weekendTipDismissed,
         featureTipsSeen: state.featureTipsSeen,
         lastFeatureTip: state.lastFeatureTip,
+        oldWishAsked: state.oldWishAsked,
         reviewAsked: state.reviewAsked,
       }),
     }

@@ -198,6 +198,12 @@ function RootLayoutInner() {
               options={{ animation: 'slide_from_bottom' }}
             />
             <Stack.Screen name="anniversary/share" />
+            <Stack.Screen name="anniversary/letters" />
+            <Stack.Screen name="anniversary/letter-write" />
+            <Stack.Screen
+              name="anniversary/letter"
+              options={{ animation: 'fade' }}
+            />
             <Stack.Screen
               name="anniversary/celebrate"
               options={{ animation: 'fade', gestureEnabled: false }}

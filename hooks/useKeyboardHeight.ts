@@ -47,6 +47,9 @@ export function useKeyboardHeight() {
  * - 화면 컨테이너 style에 { paddingBottom: keyboardHeight }
  * - ScrollView에 ref={scrollRef}, onScroll={onScroll}, scrollEventThrottle={16}
  * - 각 입력칸 onFocus={ensureFocusedVisible}
+ *
+ * 긴 글 칸은 setCaretBottom으로 커서가 있는 줄의 아래 끝(칸 위에서부터)을 알려 주면,
+ * 칸 전체가 아니라 그 줄이 보이게 한다
  */
 export function useKeyboardAwareForm() {
   const keyboardHeight = useKeyboardHeight();
@@ -62,6 +65,7 @@ export function useKeyboardAwareForm() {
     offsetY.current = e.nativeEvent.contentOffset.y;
   }, []);
 
+  const caretRef = useRef<number | null>(null);
   const ensureFocusedVisible = useCallback(() => {
     setTimeout(() => {
       const input = TextInput.State.currentlyFocusedInput();
@@ -74,7 +78,8 @@ export function useKeyboardAwareForm() {
             sy + sh,
             Dimensions.get('window').height - keyboardRef.current
           );
-          const overflow = iy + ih + FOCUS_MARGIN - visibleBottom;
+          const bottom = iy + (caretRef.current ?? ih);
+          const overflow = bottom + FOCUS_MARGIN - visibleBottom;
           if (overflow > 0) {
             scroll.scrollTo({ y: offsetY.current + overflow, animated: true });
           }
@@ -82,11 +87,20 @@ export function useKeyboardAwareForm() {
       });
     }, LAYOUT_DELAY_MS);
   }, []);
+  const setCaretBottom = useCallback((bottom: number) => {
+    caretRef.current = bottom;
+  }, []);
 
   // 키보드가 올라오면 지금 입력 중인 칸이 보이게 한다
   useEffect(() => {
     if (keyboardHeight > 0) ensureFocusedVisible();
   }, [keyboardHeight, ensureFocusedVisible]);
 
-  return { keyboardHeight, scrollRef, onScroll, ensureFocusedVisible };
+  return {
+    keyboardHeight,
+    scrollRef,
+    onScroll,
+    ensureFocusedVisible,
+    setCaretBottom,
+  };
 }

@@ -84,6 +84,7 @@ import { ChristmasHomeCard } from '@/components/christmas/ChristmasHomeCard';
 import { HomeSeasonCard } from '@/components/bucket/HomeSeasonCard';
 import { YearReportBanner } from '@/components/bucket/YearReportBanner';
 import { HomeTipCard } from '@/components/bucket/HomeTipCard';
+import { OldWishCard } from '@/components/bucket/OldWishCard';
 import { InviteCard } from '@/components/space/InviteCard';
 import { useWeekendAsk } from '@/hooks/useWeekendAsk';
 import { homeTip, nextFeatureTip, type FeatureTip } from '@/lib/onboarding';
@@ -126,6 +127,7 @@ import {
   type BucketExtra,
   type BucketSort,
 } from '@/lib/bucket/search';
+import { pickOldWish } from '@/lib/bucket/oldWish';
 import { itemStatus } from '@/lib/bucket/reviews';
 import { seasonPicks } from '@/lib/bucket/templates';
 import { recapCardYear } from '@/lib/bucket/yearRecap';
@@ -581,6 +583,12 @@ function SpaceList() {
       onDismiss={() => hideHomeCard(seasonKey!)}
     />
   );
+  // 담아 두고 잊은 것 하나 다시 물어보기 (다른 안내가 없을 때만)
+  const oldWishAsked = useSettingsStore((s) => s.oldWishAsked);
+  const oldWish = useMemo(
+    () => pickOldWish(todo, oldWishAsked, today),
+    [todo, oldWishAsked, today]
+  );
   // 안내는 한 번에 하나만. 닫으면 다음 것이 나온다
   const notice = showBackup ? (
     <BackupCard onDismiss={dismissBackupNudge} />
@@ -589,6 +597,8 @@ function SpaceList() {
     seasonCard ??
     (tip && !selection.selecting ? (
       <HomeTipCard tip={tip} together={together} />
+    ) : oldWish && !selection.selecting ? (
+      <OldWishCard key={oldWish.id} item={oldWish} />
     ) : null))
   );
   // 찾는 동안에는 안내 카드를 숨긴다 (결과가 화면 밖으로 밀리지 않게).

@@ -166,6 +166,19 @@ export const FAQ_GROUPS: FaqGroup[] = [
         ],
       },
       {
+        id: 'letter',
+        question: '기념일 편지는 어떻게 보내요?',
+        answer:
+          "함께 쓰는 공간의 기념일을 열고 '편지'를 눌러요. 편지지를 골라 쓰고 봉투에 넣어 두면 그날 아침 9시에 상대에게 열려요. 그때까지는 나만 볼 수 있고 고칠 수 있어요. 다 못 썼으면 임시 저장해 두고 이 휴대폰에서 이어 써요. 받은 편지는 '간직하기'에서 이미지나 PDF로 저장할 수 있어요.",
+        paths: [
+          [
+            { label: '기념일 모아보기', href: '/anniversary' },
+            { label: '기념일' },
+            { label: '편지' },
+          ],
+        ],
+      },
+      {
         id: 'widget',
         question: '홈 화면 위젯은 어떻게 넣어요?',
         answer:

@@ -364,13 +364,13 @@ export async function deleteItems(ids: string[]) {
   if (error) throw error;
 }
 
-/** 휴대폰 사진을 서버에 올리고 저장소 경로를 돌려준다 */
-export async function uploadPhoto(localUri: string, spaceId: string) {
+/** 휴대폰 사진을 서버에 올리고 저장소 경로를 돌려준다. folder는 공간 id (편지는 letters/{내 id}) */
+export async function uploadPhoto(localUri: string, folder: string) {
   const file = new File(localUri);
   const ext = (file.extension || '.jpg').replace('.', '').toLowerCase();
   const contentType =
     ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-  const path = `${spaceId}/${randomUUID()}.${ext === 'jpeg' ? 'jpg' : ext}`;
+  const path = `${folder}/${randomUUID()}.${ext === 'jpeg' ? 'jpg' : ext}`;
 
   const { error } = await supabase.storage
     .from(PHOTO_BUCKET)

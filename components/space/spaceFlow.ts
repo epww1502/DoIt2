@@ -156,6 +156,11 @@ export async function backupLocal(move: LocalMove) {
   await showSpace(space.id);
 }
 
+/** 나가면 서버가 아직 안 열린 내 편지를 지운다. 편지는 기념일이 있는 공간에만 있다 */
+const SEALED_NOTE = '봉투에 넣어 둔 기념일 편지가 있으면 지워져요.';
+const hasAnniversary = (spaceId: string) =>
+  (useAnniversaryStore.getState().bySpace[spaceId]?.length ?? 0) > 0;
+
 /**
  * 공간에서 나가기 (확인을 받고). 보고 있던 공간이면 '나만 보기'로 돌아간다.
  * 나갔으면 onLeft를 부른다.
@@ -168,7 +173,9 @@ export function confirmLeaveSpace(space: Space, onLeft?: () => void) {
       : space.owner_id === userId
         ? '공간장은 가장 먼저 들어온 멤버에게 넘어가요. 다시 들어오려면 초대 코드가 필요해요.'
         : '다시 들어오려면 초대 코드가 필요해요.';
-  showAlert(`'${space.name}'에서 나갈까요?`, detail, [
+  const letters =
+    space.memberCount > 1 && hasAnniversary(space.id) ? ` ${SEALED_NOTE}` : '';
+  showAlert(`'${space.name}'에서 나갈까요?`, `${detail}${letters}`, [
     { text: '취소', style: 'cancel' },
     {
       text: '나가기',
@@ -203,6 +210,9 @@ export function confirmLeaveSpaces(spaces: Space[], onLeft?: () => void) {
       ? `공간장인 ${owned}개는 가장 먼저 들어온 멤버에게 공간장이 넘어가요.`
       : null,
     '다시 들어오려면 초대 코드가 필요해요.',
+    spaces.some((s) => s.memberCount > 1 && hasAnniversary(s.id))
+      ? SEALED_NOTE
+      : null,
   ].filter(Boolean);
 
   showAlert(`${spaces.length}개 공간에서 나갈까요?`, notes.join(' '), [

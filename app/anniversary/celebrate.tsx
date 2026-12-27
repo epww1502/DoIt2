@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { Mail } from 'lucide-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -20,7 +21,9 @@ import { PhotoImage } from '@/components/bucket/DonePhoto';
 import { Motion, useCountUp } from '@/components/bucket/report/Motion';
 import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
 import { enterSpaceOf } from '@/hooks/useAllSpaces';
+import { useLetters } from '@/hooks/useLetters';
 import { celebrationText } from '@/lib/anniversary/celebrate';
+import { isOpen } from '@/lib/anniversary/letter';
 import { sharePhotos } from '@/lib/anniversary/shareCard';
 import { todayKey } from '@/lib/date';
 import { trackStep } from '@/lib/steps';
@@ -29,7 +32,8 @@ import {
   useAnniversaryStore,
 } from '@/store/useAnniversaryStore';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
-import { useSpace } from '@/store/useSpaceStore';
+import { useLetterStore } from '@/store/useLetterStore';
+import { useSpace, useSpaceStore } from '@/store/useSpaceStore';
 
 /** 폴라로이드 자리 (위쪽에 흩어 둔다). x는 화면 너비에 대한 비율 */
 const PHOTOS = [
@@ -71,6 +75,7 @@ export default function CelebrateScreen() {
   const space = useSpace(spaceId);
   const together = !!space && !space.is_personal;
   const today = todayKey();
+  const [openedAt] = useState(() => Date.now());
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
@@ -92,6 +97,18 @@ export default function CelebrateScreen() {
   useEffect(() => {
     if (anniversary) trackStep('anniversary_celebrate', 'shown');
   }, [anniversary]);
+
+  // 오늘 도착한 편지 (아직 안 열어 본 것)
+  const { letters } = useLetters(together ? anniversary?.id : undefined);
+  const me = useSpaceStore((s) => s.userId);
+  const seen = useLetterStore((s) => s.opened);
+  const arrived = letters?.find(
+    (l) =>
+      l.author !== me &&
+      l.day === today &&
+      isOpen(l, openedAt) &&
+      !seen.includes(l.id)
+  );
 
   // 지워졌으면 조용히 닫는다
   useEffect(() => {
@@ -226,6 +243,25 @@ export default function CelebrateScreen() {
           className="gap-3 px-6"
           style={{ paddingBottom: insets.bottom + 20 }}
         >
+          {arrived ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                trackStep('anniversary_celebrate', 'letter');
+                router.replace({
+                  pathname: '/anniversary/letter',
+                  params: { id: arrived.id },
+                });
+              }}
+              className="h-14 flex-row items-center justify-center gap-2 rounded-full active:opacity-80"
+              style={{ backgroundColor: '#FFFFFF' }}
+            >
+              <Icon as={Mail} size={18} color={color.ink} />
+              <Text weight="700" size={16} style={{ color: color.ink }}>
+                도착한 편지 열기
+              </Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             onPress={() => {
@@ -233,9 +269,16 @@ export default function CelebrateScreen() {
               go('/anniversary/plan');
             }}
             className="h-14 items-center justify-center rounded-full active:opacity-80"
-            style={{ backgroundColor: '#FFFFFF' }}
+            // 편지가 왔으면 그 버튼이 먼저 보이게 한 단계 물러난다
+            style={{
+              backgroundColor: arrived ? 'rgba(0,0,0,0.18)' : '#FFFFFF',
+            }}
           >
-            <Text weight="700" size={16} style={{ color: color.ink }}>
+            <Text
+              weight="700"
+              size={16}
+              style={{ color: arrived ? '#FFFFFF' : color.ink }}
+            >
               이날 뭐 할까요?
             </Text>
           </Pressable>
