@@ -6,7 +6,10 @@ import { useBucketStore, useBucketStoreHydrated } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
-/** 지금 방침의 시행일. 방침을 바꾸면 이 날짜와 아래 문구를 바꾼다 (바꾸면 한 번 더 알린다) */
+/**
+ * 어느 방침까지 알렸는지 기억하는 값. 방침을 바꾸면 이 날짜와 아래 문구를 바꾼다 (바꾸면 한 번 더 알린다).
+ * 0.3.1은 시행일을 2026-12-28로 당겼지만, 빌드에 든 안내를 이미 본 사람에게 또 뜨지 않게 값은 그대로 둔다.
+ */
 export const POLICY_DATE = '2027-01-01';
 const POLICY_URL = 'https://doit2app.github.io/privacy.html';
 
@@ -35,7 +38,7 @@ export function PolicyNotice() {
       if (!existing) return;
       showAlert(
         '개인정보처리방침이 바뀌었어요',
-        "기념일을 챙길 수 있게 됐어요. 기념일을 추가하면 이름과 날짜, 반복, 알림 시점이 저장되고, 같은 공간 멤버가 함께 보고 고칠 수 있어요. '나만 보기'의 기념일은 이 휴대폰에만 저장돼요. 기념일 편지는 정한 날까지 쓴 사람만 볼 수 있어요. 2027년 1월 1일부터 적용돼요.",
+        "기념일을 챙길 수 있게 됐어요. 기념일을 추가하면 이름과 날짜, 반복, 알림 시점이 저장되고, 같은 공간 멤버가 함께 보고 고칠 수 있어요. '나만 보기'의 기념일은 이 휴대폰에만 저장돼요. 기념일 편지는 정한 날까지 쓴 사람만 볼 수 있어요. 2026년 12월 28일부터 적용돼요.",
         [
           {
             text: '자세히 보기',
