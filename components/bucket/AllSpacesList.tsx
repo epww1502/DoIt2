@@ -18,6 +18,7 @@ import {
 } from '@/hooks/useAllSpaces';
 import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useTabBarScroll } from '@/hooks/useTabBarShrink';
+import { useBottomNoticeLift } from '@/hooks/useBottomNotice';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { clashDays, clashLabel } from '@/lib/bucket/allSpaces';
 import { matchesQuery, sortItems } from '@/lib/bucket/search';
@@ -57,6 +58,7 @@ const NO_SELECTION = {
 export function AllSpacesList() {
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
+  const noticeLift = useBottomNoticeLift();
   const tabBarScroll = useTabBarScroll();
   const refreshControl = usePullRefresh();
   useAllSpacesSync();
@@ -231,7 +233,10 @@ export function AllSpacesList() {
           )
         }
       />
-      <View className="absolute right-5" style={{ bottom: tabBarSpace + 12 }}>
+      <View
+        className="absolute right-5"
+        style={{ bottom: tabBarSpace + noticeLift + 12 }}
+      >
         <Fab
           accessibilityLabel="버킷리스트 담기"
           onPress={() => setAdding(true)}

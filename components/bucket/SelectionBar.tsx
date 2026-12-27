@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { Button, Text } from '@/components/atoms';
+import { useBottomNoticeLift } from '@/hooks/useBottomNotice';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 
 type SelectionHeaderProps = {
@@ -54,10 +55,11 @@ export function SelectionDeleteBar({
 }) {
   // 탭 화면에서는 떠 있는 탭바 위로 올린다
   const tabBarSpace = useTabBarSpace();
+  const noticeLift = useBottomNoticeLift();
   return (
     <View
       className="absolute left-0 right-0 border-t border-border bg-background px-5 pt-3"
-      style={{ bottom: tabBarSpace, paddingBottom: 16 }}
+      style={{ bottom: tabBarSpace + noticeLift, paddingBottom: 16 }}
     >
       <View className="flex-row gap-2">
         {secondaryLabel && onSecondary ? (
