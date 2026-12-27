@@ -8,7 +8,12 @@ const {
   paletteHex,
 } = require('./constants/palettes');
 const plugin = require('tailwindcss/plugin');
-const { themeSurface, surfaceVars } = require('./constants/themeSurface');
+const {
+  onPrimary,
+  primaryText,
+  themeSurface,
+  surfaceVars,
+} = require('./constants/themeSurface');
 
 /** 테마색을 섞은 바탕색: 앱에서 vars()로 덮어쓰고, 라이트/다크도 그 값이 정한다 */
 const surface = (name) => `rgb(var(--color-${name}) / <alpha-value>)`;
@@ -36,7 +41,7 @@ module.exports = {
         // 테마색: 설정에서 바꿀 수 있게 CSS 변수로 둔다 (앱에서 vars()로 덮어쓴다)
         primary: {
           DEFAULT: 'rgb(var(--color-primary) / <alpha-value>)',
-          foreground: themeColors.light.primaryForeground,
+          foreground: 'rgb(var(--color-on-primary) / <alpha-value>)',
         },
         secondary: {
           DEFAULT: themeColors.light.secondary,
@@ -62,6 +67,13 @@ module.exports = {
         input: surface('input'),
         ring: themeColors.light.ring,
         homebg: themeColors.light.homebg,
+      },
+      // 글자·아이콘의 테마색은 연한 바탕에서도 읽히게 더 짙다 (채우는 색은 그대로 밝게)
+      textColor: {
+        primary: {
+          DEFAULT: 'rgb(var(--color-primary-text) / <alpha-value>)',
+          foreground: 'rgb(var(--color-on-primary) / <alpha-value>)',
+        },
       },
       // 아기자기한 테마: 모서리를 넉넉히 둥글게 (크기는 그대로)
       borderRadius: {
@@ -108,6 +120,12 @@ module.exports = {
       addBase({
         ':root': {
           '--color-primary': hexToRgbTriple(paletteHex(DEFAULT_PALETTE)),
+          '--color-primary-text': hexToRgbTriple(
+            primaryText(paletteHex(DEFAULT_PALETTE), 'light')
+          ),
+          '--color-on-primary': hexToRgbTriple(
+            onPrimary(paletteHex(DEFAULT_PALETTE))
+          ),
           ...surfaceVars(themeSurface(paletteHex(DEFAULT_PALETTE), 'light')),
         },
       });
@@ -137,9 +155,6 @@ module.exports = {
         '.dark .text-popover': { color: darkColors.popover },
         '.dark .text-popover-foreground': {
           color: darkColors.popoverForeground,
-        },
-        '.dark .text-primary-foreground': {
-          color: darkColors.primaryForeground,
         },
         '.dark .text-secondary': { color: darkColors.secondary },
         '.dark .text-secondary-foreground': {

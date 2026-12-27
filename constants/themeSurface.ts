@@ -38,6 +38,72 @@ export function mixHex(base: string, tint: string, amount: number) {
   ]);
 }
 
+function luminance(hex: string) {
+  const [r, g, b] = toRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** 두 색의 명암비 (1~21). 글자는 4.5 이상이어야 읽기 편하다 */
+export function contrast(a: string, b: string) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** 색감은 두고 밝기만 0~1로 (검정을 섞으면 탁해져서 HSL로 옮긴다) */
+function withLightness(hex: string, l: number) {
+  const [r, g, b] = toRgb(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const light = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * light - 1));
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d + 6) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h * 2) % 12;
+    return (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255;
+  };
+  return toHex([f(0), f(8), f(4)]);
+}
+
+/** bg 위에서 읽히는, hex와 같은 색감의 색. from부터 밝기를 조금씩 옮겨 찾는다 */
+function readable(hex: string, bg: string, from: number, step: number) {
+  let l = from;
+  let color = withLightness(hex, l);
+  while (contrast(color, bg) < 4.8 && l + step >= 0 && l + step <= 1) {
+    l += step;
+    color = withLightness(hex, l);
+  }
+  return color;
+}
+
+/** 연한 바탕 위의 테마색 글자·아이콘 색 */
+export function primaryText(primary: string, scheme: 'light' | 'dark') {
+  const base = scheme === 'dark' ? '#1E1E22' : '#FFFFFF';
+  const tint = mixHex(base, primary, scheme === 'dark' ? 0.24 : 0.16);
+  return contrast(primary, tint) >= 4.8
+    ? primary
+    : readable(
+        primary,
+        tint,
+        scheme === 'dark' ? 0.6 : 0.5,
+        scheme === 'dark' ? 0.01 : -0.01
+      );
+}
+
+/** 테마색으로 채운 버튼 위의 글자색: 같은 색감의 아주 짙은 색 */
+export function onPrimary(primary: string) {
+  return readable(primary, primary, 0.17, -0.01);
+}
+
 export function themeSurface(
   primary: string,
   scheme: 'light' | 'dark'

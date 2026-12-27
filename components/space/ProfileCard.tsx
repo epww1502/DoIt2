@@ -20,7 +20,7 @@ export function ProfileCard() {
       accessibilityRole="button"
       disabled={status !== 'ready'}
       onPress={() => router.push('/profile')}
-      className="flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-accent active:opacity-70"
+      className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 active:opacity-70"
     >
       <PersonAvatar imagePath={profile?.avatar_path} size={36} />
       <View className="flex-1 gap-0.5">

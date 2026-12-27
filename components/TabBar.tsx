@@ -40,7 +40,7 @@ const BOTTOM = 16;
 const TOP = 8;
 /** 알약 테두리와 고른 탭 타원 사이 */
 const PAD = 4;
-const LABEL_HEIGHT = 15;
+const LABEL_HEIGHT = 16;
 
 /** 아이콘이 살짝 줄었다가 통 튀어 돌아오는 스프링 */
 const BOUNCE_SPRING = { damping: 7, stiffness: 320, mass: 0.6 };
@@ -116,7 +116,7 @@ export function TabBar({
           styles.pill,
           {
             // 뒤의 내용이 은은하게 비친다. 글자가 섞여 읽기 어려울 만큼 투명하지는 않게
-            backgroundColor: `${surface.card}DB`,
+            backgroundColor: `${surface.card}F5`,
             borderColor: `${surface.border}CC`,
           },
           pillStyle,
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: LABEL_HEIGHT,
     marginTop: 1,
   },

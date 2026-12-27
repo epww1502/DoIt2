@@ -15,7 +15,7 @@ export function InboxCard() {
         unread > 0 ? `알림센터, ${unread}개 안 읽음` : '알림센터'
       }
       onPress={() => router.push('/notifications')}
-      className="flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-accent active:opacity-70"
+      className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 active:opacity-70"
     >
       {/* 내 프로필 칸의 사람 아이콘과 같은 모양 (같은 동그라미·색) */}
       <View
