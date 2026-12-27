@@ -35,7 +35,7 @@ export function TrashCard() {
       accessibilityRole="button"
       accessibilityLabel={count > 0 ? `휴지통, ${count}개` : '휴지통'}
       onPress={() => router.push('/trash')}
-      className="flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-accent active:opacity-70"
+      className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 active:opacity-70"
     >
       <View
         className="items-center justify-center overflow-hidden rounded-full bg-accent"

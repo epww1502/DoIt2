@@ -36,7 +36,7 @@ export function PlaceField({
     <View>
       <FieldLabel>{label}</FieldLabel>
       {place ? (
-        <View className="flex-row items-center gap-3 rounded-xl px-4 py-3 bg-accent">
+        <View className="flex-row items-center gap-3 rounded-xl border border-input bg-card px-4 py-3">
           <Icon as={MapPin} size={18} className="text-primary" />
           <View className="flex-1 gap-0.5">
             <Text weight="600" size={15} numberOfLines={1}>
@@ -65,7 +65,7 @@ export function PlaceField({
           <Pressable
             accessibilityRole="button"
             onPress={onSearch}
-            className="h-12 flex-row items-center gap-2 rounded-xl px-4 bg-accent active:opacity-70"
+            className="h-12 flex-row items-center gap-2 rounded-xl border border-input bg-card px-4 active:opacity-70"
           >
             <Icon as={Search} size={18} className="text-primary" />
             <Text weight="600" size={15} className="text-primary">

@@ -41,7 +41,7 @@ const BOTTOM = 16;
 const TOP = 8;
 /** 알약 테두리와 고른 탭 타원 사이 */
 const PAD = 4;
-const LABEL_HEIGHT = 15;
+const LABEL_HEIGHT = 16;
 
 /** 아이콘이 살짝 줄었다가 통 튀어 돌아오는 스프링 */
 const BOUNCE_SPRING = { damping: 7, stiffness: 320, mass: 0.6 };
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: LABEL_HEIGHT,
     marginTop: 1,
   },

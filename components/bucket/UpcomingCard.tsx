@@ -45,17 +45,17 @@ export function UpcomingCard({
       accessibilityRole="button"
       accessibilityLabel="다가오는 일정 보기"
       onPress={() => router.push('/upcoming')}
-      className="flex-row items-center gap-3 rounded-2xl p-4 bg-accent active:opacity-80"
+      className="flex-row items-center gap-3 rounded-2xl px-4 py-3 bg-accent active:opacity-80"
     >
       <Icon as={CalendarDays} size={18} className="text-primary" />
-      <View className="flex-1 gap-0.5">
-        <Text weight="700" size={15}>
-          다가오는 일정{total > 0 ? ` · ${total}` : ''}
+      <View className="flex-1 flex-row items-center gap-2">
+        <Text weight="700" size={14}>
+          다가오는 일정
         </Text>
-        <Text variant="muted" size={12} numberOfLines={1}>
+        <Text variant="muted" size={13} numberOfLines={1} className="flex-1">
           {note ?? detail}
           {anniversary && !note ? (
-            <Text size={12} weight="600" style={{ color: anniversary.color }}>
+            <Text size={13} weight="600" style={{ color: anniversary.color }}>
               {`${detail ? ' · ' : ''}${anniversary.text}`}
             </Text>
           ) : null}

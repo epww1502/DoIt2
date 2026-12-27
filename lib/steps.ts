@@ -69,6 +69,8 @@ export type AppStep =
   | 'store_update_notice'
   /** 특별한 날(설날·어버이날)에 하기 좋은 것을 담았다 (detail: 날 이름 seollal·parents) */
   | 'special_day_added'
+  /** 스토어 새 버전 알림 (detail: shown·open·later) */
+  | 'store_update_notice'
   // ── 도움말: 무엇을 찾아봤는지 (많이 열린 질문이 곧 고칠 화면이다) ──
   /** 질문을 펼쳤다 (detail: 질문 id) */
   | 'faq_opened'

@@ -168,7 +168,7 @@ export default function PlanAnniversaryScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${idea.title}, ${label}로 담기`}
               onPress={() => addIdea(idea)}
-              className="flex-row items-center gap-3 rounded-2xl p-4 bg-accent active:opacity-80"
+              className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-4 active:opacity-80"
             >
               <CategoryIcon category={idea.category} size={22} />
               <Text weight="600" size={15} numberOfLines={1} className="flex-1">

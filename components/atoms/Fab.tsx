@@ -1,56 +1,26 @@
 import { Plus, type LucideIcon } from 'lucide-react-native';
-import {
-  Pressable,
-  StyleSheet,
-  type PressableProps,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { Pressable, type PressableProps } from 'react-native';
 
-import { useSurface } from '@/hooks/useSurface';
-
-import { GlassBackground } from './Glass';
-import { usePrimaryColor } from '@/store/useSettingsStore';
+import { SOFT_SHADOW } from '@/constants/shadow';
 
 import { Icon } from './Icon';
 
 type FabProps = Omit<PressableProps, 'children' | 'style'> & {
   accessibilityLabel: string;
   icon?: LucideIcon;
-  /** 어두운 배경 위에서는 비치지 않게 */
-  solid?: boolean;
 };
 
-/**
- * 오른쪽 아래 + 플로팅 버튼. 탭바와 같은 흐린 유리 바탕에 아이콘만 테마색.
- * 버튼이 흐릴 화면 안에 있어서 안드로이드는 흐리지 못하고 반투명으로 보인다
- */
-export function Fab({ icon = Plus, solid = false, ...props }: FabProps) {
-  const primary = usePrimaryColor();
-  const surface = useSurface();
+/** 오른쪽 아래 + 플로팅 버튼. 탭바(60)와 높이를 맞춘다 */
+export function Fab({ icon = Plus, ...props }: FabProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      style={[styles.button, { borderColor: `${surface.border}CC` }]}
+      style={SOFT_SHADOW}
+      className="h-[60px] w-[60px] items-center justify-center rounded-full bg-primary active:scale-95 active:opacity-80"
       {...props}
     >
-      <GlassBackground radius={30} solid={solid} />
-      {/* 웹은 absolute 바탕이 그냥 놓인 아이콘 위에 그려져서 View로 감싸 순서를 지킨다 */}
-      <View>
-        <Icon as={icon} size={28} color={primary} />
-      </View>
+      {/* + 는 글자가 아니라 큰 그림이라 흰색을 그대로 둔다 */}
+      <Icon as={icon} size={28} color="#FFFFFF" />
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  button: {
-    width: 60,
-    height: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 30,
-    borderWidth: 1,
-    boxShadow: '0 3px 12px rgba(60, 45, 35, 0.16)',
-  } satisfies ViewStyle,
-});
