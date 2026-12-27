@@ -262,10 +262,14 @@ function AnniversaryForm({
     }
     showAlert(
       title,
-      `이 기념일에 하려고 담은 것 중 아직 안 한 ${ids.length}개도 같이 지울 수 있어요. 같이 지운 것은 휴지통에 48시간 남고, 해낸 기록은 그대로 있어요.`,
+      `이 기념일에 하려고 담은 것 중 아직 안 한 ${ids.length}개도 같이 지울 수 있어요. 같이 지운 것은 휴지통에 48시간 남아요. 기념일은 휴지통 없이 바로 지워지고, 해낸 기록은 그대로 있어요.`,
       [
         { text: '취소', style: 'cancel' },
-        { text: '기념일만 지우기', onPress: () => remove([]) },
+        {
+          text: '기념일만 지우기',
+          style: 'destructive',
+          onPress: () => remove([]),
+        },
         {
           text: `할 것 ${ids.length}개도 같이 지우기`,
           style: 'destructive',

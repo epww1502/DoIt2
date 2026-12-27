@@ -172,6 +172,16 @@ describe('위젯의 기념일', () => {
       '🎂 지우 생일 → 깜짝 파티',
       '항목 x',
     ]);
+    // 기념일에 이었지만 다른 날로 잡은 것은 목록에도 그대로 보인다
+    const day = plan.goal!.date;
+    const weekend = {
+      ...plan,
+      goal: { ...plan.goal!, date: '2027-01-09' },
+      anniversary: { id: 'b', date: day, label: '지우 생일', added: true },
+    };
+    expect(
+      nextProps([weekend], TODAY, anns([birthday])).items.map((i) => i.title)
+    ).toEqual(['🎂 지우 생일 → 깜짝 파티', '깜짝 파티']);
     // 8일 넘게 남았으면 올리지 않는다
     expect(
       nextProps([item('x')], '2026-11-01', anns([birthday])).items

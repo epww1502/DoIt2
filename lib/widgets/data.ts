@@ -187,9 +187,9 @@ export function nextProps(
   const ann = upcomingAnniversaries(bigOnes(anniversaries.list), items, today, {
     days: NEXT_ANNIVERSARY_DAYS,
   })[0];
-  // 기념일 줄에 붙인 것은 밑에서 또 보이지 않게
+  // 기념일 줄에 붙인 것은 밑에서 또 보이지 않게 (다른 날로 잡아 둔 것은 그대로 보인다)
   const todo = todoItems(items, today).filter(
-    (it) => !ann?.planned.includes(it)
+    (it) => !(ann?.planned.includes(it) && it.goal?.date === ann.date)
   );
   const top = ann
     ? [
