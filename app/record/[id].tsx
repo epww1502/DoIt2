@@ -63,8 +63,9 @@ import {
 import { showErrorAlert } from '@/lib/errors';
 import { cancelNewRecord, noteNewRecord } from '@/lib/storeReview';
 import { showAlert } from '@/lib/dialog';
+import { showToast } from '@/lib/toast';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
-import { hapticSelect } from '@/lib/haptics';
+import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { usePlacePickStore } from '@/store/usePlacePickStore';
 
@@ -312,6 +313,12 @@ export default function RecordFormScreen() {
         );
       } else {
         await recordDone(item.id, withRecordPhotos(record, photos));
+      }
+      if (!saved) {
+        hapticSuccess();
+        const all = useBucketStore.getState().items;
+        const count = all.filter((it) => it.done).length;
+        showToast(`해냈어요! ${all.length}개 중 ${count}개째예요`);
       }
       leave();
     } catch (e) {

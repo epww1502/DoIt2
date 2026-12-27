@@ -2,20 +2,14 @@ import dayjs from 'dayjs';
 import { router } from 'expo-router';
 import {
   ChevronRight,
-  Download,
   Gift,
-  Inbox,
   LayoutGrid,
   List,
-  ListPlus,
-  Luggage,
   Map as MapIcon,
   Rows3,
-  RotateCcw,
   Repeat as RepeatIcon,
   Search,
   SlidersHorizontal,
-  Sparkles,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -43,6 +37,7 @@ import {
   ProgressBar,
   Text,
   TextField,
+  Segmented,
 } from '@/components/atoms';
 import { BucketRow, BucketRowCompact } from '@/components/bucket/BucketRow';
 import { useItemWants } from '@/hooks/useItemWants';
@@ -346,10 +341,8 @@ function SpaceList() {
   const canImport = useImportSources().length > 0;
   const goImport = () => router.push('/item/import');
   const goShared = () => router.push('/item/shared');
-  const goGoit = () => router.push('/import/goit');
   const goAiSuggest = () =>
     router.push({ pathname: '/item/ai', params: { mode: 'suggest' } });
-  const goAiParse = () => router.push('/item/ai');
   // 처음 깐 폰(공간도 담은 것도 없음)이면 쓰던 계정을 불러올 수 있게
   const isFreshStart = useSpaceStore(
     (s) => s.status === 'ready' && s.spaces.length === 0
@@ -447,36 +440,6 @@ function SpaceList() {
 
   const footer = !selection.selecting ? (
     <View className="flex-row flex-wrap items-center justify-center gap-x-1 gap-y-1 py-3">
-      <FooterLink icon={Sparkles} label="추천 받기" onPress={goAiSuggest} />
-      <FooterLink
-        icon={ListPlus}
-        label="말하듯 써서 여러 개 담기"
-        onPress={goAiParse}
-      />
-      {doneCount > 0 ? (
-        <FooterLink
-          icon={RotateCcw}
-          label={`${doneLabel} 다시 담기`}
-          onPress={goRedo}
-        />
-      ) : null}
-      {canImport ? (
-        <FooterLink
-          icon={Download}
-          label="다른 공간에서 가져오기"
-          onPress={goImport}
-        />
-      ) : null}
-      <FooterLink
-        icon={Inbox}
-        label="공유받은 목록 가져오기"
-        onPress={goShared}
-      />
-      <FooterLink
-        icon={Luggage}
-        label="고잇투 일정 가져오기"
-        onPress={goGoit}
-      />
       {resting.length > 0 ? (
         <FooterLink
           icon={RepeatIcon}
@@ -741,7 +704,7 @@ function SpaceList() {
                     searchOpen ? closeSearch() : setSearchOpen(true)
                   }
                   className={cn(
-                    'h-10 w-10 items-center justify-center rounded-lg active:opacity-70',
+                    'h-10 w-10 items-center justify-center rounded-full active:opacity-70',
                     searchOpen ? 'bg-primary' : 'bg-accent'
                   )}
                 >
@@ -759,10 +722,10 @@ function SpaceList() {
                   accessibilityRole="button"
                   accessibilityLabel={`보기 방식·정렬·골라보기: ${BUCKET_VIEW_META[bucketView].label}${activeExtras.length > 0 ? `, 조건 ${activeExtras.length}개` : ''}`}
                   onPress={() => setViewSheetOpen(true)}
-                  className="h-10 w-10 items-center justify-center rounded-lg bg-accent active:opacity-70"
+                  className="h-10 w-10 items-center justify-center rounded-full bg-accent active:opacity-70"
                 >
                   <Icon
-                    as={BUCKET_VIEW_META[bucketView].icon}
+                    as={SlidersHorizontal}
                     size={18}
                     className="text-muted-foreground"
                   />
@@ -1011,7 +974,20 @@ function SpaceList() {
         onClose={() => setViewSheetOpen(false)}
         cancelLabel="닫기"
         header={
-          <View className="gap-4">
+          <View className="gap-5">
+            <View className="gap-2">
+              <Text weight="700" size={17}>
+                보기 방식
+              </Text>
+              <Segmented
+                options={VIEW_OPTIONS}
+                value={bucketView}
+                onChange={(view) => {
+                  selection.clear();
+                  setBucketView(view);
+                }}
+              />
+            </View>
             <View className="gap-2">
               <Text weight="700" size={17}>
                 정렬
@@ -1048,25 +1024,20 @@ function SpaceList() {
                   ))}
               </View>
             </View>
-            <Text weight="700" size={17}>
-              보기 방식
-            </Text>
           </View>
         }
-        items={(Object.keys(BUCKET_VIEW_META) as BucketView[]).map((view) => ({
-          label:
-            view === bucketView
-              ? `${BUCKET_VIEW_META[view].label} (지금)`
-              : BUCKET_VIEW_META[view].label,
-          onPress: () => {
-            selection.clear();
-            setBucketView(view);
-          },
-        }))}
+        items={[]}
       />
     </View>
   );
 }
+
+const VIEW_OPTIONS: { value: BucketView; label: string }[] = [
+  { value: 'list', label: '목록' },
+  { value: 'compact', label: '간단히' },
+  { value: 'category', label: '카테고리' },
+  { value: 'map', label: '지도' },
+];
 
 /** 보기 방식에 맞는 한 줄 */
 function BucketItemRow({

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Icon, Text } from '@/components/atoms';
+import { Button, Icon, Text } from '@/components/atoms';
 import { PersonAvatar } from '@/components/space/PersonAvatar';
 import { visibleReviews } from '@/lib/bucket/reviews';
 import { type BucketItem } from '@/lib/bucket/types';
@@ -161,33 +161,23 @@ export function AwaitingReviews({
             ) : null}
 
             <View className="flex-row gap-2">
-              <Pressable
-                accessibilityRole="button"
+              <Button
+                label="내 평가 남기기"
+                size="sm"
+                className="flex-1"
                 onPress={() =>
                   router.push({
                     pathname: '/record/[id]',
                     params: { id: item.id },
                   })
                 }
-                className="h-9 flex-1 items-center justify-center rounded-lg bg-primary active:opacity-70"
-              >
-                <Text
-                  weight="600"
-                  size={13}
-                  className="text-primary-foreground"
-                >
-                  내 평가 남기기
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
+              />
+              <Button
+                label="건너뛰기"
+                size="sm"
+                variant="soft"
                 onPress={() => skip(item)}
-                className="h-9 items-center justify-center rounded-lg px-4 bg-accent active:opacity-70"
-              >
-                <Text weight="600" size={13} className="text-muted-foreground">
-                  건너뛰기
-                </Text>
-              </Pressable>
+              />
             </View>
           </Pressable>
         );
