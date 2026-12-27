@@ -1,7 +1,8 @@
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppSwitch, Text } from '@/components/atoms';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 import { PUSH_GROUPS, type PushGroup } from '@/lib/pushPrefs';
 
@@ -23,14 +24,7 @@ export function PushGroupsSheet({
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View className="flex-1 justify-end">
         <Pressable
           accessibilityRole="button"
@@ -40,10 +34,9 @@ export function PushGroupsSheet({
         />
         <SheetPanel onClose={onClose} handleOnly style={{ maxHeight: '85%' }}>
           <View
-            className="shrink rounded-t-3xl bg-background pt-3"
+            className="shrink rounded-t-3xl bg-background pt-7"
             style={{ paddingBottom: insets.bottom + 12 }}
           >
-            <View className="mb-3 h-1 w-10 self-center rounded-full bg-border" />
             <View className="gap-0.5 px-5 pb-3">
               <Text weight="700" size={18}>
                 받을 알림
@@ -74,6 +67,6 @@ export function PushGroupsSheet({
           </View>
         </SheetPanel>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

@@ -11,7 +11,7 @@ import {
   Ticket,
 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, InlineError, Text } from '@/components/atoms';
@@ -22,6 +22,7 @@ import { useAllSpacesOn } from '@/hooks/useAllSpaces';
 import { useBucketStore } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpace, useSpaceStore, type Space } from '@/store/useSpaceStore';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 
 /** '나만 보기'(공간 없음)를 보여줄 때 쓰는 모양 */
@@ -100,7 +101,7 @@ function SpaceSheet({
 
   const choose = (id: string | null) => {
     close();
-    // 일지·추천에서 공간을 바꾸는 것은 목록의 전체 보기와 상관없다
+    // 일지·뽑기에서 공간을 바꾸는 것은 목록의 전체 보기와 상관없다
     if (onList) useSettingsStore.getState().setAllSpaces(false);
     void useBucketStore
       .getState()
@@ -122,13 +123,9 @@ function SpaceSheet({
   };
 
   return (
-    <Modal
+    <SheetModal
       visible={visible}
-      transparent
-      animationType="fade"
       onRequestClose={() => (membersOf ? setMembersOf(null) : close())}
-      statusBarTranslucent
-      navigationBarTranslucent
     >
       <View className="flex-1 justify-end">
         <Pressable
@@ -140,7 +137,7 @@ function SpaceSheet({
         <SheetPanel onClose={close} handleOnly style={{ maxHeight: '75%' }}>
           {membersOf ? (
             <View
-              className="shrink gap-3 rounded-t-3xl bg-background pt-5"
+              className="shrink gap-3 rounded-t-3xl bg-background pt-7"
               style={{ paddingBottom: insets.bottom + 12 }}
             >
               <View className="flex-row items-center gap-1 px-3">
@@ -169,7 +166,7 @@ function SpaceSheet({
             </View>
           ) : (
             <View
-              className="shrink gap-3 rounded-t-3xl bg-background pt-5"
+              className="shrink gap-3 rounded-t-3xl bg-background pt-7"
               style={{ paddingBottom: insets.bottom + 12 }}
             >
               <Text weight="700" size={18} className="px-5">
@@ -268,7 +265,7 @@ function SpaceSheet({
           )}
         </SheetPanel>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 

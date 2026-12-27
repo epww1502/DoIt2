@@ -15,6 +15,8 @@ const buttonVariants = cva(
         primary: 'bg-primary',
         // 테두리만
         outline: 'border border-border bg-card',
+        // 옅은 바탕: 둘 중 덜 중요한 쪽 (취소·건너뛰기·초기화)
+        soft: 'bg-accent',
         // 텍스트만 ("나중에 할게요")
         ghost: 'bg-transparent',
         // 지우기처럼 되돌리기 어려운 동작
@@ -23,6 +25,8 @@ const buttonVariants = cva(
       size: {
         lg: 'h-14 px-5',
         md: 'h-11 px-4',
+        // 카드나 띠 안의 작은 버튼
+        sm: 'h-9 px-4',
       },
     },
     defaultVariants: { variant: 'primary', size: 'lg' },
@@ -34,6 +38,7 @@ const labelVariants = cva('', {
     variant: {
       primary: 'text-primary-foreground',
       outline: 'text-foreground',
+      soft: 'text-foreground',
       ghost: 'text-muted-foreground',
       destructive: 'text-destructive-foreground',
     },
@@ -69,7 +74,7 @@ export function Button({
       {/* 글자 폭에 딱 맞추면 안드로이드에서 끝 글자가 잘릴 때가 있어 버튼 폭만큼 준다 */}
       <Text
         weight="600"
-        size={16}
+        size={size === 'sm' ? 13 : 16}
         className={cn('self-stretch text-center', labelVariants({ variant }))}
       >
         {label}

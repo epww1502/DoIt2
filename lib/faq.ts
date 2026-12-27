@@ -26,7 +26,7 @@ export const FAQ_TAB_HREFS: Href[] = ['/', '/done', '/pick', '/settings'];
 
 const TAB_LIST: FaqStep = { label: '목록', href: '/' };
 const TAB_DONE: FaqStep = { label: '일지', href: '/done' };
-const TAB_PICK: FaqStep = { label: '추천', href: '/pick' };
+const TAB_PICK: FaqStep = { label: '뽑기', href: '/pick' };
 const TAB_SETTINGS: FaqStep = { label: '설정', href: '/settings' };
 const SPACE: FaqStep = { label: '공간 관리', href: '/space' };
 const SPACE_LIST: FaqStep = { label: '내 공간', href: '/space/list' };
@@ -102,7 +102,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: 'pick',
         question: "'오늘 뭐 하지'는 어떻게 뽑아요? 비 오는 날은요?",
         answer:
-          "추천 탭에서 뽑아요. 위치를 허용하면 오늘 날씨를 보고, 비가 오면 실외는 빼고 뽑아요. 같이 뽑고 싶으면 '실외 포함'을 켜요. 가까운 곳만 뽑고 싶으면 '조건'에서 거리를 좌우로 밀어 골라요.",
+          "뽑기 탭에서 뽑아요. 위치를 허용하면 오늘 날씨를 보고, 비가 오면 실외는 빼고 뽑아요. 같이 뽑고 싶으면 '실외 포함'을 켜요. 가까운 곳만 뽑고 싶으면 '조건'에서 거리를 좌우로 밀어 골라요.",
         paths: [[TAB_PICK, { label: '뽑기' }]],
       },
       {

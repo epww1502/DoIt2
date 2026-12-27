@@ -1,7 +1,8 @@
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/atoms';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 import { REACTION_EMOJIS, type ReactionEmoji } from '@/lib/bucket/reactions';
 import { cn } from '@/lib/utils';
@@ -24,14 +25,7 @@ export function ReactionPickerSheet({
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View className="flex-1 justify-end">
         <Pressable
           accessibilityRole="button"
@@ -42,10 +36,9 @@ export function ReactionPickerSheet({
         {/* 안에 스크롤 목록이 있어서 위쪽 손잡이 부분만 끌어 내려 닫는다 */}
         <SheetPanel onClose={onClose} handleOnly style={{ maxHeight: '70%' }}>
           <View
-            className="shrink rounded-t-3xl bg-background px-3 pt-3"
+            className="shrink rounded-t-3xl bg-background px-3 pt-7"
             style={{ paddingBottom: insets.bottom + 12 }}
           >
-            <View className="mb-3 h-1 w-10 self-center rounded-full bg-border" />
             <Text weight="700" size={17} className="px-2 pb-2">
               반응 고르기
             </Text>
@@ -73,6 +66,6 @@ export function ReactionPickerSheet({
           </View>
         </SheetPanel>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

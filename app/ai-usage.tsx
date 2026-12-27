@@ -35,9 +35,9 @@ export default function AiUsageScreen() {
             quota={state.data.ai}
           />
           <Text variant="muted" size={12} className="px-1">
-            횟수는 매일 밤 12시(한국 시간)에 다시 채워져요. 다 쓰면 AI 버튼을
-            눌렀을 때 내일 다시 쓸 수 있다고 알려드리고, 직접 적어서 담는 건
-            그대로 할 수 있어요.
+            횟수는 매일 밤 12시(한국 시간)에 다시 채워져요. 많은 사람이 쓰는
+            날에는 횟수가 줄 수 있어요. 다 쓰면 AI 버튼을 눌렀을 때 내일 다시 쓸
+            수 있다고 알려드리고, 직접 적어서 담는 건 그대로 할 수 있어요.
           </Text>
         </ScrollView>
       )}

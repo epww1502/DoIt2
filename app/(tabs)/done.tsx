@@ -263,7 +263,7 @@ export default function DoneScreen() {
                   searchOpen ? closeSearch() : setSearchOpen(true)
                 }
                 className={cn(
-                  'h-10 w-10 items-center justify-center rounded-lg active:opacity-70',
+                  'h-10 w-10 items-center justify-center rounded-full active:opacity-70',
                   searchOpen ? 'bg-primary' : 'bg-accent'
                 )}
               >
@@ -282,7 +282,7 @@ export default function DoneScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`보기 방식: ${VIEW_META[doneView].label}`}
                 onPress={() => setViewSheetOpen(true)}
-                className="h-10 w-10 items-center justify-center rounded-lg bg-accent active:opacity-70"
+                className="h-10 w-10 items-center justify-center rounded-full bg-accent active:opacity-70"
               >
                 <Icon
                   as={VIEW_META[doneView].icon}
@@ -298,7 +298,7 @@ export default function DoneScreen() {
                 }
                 onPress={() => setFilterOpen(true)}
                 className={cn(
-                  'h-10 w-10 items-center justify-center rounded-lg active:opacity-70',
+                  'h-10 w-10 items-center justify-center rounded-full active:opacity-70',
                   filterCount > 0 ? 'bg-primary' : 'bg-accent'
                 )}
               >

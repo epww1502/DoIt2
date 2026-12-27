@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Pressable, View } from 'react-native';
+import { AppState, Modal, View } from 'react-native';
 
-import { Text } from '@/components/atoms';
+import { Button, Text } from '@/components/atoms';
 import {
   checkRequiredUpdate,
   openStore,
@@ -65,15 +65,11 @@ export function VersionGate() {
               '앱이 새 버전으로 바뀌었어요.\n스토어에서 업데이트하면 계속 쓸 수 있어요.\n담아둔 버킷리스트와 기록은 그대로 남아요.'}
           </Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          label="스토어에서 업데이트"
+          className="w-full max-w-[340px]"
           onPress={() => void openStore(required.storeUrl)}
-          className="h-14 w-full max-w-[340px] items-center justify-center rounded-2xl bg-primary active:opacity-70"
-        >
-          <Text weight="700" size={16} className="text-primary-foreground">
-            스토어에서 업데이트
-          </Text>
-        </Pressable>
+        />
       </View>
     </Modal>
   );

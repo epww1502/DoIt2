@@ -10,6 +10,7 @@ import '@/lib/date';
 
 import { ErrorState } from '@/components/atoms';
 import { DialogHost } from '@/components/atoms/DialogHost';
+import { ToastHost } from '@/components/atoms/ToastHost';
 import { ConnectionSync } from '@/components/sync/ConnectionSync';
 import { InboxSync } from '@/components/sync/InboxSync';
 import { MemoryShareSync } from '@/components/sync/MemoryShareSync';
@@ -246,6 +247,8 @@ function RootLayoutInner() {
         <StoreUpdateNotice />
         {/* '하고 싶어요'를 누른 뒤 날짜를 정해 볼지 묻는 토스트와 날 고르는 창 */}
         <WantAskHost />
+        {/* 담았어요·해냈어요 같은 짧은 알림 */}
+        <ToastHost />
         {/* 팝업도 테마 변수 안에 둬야 테마색·바탕색을 따라간다 */}
         {/* showAlert 팝업 (기본 Alert 대신) */}
         <DialogHost />

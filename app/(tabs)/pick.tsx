@@ -91,6 +91,7 @@ export default function PickScreen() {
   // 첫 렌더부터 있는 값으로 준다 (오프라인 띠가 있으면 루트의 SafeAreaProvider가 겹치는 만큼만 준다)
   const insets = useSafeAreaInsets();
   const items = useBucketStore((state) => state.items);
+  const updateItem = useBucketStore((state) => state.updateItem);
   const primary = usePrimaryColor();
   // 함께 쓰는 공간이면 '하고 싶어요'를 많이 받은 것이 더 잘 뽑힌다
   const pickSpaceId = useBucketStore((state) => state.spaceId);
@@ -549,12 +550,16 @@ export default function PickScreen() {
             {decided ? (
               <Button
                 label={current.kind === 'place' ? '여기 가자!' : '이거 하자!'}
-                onPress={() =>
+                onPress={() => {
+                  // 하기로 했으면 바로 진행 중으로 (항목 화면에서 다시 '시작하기'를 누르지 않게)
+                  if (!current.done && !current.started) {
+                    updateItem(current.id, { started: { date: todayKey() } });
+                  }
                   router.push({
                     pathname: '/item/[id]',
                     params: { id: current.id },
-                  })
-                }
+                  });
+                }}
               />
             ) : null}
             <Button

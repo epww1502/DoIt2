@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import {
   Gesture,
   GestureDetector,
@@ -13,6 +13,8 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+
+import { useSheetClosing } from './SheetModal';
 
 /** 이만큼(px) 넘게 끌거나 빠르게 튕기면 닫는다 */
 const CLOSE_DISTANCE = 90;
@@ -41,26 +43,31 @@ export function SheetPanel({
   children,
 }: SheetPanelProps) {
   const y = useSharedValue(0);
+  const closing = useSheetClosing();
+  useEffect(() => {
+    // 닫히다가 다시 열리면 제자리로
+    y.set(closing ? withTiming(800, { duration: 180 }) : 0);
+  }, [closing, y]);
 
   const pan = Gesture.Pan()
     // 아래로 조금 끌어야 시작한다 (누르기·옆으로 넘기기는 그대로)
     .activeOffsetY(8)
     .failOffsetX([-16, 16])
     .onUpdate((e) => {
-      y.value = Math.max(0, e.translationY);
+      y.set(Math.max(0, e.translationY));
     })
     .onEnd((e) => {
       if (e.translationY > CLOSE_DISTANCE || e.velocityY > CLOSE_VELOCITY) {
-        y.value = withTiming(800, { duration: 180 });
+        y.set(withTiming(800, { duration: 180 }));
         runOnJS(onClose)();
       } else {
-        y.value = withSpring(0, { damping: 20, stiffness: 220 });
+        y.set(withSpring(0, { damping: 20, stiffness: 220 }));
       }
     });
   if (handleOnly) pan.hitSlop({ top: 0, height: HANDLE_HEIGHT });
 
   const dragged = useAnimatedStyle(() => ({
-    transform: [{ translateY: y.value }],
+    transform: [{ translateY: y.get() }],
   }));
 
   return (
@@ -68,11 +75,19 @@ export function SheetPanel({
     // style이 없으면 flex: 1로 화면을 다 차지해 시트가 위로 붙는다. 그래서 늘 넘긴다
     <GestureHandlerRootView style={style ?? NO_STYLE}>
       <GestureDetector gesture={pan}>
-        <Animated.View
-          entering={SlideInDown.duration(260)}
-          style={[{ flexShrink: 1 }, dragged]}
-        >
-          {children}
+        {/* 올라오는 움직임과 끄는 움직임이 서로 덮어쓰지 않게 나눠 건다 */}
+        <Animated.View style={[{ flexShrink: 1 }, dragged]}>
+          <Animated.View
+            entering={SlideInDown.duration(260)}
+            style={{ flexShrink: 1 }}
+          >
+            {children}
+            {/* 끌어서 닫을 수 있다는 손잡이. 모든 시트에 똑같이 */}
+            <View
+              pointerEvents="none"
+              className="absolute top-3 h-1 w-10 self-center rounded-full bg-border"
+            />
+          </Animated.View>
         </Animated.View>
       </GestureDetector>
     </GestureHandlerRootView>

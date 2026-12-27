@@ -1,7 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Icon, Segmented, Text } from '@/components/atoms';
@@ -16,6 +16,7 @@ import {
 import { DATE_FORMAT } from '@/lib/date';
 import { specialDatesBetween } from '@/lib/specialDays';
 import { cn } from '@/lib/utils';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 import { usePrimaryColor, useSettingsStore } from '@/store/useSettingsStore';
 
@@ -67,14 +68,7 @@ export function DatePickerSheet({
   lunar,
 }: DatePickerSheetProps) {
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={visible} onRequestClose={onClose}>
       {/* 열릴 때마다 새로 그려서 고른 날짜의 달에서 시작한다 */}
       {visible ? (
         <Calendar
@@ -99,7 +93,7 @@ export function DatePickerSheet({
           }
         />
       ) : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -256,7 +250,7 @@ function Calendar({
       />
       <SheetPanel onClose={onClose}>
         <View
-          className="shrink gap-4 rounded-t-3xl bg-background px-5 pt-5"
+          className="shrink gap-4 rounded-t-3xl bg-background px-5 pt-7"
           style={{ paddingBottom: insets.bottom + 12 }}
         >
           {lunarOption ? (
