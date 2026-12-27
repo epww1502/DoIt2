@@ -33,7 +33,6 @@ jest.mock('expo-updates', () => ({
 jest.mock('@/components/sync/BottomNotice', () => ({
   BottomNotice: () => null,
 }));
-jest.mock('@/components/TabBar', () => ({ useTabBarHeight: () => 78 }));
 jest.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: true,
   supabase: {

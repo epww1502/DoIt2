@@ -124,6 +124,7 @@ import { itemStatus } from '@/lib/bucket/reviews';
 import { seasonPicks } from '@/lib/bucket/templates';
 import { recapCardYear } from '@/lib/bucket/yearRecap';
 import { useTabBarScroll } from '@/hooks/useTabBarShrink';
+import { useBottomNoticeLift } from '@/hooks/useBottomNotice';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 
@@ -357,6 +358,7 @@ function SpaceList() {
   // 길게 눌러 여러 개 고르기 (보이는 항목 중에서만 센다)
   const selection = useSelection();
   const tabBarSpace = useTabBarSpace();
+  const noticeLift = useBottomNoticeLift();
   // 목록 끝이 떠 있는 탭바와 + 버튼(또는 고르기 줄)에 가리지 않게
   const listBottom = tabBarSpace + 88;
   const selectedIds = filtered
@@ -991,7 +993,7 @@ function SpaceList() {
           ) : bucketView === 'map' ? null : (
             <View
               className="absolute right-5"
-              style={{ bottom: tabBarSpace + 12 }}
+              style={{ bottom: tabBarSpace + noticeLift + 12 }}
             >
               <Fab accessibilityLabel="버킷리스트 담기" onPress={goNew} />
             </View>

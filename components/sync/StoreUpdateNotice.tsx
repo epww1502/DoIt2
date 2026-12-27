@@ -4,7 +4,6 @@ import { Download } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
-import { useTabBarHeight } from '@/components/TabBar';
 import { BottomNotice } from '@/components/sync/BottomNotice';
 import { POLICY_DATE } from '@/components/sync/PolicyNotice';
 import {
@@ -23,9 +22,6 @@ import { useSpaceStore } from '@/store/useSpaceStore';
 /** 방침·계절 안내가 먼저 뜰 수 있게 조금 기다린다 */
 const SETTLE_MS = 2000;
 
-/** 홈의 + 버튼(60)을 가리지 않게 그 위에 띄운다: 버튼 아래 여백 12 + 버튼 60 + 사이 12 */
-const ABOVE_FAB = 84;
-
 /** 이 버전은 닫았다는 표시 (버전마다 한 번) */
 export const storeUpdateKey = (version: string) => `store-update:${version}`;
 
@@ -40,7 +36,6 @@ export function StoreUpdateNotice() {
   /** '업데이트'를 눌렀으면 앱을 껐다 켤 때까지 다시 띄우지 않는다 */
   const handled = useRef(false);
   const { isUpdatePending } = Updates.useUpdates();
-  const tabBarHeight = useTabBarHeight();
   const hydrated = useBucketStoreHydrated();
   const settled = useSpaceStore((s) => s.status !== 'loading');
   const pathname = usePathname();
@@ -128,7 +123,7 @@ export function StoreUpdateNotice() {
   return (
     <BottomNotice
       icon={Download}
-      text="새 버전이 나왔어요"
+      text="새로운 업데이트가 있어요"
       action="업데이트"
       onAction={() => {
         trackStep('store_update_notice', 'open');
@@ -143,7 +138,6 @@ export function StoreUpdateNotice() {
           .hideHomeCard(storeUpdateKey(update.latestVersion));
         setUpdate(null);
       }}
-      bottom={tabBarHeight + ABOVE_FAB}
     />
   );
 }
