@@ -33,6 +33,8 @@ type AnniversaryState = {
     id?: string
   ) => Promise<void>;
   remove: (spaceId: string | null, id: string) => Promise<void>;
+  /** '나만 보기'의 기념일을 모두 공간으로 옮긴다. 실패하면 던지고 그대로 남는다 */
+  moveLocalTo: (spaceId: string) => Promise<void>;
   applyRow: (row: AnniversaryRow) => void;
   applyDelete: (id: string) => void;
   clear: () => void;
@@ -56,6 +58,16 @@ function fromRow(row: AnniversaryRow): Anniversary {
     createdAt: row.created_at,
   };
 }
+
+/** 서버에 적는 칸들 */
+const toFields = (a: Anniversary) => ({
+  kind: a.kind,
+  title: a.title,
+  date: a.date,
+  rules: a.rules,
+  remind: a.remind,
+  pinned: a.pinned,
+});
 
 /** 맨 위에 보이는 것은 하나만: next가 올라가면 나머지는 내린다 */
 function put(list: Anniversary[], next: Anniversary) {
@@ -112,14 +124,7 @@ export const useAnniversaryStore = create<AnniversaryState>()(
           setList(key, put(prev, next));
           if (!spaceId) return;
 
-          const fields = {
-            kind: next.kind,
-            title: next.title,
-            date: next.date,
-            rules: next.rules,
-            remind: next.remind,
-            pinned: next.pinned,
-          };
+          const fields = toFields(next);
           const table = () => supabase.from('anniversaries');
           const { error } = old
             ? await table().update(fields).eq('id', next.id)
@@ -169,6 +174,59 @@ export const useAnniversaryStore = create<AnniversaryState>()(
             setList(key, prev);
             throw error;
           }
+        },
+
+        moveLocalTo: async (spaceId) => {
+          await hydrated();
+          const local = listOf(LOCAL_KEY);
+          if (local.length === 0) return;
+          const table = () => supabase.from('anniversaries');
+          const check = async <T extends { error: unknown }>(
+            request: PromiseLike<T>
+          ) => {
+            const result = await request;
+            if (!result.error) return result;
+            noteFailure(result.error);
+            throw result.error;
+          };
+          // 그 공간에 맨 위에 둔 것이 이미 있으면 그것을 그대로 둔다
+          const { data } = await check(
+            table()
+              .select('id')
+              .eq('space_id', spaceId)
+              .eq('pinned', true)
+              .limit(1)
+          );
+          const pinnedThere = (data ?? []).length > 0;
+          const moved = local.map((a) =>
+            pinnedThere ? { ...a, pinned: false } : a
+          );
+          // id를 그대로 써서 버킷리스트와 이은 것이 이어진다.
+          // 올라갔는데 답을 못 받아서 다시 눌러도 두 번 생기지 않는다
+          await check(
+            table().upsert(
+              moved.map((a) => ({
+                ...toFields(a),
+                id: a.id,
+                space_id: spaceId,
+              })),
+              { onConflict: 'id', ignoreDuplicates: true }
+            )
+          );
+          writes += 1;
+          // 올리는 사이에 새로 담거나 고친 것은 '나만 보기'에 남긴다
+          const sent = new Set(local);
+          const ids = new Set(moved.map((a) => a.id));
+          set({
+            bySpace: {
+              ...get().bySpace,
+              [LOCAL_KEY]: listOf(LOCAL_KEY).filter((a) => !sent.has(a)),
+              [spaceId]: [
+                ...listOf(spaceId).filter((a) => !ids.has(a.id)),
+                ...moved,
+              ],
+            },
+          });
         },
 
         applyRow: (row) => {

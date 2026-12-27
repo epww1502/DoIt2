@@ -6,6 +6,7 @@ import {
   reportContent,
   type ReportReason,
 } from '@/lib/supabase/social';
+import { useAnniversaryStore } from '@/store/useAnniversaryStore';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { type Space, useSpaceStore } from '@/store/useSpaceStore';
@@ -24,46 +25,95 @@ export const SPACE_EMOJIS = [
   '🌱',
 ];
 
-/** '나만 보기'에 남아 있는 항목 수 */
-function localCount() {
+/** '나만 보기'에 남아 있는 것 */
+function localThings() {
   const { spaceId, items, cache } = useBucketStore.getState();
-  return spaceId === null ? items.length : (cache[LOCAL_KEY]?.length ?? 0);
+  const local = spaceId === null ? items : (cache[LOCAL_KEY] ?? []);
+  const anniversaries = useAnniversaryStore.getState().bySpace[LOCAL_KEY] ?? [];
+  const ids = new Set(anniversaries.map((a) => a.id));
+  return {
+    items: local.length,
+    anniversaries: anniversaries.length,
+    /** 기념일에 이어 둔 것이 있는지 */
+    linked: local.some((it) => it.anniversary && ids.has(it.anniversary.id)),
+  };
 }
 
+export type LocalMove = { items: boolean; anniversaries: boolean };
+
 /**
- * 새로 만들거나 들어간 공간으로 이동한다.
- * '나만 보기'에 항목이 있으면 이 공간으로 옮길지 물어본다.
+ * '나만 보기'에서 무엇을 옮길지 물어본다. 둘 다 있으면 기념일도 같이 옮길지 고르게 한다.
+ * 옮기지 않기로 하면 null.
  */
-export async function enterSpace(spaceId: string, spaceName: string) {
-  const count = localCount();
-  if (count > 0) {
-    const move = await new Promise<boolean>((resolve) =>
-      showAlert(
-        `'나만 보기'의 ${count}개를 옮길까요?`,
-        `이 휴대폰에만 있던 버킷리스트와 기록을 '${spaceName}'에 같이 올려요.`,
-        [
-          {
-            text: '그대로 두기',
-            style: 'cancel',
-            onPress: () => resolve(false),
-          },
-          { text: '옮기기', onPress: () => resolve(true) },
-        ],
-        { cancelable: false }
-      )
-    );
-    if (move) {
-      try {
-        await useBucketStore.getState().moveLocalTo(spaceId);
-      } catch (e) {
-        showAlert(
-          '옮기지 못했어요',
-          `${errorMessage(e)} '나만 보기'에 그대로 남아 있어요.`
-        );
-      }
+export function askLocalMove(texts: {
+  title: string;
+  /** what: '버킷리스트 3개와 기념일 1개' */
+  message: (what: string) => string;
+  /** 버튼에 쓸 말 (옮기기, 백업하기) */
+  verb: string;
+  cancel: string;
+}): Promise<LocalMove | null> {
+  const { items, anniversaries, linked } = localThings();
+  if (items + anniversaries === 0) return Promise.resolve(null);
+  const both = items > 0 && anniversaries > 0;
+  const what = [
+    items > 0 ? `버킷리스트 ${items}개` : null,
+    anniversaries > 0 ? `기념일 ${anniversaries}개` : null,
+  ]
+    .filter(Boolean)
+    .join('와 ');
+  const note =
+    both && linked ? ' 기념일을 두고 가면 서로 이어 둔 연결은 풀려요.' : '';
+  return new Promise((resolve) =>
+    showAlert(
+      texts.title,
+      texts.message(what) + note,
+      [
+        {
+          text: texts.cancel,
+          style: 'cancel',
+          onPress: () => resolve(null),
+        },
+        // 버튼이 3개면 거꾸로 쌓여서 '모두'가 맨 위에 보인다
+        ...(both
+          ? [
+              {
+                text: `버킷리스트만 ${texts.verb}`,
+                onPress: () => resolve({ items: true, anniversaries: false }),
+              },
+            ]
+          : []),
+        {
+          text: both ? `모두 ${texts.verb}` : texts.verb,
+          onPress: () =>
+            resolve({ items: items > 0, anniversaries: anniversaries > 0 }),
+        },
+      ],
+      { cancelable: false }
+    )
+  );
+}
+
+/** 고른 것을 공간으로 옮긴다. 못 옮긴 것은 '나만 보기'에 남고, 무엇이 남았는지 담은 Error를 던진다 */
+async function moveLocal(spaceId: string, move: LocalMove) {
+  let anniversariesMoved = false;
+  try {
+    // 기념일을 먼저 옮긴다. 가볍고, 버킷리스트를 못 올렸을 때 다시 하면 연결이 이어진다
+    if (move.anniversaries) {
+      await useAnniversaryStore.getState().moveLocalTo(spaceId);
+      anniversariesMoved = true;
     }
+    if (move.items) await useBucketStore.getState().moveLocalTo(spaceId);
+  } catch (e) {
+    const left = anniversariesMoved
+      ? "기념일은 옮겼고, 버킷리스트는 '나만 보기'에 그대로 남아 있어요."
+      : "'나만 보기'에 그대로 남아 있어요.";
+    throw new Error(`${errorMessage(e)} ${left}`);
   }
-  // 들어간 공간을 바로 보여준다
+}
+
+/** 들어간 공간을 바로 보여준다 */
+async function showSpace(spaceId: string) {
   useSettingsStore.getState().setAllSpaces(false);
   await useBucketStore
     .getState()
@@ -72,21 +122,38 @@ export async function enterSpace(spaceId: string, spaceName: string) {
 }
 
 /**
- * '나만 보기'를 서버에 백업한다: 개인 공간(이미 있으면 그 공간)에 항목·기록·사진을 올리고 그 공간으로 넘어간다.
- * 그 뒤로 담는 것은 공간이라 저절로 서버에 저장된다. 실패하면 던지고, '나만 보기'는 그대로 남는다.
+ * 새로 만들거나 들어간 공간으로 이동한다.
+ * '나만 보기'에 담은 것이나 기념일이 있으면 이 공간으로 옮길지 물어본다.
  */
-export async function backupLocal() {
+export async function enterSpace(spaceId: string, spaceName: string) {
+  const move = await askLocalMove({
+    title: "'나만 보기'를 옮길까요?",
+    message: (what) =>
+      `이 휴대폰에만 있던 ${what}를 '${spaceName}'에 올려요. 이 공간 사람은 모두 볼 수 있어요.`,
+    verb: '옮기기',
+    cancel: '그대로 두기',
+  });
+  if (move) {
+    try {
+      await moveLocal(spaceId, move);
+    } catch (e) {
+      showAlert('옮기지 못했어요', (e as Error).message);
+    }
+  }
+  await showSpace(spaceId);
+}
+
+/**
+ * '나만 보기'를 서버에 백업한다: 개인 공간(이미 있으면 그 공간)에 고른 것을 올리고 그 공간으로 넘어간다.
+ * 그 뒤로 담는 것은 공간이라 저절로 서버에 저장된다. 실패하면 보여줄 문구를 담은 Error를 던진다.
+ */
+export async function backupLocal(move: LocalMove) {
   const { spaces, createSpace } = useSpaceStore.getState();
   const space =
     spaces.find((s) => s.is_personal) ??
     (await createSpace('나의 공간', SPACE_EMOJIS[0], true));
-  await useBucketStore.getState().moveLocalTo(space.id);
-  // 들어간 공간을 바로 보여준다
-  useSettingsStore.getState().setAllSpaces(false);
-  await useBucketStore
-    .getState()
-    .switchSpace(space.id)
-    .catch(() => {});
+  await moveLocal(space.id, move);
+  await showSpace(space.id);
 }
 
 /**
