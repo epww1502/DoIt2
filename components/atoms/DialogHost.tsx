@@ -9,6 +9,7 @@ import { ChristmasSnow } from '@/components/christmas/ChristmasSnow';
 import { type DialogButton, useDialogStore } from '@/lib/dialog';
 import { cn } from '@/lib/utils';
 
+import { Button } from './Button';
 import { Text } from './Text';
 
 /**
@@ -114,28 +115,17 @@ function DialogAction({
 }) {
   const style = button.style ?? 'default';
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Button
+      label={button.text}
+      variant={
+        style === 'cancel'
+          ? 'soft'
+          : style === 'destructive'
+            ? 'destructive'
+            : 'primary'
+      }
       onPress={onPress}
-      className={cn(
-        'h-12 items-center justify-center rounded-xl px-4 active:opacity-70',
-        grow && 'flex-1',
-        style === 'cancel' && 'bg-accent',
-        style === 'destructive' && 'bg-destructive',
-        style === 'default' && 'bg-primary'
-      )}
-    >
-      <Text
-        weight="600"
-        size={15}
-        className={cn(
-          style === 'cancel' && 'text-muted-foreground',
-          style === 'destructive' && 'text-white',
-          style === 'default' && 'text-primary-foreground'
-        )}
-      >
-        {button.text}
-      </Text>
-    </Pressable>
+      className={cn('h-12', grow && 'flex-1')}
+    />
   );
 }

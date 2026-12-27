@@ -1,13 +1,20 @@
 import { useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppSwitch, Segmented, StepSlider, Text } from '@/components/atoms';
+import {
+  Button,
+  AppSwitch,
+  Segmented,
+  StepSlider,
+  Text,
+} from '@/components/atoms';
 import type { MyPosition } from '@/hooks/useMyPosition';
 import { DISTANCE_STEPS } from '@/lib/bucket/distance';
 import type { BucketSetting } from '@/lib/bucket/types';
 
 import { StarRating } from './StarRating';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 
 /** 뽑기 조건 */
@@ -94,17 +101,10 @@ type PickFilterSheetProps = {
 /** 뽑기 필터 시트. '적용하기'를 눌러야 반영된다 */
 export function PickFilterSheet(props: PickFilterSheetProps) {
   return (
-    <Modal
-      visible={props.visible}
-      transparent
-      animationType="fade"
-      onRequestClose={props.onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={props.visible} onRequestClose={props.onClose}>
       {/* 열 때마다 지금 조건에서 다시 시작하려고 열려 있을 때만 그린다 */}
       {props.visible ? <SheetBody {...props} /> : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -134,10 +134,9 @@ function SheetBody({
       />
       <SheetPanel onClose={onClose} handleOnly style={{ maxHeight: '85%' }}>
         <View
-          className="shrink rounded-t-3xl bg-background pt-3"
+          className="shrink rounded-t-3xl bg-background pt-7"
           style={{ paddingBottom: insets.bottom + 12 }}
         >
-          <View className="mb-2 h-1 w-10 self-center rounded-full bg-border" />
           <Text weight="700" size={18} className="px-5 pb-2">
             뽑기 조건
           </Text>
@@ -231,29 +230,21 @@ function SheetBody({
           </ScrollView>
 
           <View className="flex-row gap-2 border-t border-border px-5 pt-3">
-            <Pressable
-              accessibilityRole="button"
+            <Button
+              label="초기화"
+              variant="soft"
               onPress={() =>
                 setDraft({ ...DEFAULT, minRating: draft.minRating })
               }
-              className="h-12 items-center justify-center rounded-xl px-5 bg-accent active:opacity-70"
-            >
-              <Text weight="600" size={15} className="text-muted-foreground">
-                초기화
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+            />
+            <Button
+              label={`적용하기 · ${count}개`}
+              className="flex-1"
               onPress={() => {
                 onApply(draft);
                 onClose();
               }}
-              className="h-12 flex-1 items-center justify-center rounded-xl bg-primary active:opacity-70"
-            >
-              <Text weight="600" size={15} className="text-primary-foreground">
-                {`적용하기 · ${count}개`}
-              </Text>
-            </Pressable>
+            />
           </View>
         </View>
       </SheetPanel>
