@@ -31,7 +31,7 @@ import { PolicyNotice } from '@/components/sync/PolicyNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
 import { hexToRgbTriple } from '@/constants/palettes';
 import { NAV_THEME } from '@/constants/theme';
-import { surfaceVars } from '@/constants/themeSurface';
+import { onPrimary, primaryText, surfaceVars } from '@/constants/themeSurface';
 import { ThemeModeProvider, useThemeMode } from '@/contexts/ThemeModeContext';
 import { useFontsLoader } from '@/hooks/useFontsLoader';
 import { useStartupUpdate } from '@/hooks/useStartupUpdate';
@@ -91,9 +91,13 @@ function RootLayoutInner() {
     () =>
       vars({
         '--color-primary': hexToRgbTriple(primary),
+        '--color-primary-text': hexToRgbTriple(
+          primaryText(primary, colorScheme === 'dark' ? 'dark' : 'light')
+        ),
+        '--color-on-primary': hexToRgbTriple(onPrimary(primary)),
         ...surfaceVars(surface),
       }),
-    [primary, surface]
+    [primary, surface, colorScheme]
   );
   const navTheme = useMemo(() => {
     const base = NAV_THEME[colorScheme ?? 'light'];

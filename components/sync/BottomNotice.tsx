@@ -48,7 +48,7 @@ export function BottomNotice({
         <Pressable
           accessibilityRole="button"
           onPress={onAction}
-          className="h-9 justify-center rounded-full bg-primary px-4"
+          className="h-9 justify-center rounded-full bg-primary px-4 active:opacity-70"
         >
           <Text weight="600" size={13} className="text-primary-foreground">
             {action}
@@ -59,7 +59,7 @@ export function BottomNotice({
           accessibilityLabel="닫기"
           hitSlop={8}
           onPress={onClose}
-          className="h-9 w-9 items-center justify-center"
+          className="h-9 w-9 items-center justify-center active:opacity-60"
         >
           <Icon as={X} size={16} className="text-muted-foreground" />
         </Pressable>

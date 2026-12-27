@@ -68,10 +68,19 @@ export function YearReportBanner({
         className="flex-1 flex-row items-center pl-7 pr-12 active:opacity-80"
       >
         <View className="flex-1 gap-0.5">
-          <Text weight="800" size={16} numberOfLines={1} className="text-white">
+          <Text
+            weight="800"
+            size={16}
+            numberOfLines={1}
+            className="text-primary-foreground"
+          >
             {title}
           </Text>
-          <Text size={12} numberOfLines={1} className="text-white/85">
+          <Text
+            size={12}
+            numberOfLines={1}
+            className="text-primary-foreground/80"
+          >
             {line}
           </Text>
         </View>
@@ -113,7 +122,7 @@ export function YearReportBanner({
         onPress={onDismiss}
         className="absolute bottom-0 right-5 top-0 justify-center active:opacity-60"
       >
-        <Icon as={X} size={16} color="#FFFFFF" />
+        <Icon as={X} size={16} className="text-primary-foreground" />
       </Pressable>
     </View>
   );
