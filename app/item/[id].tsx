@@ -345,7 +345,7 @@ export default function BucketDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel="지도 앱에서 보기"
             onPress={() => openMapTarget(mapTarget)}
-            className="flex-row items-center gap-3 rounded-2xl p-4 bg-accent active:opacity-70"
+            className="flex-row items-center gap-3 rounded-2xl border border-border bg-card p-4 active:opacity-70"
           >
             <Icon as={MapPin} size={18} className="text-primary" />
             <View className="flex-1 gap-0.5">

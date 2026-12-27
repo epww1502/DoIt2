@@ -398,7 +398,7 @@ export default function RecordFormScreen() {
             </View>
             {startDate ? (
               // 기간: 시작한 날 ~ 끝난 날 · n일 (각 날짜를 누르면 달력)
-              <View className="h-12 flex-row items-center rounded-xl px-2 bg-accent">
+              <View className="h-12 flex-row items-center rounded-xl border border-input bg-card px-2">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="시작한 날 고르기"
@@ -431,7 +431,7 @@ export default function RecordFormScreen() {
                 </View>
               </View>
             ) : (
-              <View className="h-12 flex-row items-center justify-between rounded-xl px-2 bg-accent">
+              <View className="h-12 flex-row items-center justify-between rounded-xl border border-input bg-card px-2">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="하루 전"

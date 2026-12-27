@@ -111,7 +111,7 @@ export function GlassBackground({
         style={[
           StyleSheet.absoluteFill,
           shape,
-          { backgroundColor: `${surface.card}${solid ? '' : 'DB'}` },
+          { backgroundColor: `${surface.card}${solid ? '' : 'F5'}` },
         ]}
       />
     );

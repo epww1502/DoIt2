@@ -124,6 +124,7 @@ import { itemStatus } from '@/lib/bucket/reviews';
 import { seasonPicks } from '@/lib/bucket/templates';
 import { recapCardYear } from '@/lib/bucket/yearRecap';
 import { useTabBarScroll } from '@/hooks/useTabBarShrink';
+import { useBottomNoticeLift } from '@/hooks/useBottomNotice';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 
@@ -357,6 +358,7 @@ function SpaceList() {
   // 길게 눌러 여러 개 고르기 (보이는 항목 중에서만 센다)
   const selection = useSelection();
   const tabBarSpace = useTabBarSpace();
+  const noticeLift = useBottomNoticeLift();
   // 목록 끝이 떠 있는 탭바와 + 버튼(또는 고르기 줄)에 가리지 않게
   const listBottom = tabBarSpace + 88;
   const selectedIds = filtered
@@ -558,6 +560,16 @@ function SpaceList() {
       onDismiss={() => hideHomeCard(seasonKey!)}
     />
   );
+  // 안내는 한 번에 하나만. 닫으면 다음 것이 나온다
+  const notice = showBackup ? (
+    <BackupCard onDismiss={dismissBackupNudge} />
+  ) : (
+    (recapCard ??
+    seasonCard ??
+    (tip && !selection.selecting ? (
+      <HomeTipCard tip={tip} together={together} />
+    ) : null))
+  );
   // 찾는 동안에는 안내 카드를 숨긴다 (결과가 화면 밖으로 밀리지 않게).
   // 평가를 기다리는 것은 목록에도 일지에도 없으니 찾는 말에 맞는 것만 남긴다
   const awaitingFound = query.trim()
@@ -567,16 +579,9 @@ function SpaceList() {
     showAwaiting && awaitingFound.length > 0 ? (
       <AwaitingReviews items={awaitingFound} className="" />
     ) : undefined
-  ) : showRecap ||
-    showSeason ||
-    showBackup ||
-    showAwaiting ||
-    showUpcoming ||
-    inProgress.length > 0 ? (
+  ) : notice || showAwaiting || showUpcoming || inProgress.length > 0 ? (
     <View className="gap-3">
-      {recapCard}
-      {seasonCard}
-      {showBackup ? <BackupCard onDismiss={dismissBackupNudge} /> : null}
+      {notice}
       {showAwaiting ? <AwaitingReviews items={awaiting} className="" /> : null}
       {showUpcoming ? (
         <UpcomingCard upcoming={upcoming} special={nextSpecial} />
@@ -649,40 +654,27 @@ function SpaceList() {
 
       <SyncStaleNotice sync={sync} />
 
-      {/* 다음에 해 볼 것 하나 (뽑기 → 기록) */}
-      {tip && !selection.selecting && !searchOpen ? (
-        <HomeTipCard tip={tip} together={together} />
-      ) : null}
-
       {/* 함께 쓰는 공간에 아직 나만 있으면 초대를 권한다 */}
       {currentSpace && !selection.selecting ? (
         <InviteCard space={currentSpace} />
       ) : null}
 
       {shownCount > 0 ? (
-        <View className="mx-5 mb-4 gap-2 rounded-2xl p-4 bg-accent">
-          <View className="flex-row items-center justify-between">
-            <Text weight="600" size={15}>
-              {shownCount}개 중 {doneCount}개 해냈어요
-            </Text>
-            {/* 해낸 게 있으면 '일지' 탭으로 바로 */}
-            {doneCount > 0 ? (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel="일지 보러가기"
-                hitSlop={8}
-                onPress={() => router.navigate('/done')}
-                className="flex-row items-center active:opacity-60"
-              >
-                <Text weight="600" size={13} className="text-primary">
-                  보러가기
-                </Text>
-                <Icon as={ChevronRight} size={16} className="text-primary" />
-              </Pressable>
-            ) : null}
+        // 해낸 만큼을 얇은 한 줄로 (누르면 일지)
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${shownCount}개 중 ${doneCount}개 해냈어요, 일지 보러가기`}
+          hitSlop={8}
+          onPress={() => router.navigate('/done')}
+          className="mx-5 mb-4 flex-row items-center gap-3 active:opacity-60"
+        >
+          <View className="flex-1">
+            <ProgressBar value={(doneCount / Math.max(shownCount, 1)) * 100} />
           </View>
-          <ProgressBar value={(doneCount / Math.max(shownCount, 1)) * 100} />
-        </View>
+          <Text weight="600" size={13} className="text-primary">
+            {doneCount}/{shownCount} 해냈어요
+          </Text>
+        </Pressable>
       ) : null}
 
       {items.length === 0 && sync.kind !== 'ok' ? (
@@ -693,12 +685,7 @@ function SpaceList() {
           {...tabBarScroll}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace }}
         >
-          {showRecap || showSeason ? (
-            <View className="gap-3 px-5 pb-4">
-              {recapCard}
-              {seasonCard}
-            </View>
-          ) : null}
+          {notice ? <View className="px-5 pb-4">{notice}</View> : null}
           {showAwaiting ? <AwaitingReviews items={awaiting} /> : null}
           <EmptyState
             title={
@@ -991,7 +978,7 @@ function SpaceList() {
           ) : bucketView === 'map' ? null : (
             <View
               className="absolute right-5"
-              style={{ bottom: tabBarSpace + 12 }}
+              style={{ bottom: tabBarSpace + noticeLift + 12 }}
             >
               <Fab accessibilityLabel="버킷리스트 담기" onPress={goNew} />
             </View>

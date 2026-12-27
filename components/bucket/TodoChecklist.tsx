@@ -118,7 +118,7 @@ export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
                 as={Check}
                 size={14}
                 strokeWidth={3}
-                className="text-white"
+                className="text-primary-foreground"
               />
             ) : null}
           </View>

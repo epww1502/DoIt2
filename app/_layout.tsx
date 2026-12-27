@@ -26,11 +26,12 @@ import { ReminderSync } from '@/components/sync/ReminderSync';
 import { SpaceSync } from '@/components/sync/SpaceSync';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
 import { SeasonNotice } from '@/components/sync/SeasonNotice';
+import { StoreUpdateNotice } from '@/components/sync/StoreUpdateNotice';
 import { PolicyNotice } from '@/components/sync/PolicyNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
 import { hexToRgbTriple } from '@/constants/palettes';
 import { NAV_THEME } from '@/constants/theme';
-import { surfaceVars } from '@/constants/themeSurface';
+import { onPrimary, primaryText, surfaceVars } from '@/constants/themeSurface';
 import { ThemeModeProvider, useThemeMode } from '@/contexts/ThemeModeContext';
 import { useFontsLoader } from '@/hooks/useFontsLoader';
 import { useStartupUpdate } from '@/hooks/useStartupUpdate';
@@ -87,9 +88,13 @@ function RootLayoutInner() {
     () =>
       vars({
         '--color-primary': hexToRgbTriple(primary),
+        '--color-primary-text': hexToRgbTriple(
+          primaryText(primary, colorScheme === 'dark' ? 'dark' : 'light')
+        ),
+        '--color-on-primary': hexToRgbTriple(onPrimary(primary)),
         ...surfaceVars(surface),
       }),
-    [primary, surface]
+    [primary, surface, colorScheme]
   );
   const navTheme = useMemo(() => {
     const base = NAV_THEME[colorScheme ?? 'light'];
@@ -216,6 +221,8 @@ function RootLayoutInner() {
         </SafeAreaProvider>
         {/* 새 버전을 다 받아 두면 아래에 '다시 시작' 띠 */}
         <UpdateReadyBanner />
+        {/* 스토어에 새 버전이 나왔으면 홈 아래에 띠로 권한다 (막지는 않는다) */}
+        <StoreUpdateNotice />
         {/* '하고 싶어요'를 누른 뒤 날짜를 정해 볼지 묻는 토스트와 날 고르는 창 */}
         <WantAskHost />
         {/* 팝업도 테마 변수 안에 둬야 테마색·바탕색을 따라간다 */}

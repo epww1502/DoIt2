@@ -31,7 +31,8 @@ export function StarRating({ value, onChange, size = 16 }: StarRatingProps) {
           <Icon
             as={Star}
             size={size}
-            className={filled ? 'text-primary' : 'text-muted'}
+            color={filled ? primary : undefined}
+            className={filled ? undefined : 'text-muted'}
             fill={filled ? primary : 'transparent'}
           />
         );
