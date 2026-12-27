@@ -14,6 +14,7 @@ const mockSelect = jest.fn();
 const mockSchedule = jest.fn();
 const mockCancel = jest.fn();
 const mockScheduled = jest.fn();
+const mockGranted = jest.fn();
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual(
@@ -31,7 +32,7 @@ jest.mock('@/lib/push', () => ({
   isPushSupported: () => true,
   setupNotificationHandler: async () => {},
   loadNotifications: async () => ({
-    getPermissionsAsync: async () => ({ granted: true }),
+    getPermissionsAsync: async () => ({ granted: mockGranted() }),
     getAllScheduledNotificationsAsync: async () => mockScheduled(),
     cancelScheduledNotificationAsync: async (id: string) => mockCancel(id),
     scheduleNotificationAsync: async (req: unknown) => mockSchedule(req),
@@ -62,6 +63,7 @@ const names = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockScheduled.mockReturnValue([]);
+  mockGranted.mockReturnValue(true);
   mockSession.mockResolvedValue({ data: { session: { user: {} } } });
   mockSelect.mockResolvedValue({ data: [row], error: null });
   useAnniversaryStore.setState({ bySpace: { s: [ann] } });
@@ -104,6 +106,14 @@ describe('화면 없이 깨어나 알림 다시 걸기', () => {
     ]);
     await refreshInBackground();
     expect(mockCancel.mock.calls).toEqual([['ann:gone:2027-01-01:day']]);
+  });
+
+  it('알림 권한이 없다고 나오면 예약을 그대로 둔다', async () => {
+    mockGranted.mockReturnValue(false);
+    mockScheduled.mockReturnValue([{ identifier: 'ann:a:2027-01-01:day' }]);
+    await refreshInBackground();
+    expect(mockCancel).not.toHaveBeenCalled();
+    expect(mockSchedule).not.toHaveBeenCalled();
   });
 
   it('저장해 둔 목록을 다 읽기 전에는 예약을 건드리지 않는다', async () => {

@@ -4,7 +4,11 @@
  */
 import '@/lib/date';
 
-import { applyReminders, planReminders } from '@/lib/reminders';
+import {
+  applyReminders,
+  ensureReminderPermission,
+  planReminders,
+} from '@/lib/reminders';
 import { reminderSources } from '@/lib/reminderSources';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase/client';
 import { useAnniversaryStore } from '@/store/useAnniversaryStore';
@@ -44,6 +48,8 @@ async function savedReady() {
 
 async function replan(background: boolean) {
   await savedReady();
+  // 화면 없이는 권한이 없다고 나와도 예약을 지우지 않는다 (앱을 열 때 정리한다)
+  if (background && !(await ensureReminderPermission(false))) return;
   const { spaceId, items, cache } = useBucketStore.getState();
   const { spaces, status } = useSpaceStore.getState();
   const { knownSpaces, weekendReminder, specialDays } =
