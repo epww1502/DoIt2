@@ -25,6 +25,7 @@ import { AvatarField } from '@/components/space/AvatarField';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { deletePhoto } from '@/lib/bucket/photo';
 import { issueAccountCode } from '@/lib/supabase/account';
+import { useAnniversaryStore } from '@/store/useAnniversaryStore';
 import { useBucketStore } from '@/store/useBucketStore';
 import { useRecentPlacesStore } from '@/store/useRecentPlacesStore';
 import { useInboxStore } from '@/store/useInboxStore';
@@ -258,6 +259,7 @@ function DeleteAccountLink() {
       await useSpaceStore.getState().deleteAccount();
       // 이 폰에 남은 데이터도 비운다
       useBucketStore.getState().resetAll();
+      useAnniversaryStore.getState().clear();
       useProfileStore.setState({ profile: null });
       useRecentPlacesStore.getState().clear();
       useInboxStore.getState().clear();

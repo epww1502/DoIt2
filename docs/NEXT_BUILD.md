@@ -69,7 +69,9 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 
 ## 0.3.1 준비 상태 (2026-12-27, 브랜치 `feature/0.3.1`)
 
-기념일(PR 31)보다 먼저 나간다. 2026-12-27에 이 브랜치에서 기념일과 함께한 날 위젯을 떼어 내고 main에 바로 맞췄다. 위젯은 `feature/anniversary-widget`에 있다.
+**기념일과 함께한 날 위젯도 0.3.1에 같이 나간다** (2026-12-27에 다시 정함. 같은 날 한 번 떼어 냈다가 `feature/anniversary-widget`을 합쳐 되돌렸다).
+
+- **순서가 중요하다**: 기념일 테이블(`20261223150000_anniversaries.sql`)과 방침(시행일)은 0.3.1이 스토어에 나오기 **전에** 서버와 사이트에 올린다. 늦으면 공유 공간의 기념일이 저장되지 않는다.
 
 - 끝난 것: 버전 0.3.1, Sentry 빼기, 라이브러리 버전 맞추기(`expo-doctor` 20/20, 위젯 패치는 `expo-widgets+58.0.35.patch`),
   사진 여러 장 고르기 패치(`expo-image-picker+58.0.10.patch`, 아이폰).
@@ -129,7 +131,7 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 - **라이브러리 버전 맞추기**: `npx expo install --fix`. 2026-12-26 기준 20개가 권장 버전보다 낮다 (Expo 58.0 → 58.1, `expo-router` 58.0 → 58.1, React Native 0.88.1 → 0.88.2 등).
   `expo-widgets`를 올리면 `patches/expo-widgets+58.0.35.patch`를 새 버전에 맞춰 다시 만든다. `expo-router`가 올라가니 주요 화면을 한 번씩 눌러 본다.
 - **사진 여러 장 고르기**: 하나라도 못 불러오면 모두 빠지는 것 고치기 (아이폰 iCloud 사진에서 주로 생김). `expo-image-picker`의 `handleMultipleMedia`가 하나만 실패해도 선택 전체를 거절하므로 patch-package 패치로 실패한 것만 뺀다.
-- **기념일 새 위젯** ("함께한 지 987일"): 기념일이 0.3.1 뒤로 밀려서 이번 빌드에서 뺐다. 0.3.1 다음 빌드에 넣는다.
+- **기념일 새 위젯** ("함께한 지 987일"): 2026-12-27에 뺐다가 같은 날 기념일과 함께 다시 넣었다.
 - **Sentry 빼기** (2026-12-26 결정): 90일 동안 잡은 것이 아이폰 네이티브 충돌 1건뿐이다. 화면 코드 오류는 앱 자체 오류 기록(`lib/errorReport.ts`)이 서버에 남긴다.
   - 걷어 낼 것: `@sentry/react-native` 패키지와 `app.json` 플러그인, `app.config.js`의 Sentry 부분, `metro.config.js`의 `getSentryExpoConfig`, `lib/sentry.ts`와 그것을 부르는 곳(`app/_layout.tsx`, `lib/errorReport.ts`, `components/sync/SpaceSync.tsx`), `package.json`의 `sourcemaps` 스크립트와 `update` 스크립트의 소스맵 단계, `scripts/upload-sourcemaps.js`.
   - 0.3.0 앱에는 Sentry 모듈이 들어 있으니, 걷어 낸 화면 코드가 OTA로 0.3.0에 가도 문제는 없다 (보내지 않을 뿐). 그래도 빌드와 같이 합친다.

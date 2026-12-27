@@ -1,5 +1,9 @@
 import { SPECIAL_DAY_ICON } from '@/constants/specialDayIcon';
-import { mixSpecialDates } from '@/lib/bucket/upcoming';
+import {
+  mixUpcoming,
+  type UpcomingAnniversary,
+} from '@/lib/anniversary/upcoming';
+import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { CATEGORIES_BY_KIND, type BucketItem } from '@/lib/bucket/types';
 import { planReminders } from '@/lib/reminderPlan';
 import {
@@ -79,28 +83,41 @@ describe('특별한 날', () => {
         done: null,
         goal: { date, until },
       }) as never as BucketItem;
-    const groups = mixSpecialDates(
-      [
-        {
-          key: 'today',
-          label: '오늘',
-          items: [item('a', '2027-02-03', '2027-02-06')],
-        },
-        { key: 'week', label: '7일 안', items: [item('b', '2027-02-10')] },
-      ],
-      specialDatesBetween('2027-02-05', '2027-02-14'),
-      '2027-02-05'
+    const today = '2027-02-05';
+    const upcoming = buildUpcoming(
+      [item('a', '2027-02-03', '2027-02-06'), item('b', '2027-02-10')],
+      today
+    );
+    const anniversary = {
+      anniversary: { id: 'x', title: '우리 기념일' },
+      date: '2027-02-14',
+      label: '100일',
+      planned: [],
+    } as never as UpcomingAnniversary;
+    const { groups, total } = mixUpcoming(
+      upcoming,
+      [anniversary],
+      today,
+      specialDatesBetween(today, '2027-02-14')
     );
     expect(
       groups.map((g) => [
         g.label,
-        g.rows.map((r) => (r.type === 'item' ? r.item.id : r.special.title)),
+        g.rows.map((r) =>
+          r.type === 'item'
+            ? r.item.id
+            : r.type === 'special'
+              ? r.special.title
+              : r.entry.label
+        ),
       ])
     ).toEqual([
       ['오늘', ['a']],
       ['7일 안', ['설날', 'b']],
-      ['이번 달', ['발렌타인데이']],
+      ['이번 달', ['100일', '발렌타인데이']],
     ]);
+    // 특별한 날은 담은 일정이 아니라서 수에는 세지 않는다
+    expect(total).toBe(3);
   });
 
   it('일주일 전에 한 번만 알리고, 끄면 알리지 않는다', () => {

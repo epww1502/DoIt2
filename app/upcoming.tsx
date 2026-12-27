@@ -1,7 +1,11 @@
 import dayjs from 'dayjs';
 import { router } from 'expo-router';
-import { CalendarDays } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import {
+  CalendarDays,
+  ChevronRight,
+  CornerDownRight,
+} from 'lucide-react-native';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
   SafeAreaView,
@@ -27,14 +31,25 @@ import { useGoalWeather } from '@/hooks/useGoalWeather';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
 import { clashDays, clashLabel, type PlacedItem } from '@/lib/bucket/allSpaces';
 import type { BucketItem } from '@/lib/bucket/types';
-import { buildUpcoming, mixSpecialDates } from '@/lib/bucket/upcoming';
+import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
 import { type SpecialDate, upcomingSpecialDates } from '@/lib/specialDays';
 import { specialDayIcon } from '@/constants/specialDayIcon';
 import { weatherIcon } from '@/constants/weatherIcon';
-import { cn } from '@/lib/utils';
-import { useBucketStore } from '@/store/useBucketStore';
+import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
+import { useThemeMode } from '@/contexts/ThemeModeContext';
+import { useAnniversaries } from '@/hooks/useAnniversaries';
+import { dday } from '@/lib/anniversary/dates';
+import { lunarLabel, toLunar } from '@/lib/anniversary/lunar';
+import type { Anniversary } from '@/lib/anniversary/types';
+import {
+  mixUpcoming,
+  upcomingAnniversaries,
+  type UpcomingAnniversary,
+} from '@/lib/anniversary/upcoming';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { cn } from '@/lib/utils';
+import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
 
 /** 목표 날짜는 먼 미래까지 고를 수 있다 */
 const MAX_GOAL_DATE = '2099-12-31';
@@ -66,20 +81,34 @@ function SpaceUpcoming() {
     () => items.map((item) => ({ spaceId, item })),
     [items, spaceId]
   );
-  return <UpcomingList placed={placed} />;
+  const anniversaries = useAnniversaries();
+  const own = useMemo(() => anniversaries.map((p) => p.item), [anniversaries]);
+  return <UpcomingList placed={placed} anniversaries={own} />;
 }
 
 function AllUpcoming() {
   useAllSpacesSync();
-  return <UpcomingList placed={useAllItems()} all />;
+  return (
+    <UpcomingList
+      placed={useAllItems()}
+      all
+      guide={<AllSpacesAnniversaries />}
+    />
+  );
 }
 
 function UpcomingList({
   placed,
   all = false,
+  anniversaries = [],
+  guide = null,
 }: {
   placed: PlacedItem[];
   all?: boolean;
+  /** 한 공간을 볼 때 그 공간의 기념일 (날짜 자리에 섞는다) */
+  anniversaries?: Anniversary[];
+  /** 전체 보기: 기념일은 공간에 들어가서 보도록 안내 */
+  guide?: ReactNode;
 }) {
   const updateItem = useBucketStore((s) => s.updateItem);
   const sync = useListSync();
@@ -94,14 +123,24 @@ function UpcomingList({
     [placed, today]
   );
   const showSpecial = useSettingsStore((s) => s.specialDays);
-  const groups = useMemo(
+  const entries = useMemo(
     () =>
-      mixSpecialDates(
-        upcoming.groups,
-        showSpecial ? upcomingSpecialDates(today) : [],
+      upcomingAnniversaries(
+        anniversaries,
+        placed.map((p) => p.item),
         today
       ),
-    [upcoming, showSpecial, today]
+    [anniversaries, placed, today]
+  );
+  const mixed = useMemo(
+    () =>
+      mixUpcoming(
+        upcoming,
+        entries,
+        today,
+        showSpecial ? upcomingSpecialDates(today) : []
+      ),
+    [upcoming, entries, showSpecial, today]
   );
   const placeOf = useMemo(
     () => new Map(placed.map((p) => [p.item, p])),
@@ -112,13 +151,14 @@ function UpcomingList({
   // 날짜를 다시 잡는 중인 (지난) 항목
   const [redating, setRedating] = useState<PlacedItem | null>(null);
 
-  if (upcoming.total === 0 && groups.length === 0) {
+  if (mixed.total === 0 && mixed.groups.length === 0) {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar title="다가오는 일정" />
         {/* 꺼 둔 사람도 여기서 다시 켤 수 있게 */}
-        <View className="px-5 pt-2">
+        <View className="gap-6 px-5 pt-2">
           <SpecialDaysToggle />
+          {guide}
         </View>
         {sync.kind !== 'ok' ? (
           <SyncEmpty sync={sync} />
@@ -150,7 +190,8 @@ function UpcomingList({
             ))}
           </View>
         ) : null}
-        {groups.map((group) => (
+        {guide}
+        {mixed.groups.map((group) => (
           <View key={group.key} className="gap-2">
             <Text weight="700" size={15}>
               {group.label} · {group.rows.length}
@@ -158,11 +199,17 @@ function UpcomingList({
             {group.rows.map((row) =>
               row.type === 'special' ? (
                 <SpecialDayRow key={row.special.key} special={row.special} />
-              ) : (
+              ) : row.type === 'item' ? (
                 <UpcomingRow
                   key={row.item.id}
                   placed={placeOf.get(row.item)!}
                   tagged={all}
+                />
+              ) : (
+                <AnniversaryRow
+                  key={`a-${row.entry.anniversary.id}`}
+                  entry={row.entry}
+                  today={today}
                 />
               )
             )}
@@ -347,5 +394,179 @@ function RowButton({
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+/** 기념일 한 줄. 그날로 정해 둔 것이 있으면 밑에 붙이고, 없으면 '이날 뭐 할까요?' */
+function AnniversaryRow({
+  entry: { anniversary: a, date, label, planned },
+  today,
+}: {
+  entry: UpcomingAnniversary;
+  today: string;
+}) {
+  const spaceId = useBucketStore((s) => s.spaceId);
+  const { colorScheme } = useThemeMode();
+  const { icon, ramp } = ANNIVERSARY_STYLE[a.kind];
+  const tint = ramp[colorScheme];
+  const day = dayjs(date);
+  const when = day.format(
+    day.isSame(dayjs(today), 'year') ? 'M월 D일 (dd)' : 'YYYY년 M월 D일 (dd)'
+  );
+  const name = label === a.title ? a.title : `${a.title} · ${label}`;
+  // 음력 생일은 양력 날짜가 해마다 바뀌어서 음력 날도 같이 쓴다
+  const born = a.rules.some((r) => r.type === 'lunar') ? toLunar(a.date) : null;
+  const whenFull = born ? `${when} · ${lunarLabel(born)}` : when;
+  return (
+    <View
+      className="gap-2 rounded-2xl p-4"
+      style={{ backgroundColor: tint.bg }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${name}, ${when}, ${dday(date, today)}`}
+        onPress={() =>
+          router.push({
+            pathname: '/anniversary/edit',
+            params: { id: a.id, space: spaceId ?? LOCAL_KEY },
+          })
+        }
+        className="flex-row items-center gap-3 active:opacity-80"
+      >
+        <View
+          className="h-8 w-8 items-center justify-center rounded-full"
+          style={{ backgroundColor: tint.fg }}
+        >
+          <Icon as={icon} size={16} color={tint.bg} />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <Text
+            weight="600"
+            size={15}
+            numberOfLines={1}
+            style={{ color: tint.fg }}
+          >
+            {name}
+          </Text>
+          <Text
+            size={12}
+            numberOfLines={1}
+            style={{ color: tint.fg, opacity: 0.8 }}
+          >
+            {/* 음력 날까지 쓰면 길어서 '아직 정한 것 없음'은 뺀다 (밑의 '이날 뭐 할까요?'가 알려 준다) */}
+            {planned.length || born ? whenFull : `${when} · 아직 정한 것 없음`}
+          </Text>
+        </View>
+        <Text weight="700" size={15} style={{ color: tint.fg }}>
+          {dday(date, today)}
+        </Text>
+      </Pressable>
+      {planned.length ? (
+        planned.map((item) => (
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            onPress={() => openPlaced({ spaceId, item })}
+            className="flex-row items-center gap-2 rounded-xl bg-background px-3 py-2.5 active:opacity-80"
+          >
+            <Icon as={CornerDownRight} size={14} color={tint.fg} />
+            <CategoryIcon category={item.category} size={16} />
+            <Text weight="600" size={14} numberOfLines={1} className="flex-1">
+              {item.title}
+            </Text>
+          </Pressable>
+        ))
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            router.push({
+              pathname: '/anniversary/plan',
+              params: { day: date, id: a.id, space: spaceId ?? LOCAL_KEY },
+            })
+          }
+          hitSlop={6}
+          className="flex-row items-center gap-1 self-start pl-11 active:opacity-60"
+        >
+          <Text weight="600" size={13} style={{ color: tint.fg }}>
+            이날 뭐 할까요?
+          </Text>
+          <Icon as={ChevronRight} size={14} color={tint.fg} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** 전체 보기: 기념일은 공간마다 따로라서, 그 공간으로 들어가 보도록 안내한다 */
+function AllSpacesAnniversaries() {
+  const placed = useAnniversaries();
+  const today = todayKey();
+  const { colorScheme } = useThemeMode();
+  const setAllSpaces = useSettingsStore((s) => s.setAllSpaces);
+  const switchSpace = useBucketStore((s) => s.switchSpace);
+  const soon = useMemo(() => {
+    const list = upcomingAnniversaries(
+      placed.map((p) => p.item),
+      [],
+      today
+    );
+    return list.map((e) => ({
+      entry: e,
+      spaceId: placed.find((p) => p.item === e.anniversary)?.spaceId ?? null,
+    }));
+  }, [placed, today]);
+  if (soon.length === 0) return null;
+  return (
+    <View className="gap-2 rounded-2xl p-4 bg-accent">
+      <Text weight="700" size={14}>
+        다가오는 기념일 · {soon.length}
+      </Text>
+      <Text variant="muted" size={12}>
+        기념일은 공간마다 따로 있어요. 눌러서 그 공간으로 가면 일정과 같이
+        보여요.
+      </Text>
+      {soon.map(({ entry, spaceId }) => {
+        const tint =
+          ANNIVERSARY_STYLE[entry.anniversary.kind].ramp[colorScheme];
+        return (
+          <Pressable
+            key={entry.anniversary.id}
+            accessibilityRole="button"
+            onPress={() => {
+              // 공간 고르기와 같이: 전체 보기를 끄고 그 공간으로
+              setAllSpaces(false);
+              void switchSpace(spaceId).catch(() => {});
+            }}
+            className="flex-row items-center gap-2 rounded-xl px-3 py-2.5 active:opacity-80"
+            style={{ backgroundColor: tint.bg }}
+          >
+            <Icon
+              as={ANNIVERSARY_STYLE[entry.anniversary.kind].icon}
+              size={16}
+              color={tint.fg}
+            />
+            <Text
+              weight="600"
+              size={14}
+              numberOfLines={1}
+              className="shrink"
+              style={{ color: tint.fg }}
+            >
+              {entry.label === entry.anniversary.title
+                ? entry.label
+                : `${entry.anniversary.title} · ${entry.label}`}
+            </Text>
+            <View className="flex-1">
+              <SpaceTag spaceId={spaceId} />
+            </View>
+            <Text weight="700" size={13} style={{ color: tint.fg }}>
+              {dday(entry.date, today)}
+            </Text>
+            <Icon as={ChevronRight} size={14} color={tint.fg} />
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

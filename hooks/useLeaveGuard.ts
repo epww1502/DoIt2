@@ -10,6 +10,8 @@ type LeaveGuardOptions = {
   saving?: boolean;
   /** 버리고 나갈 때 정리할 것 (새로 고른 사진 파일 등) */
   onDiscard: () => void;
+  /** 저장을 마치고 나가는 법. 기본은 한 화면 뒤로 */
+  exit?: () => void;
 };
 
 /**
@@ -20,6 +22,7 @@ export function useLeaveGuard({
   dirty,
   saving = false,
   onDiscard,
+  exit = () => router.back(),
 }: LeaveGuardOptions) {
   const [leaving, setLeaving] = useState(false);
   const left = useRef(false);
@@ -56,6 +59,6 @@ export function useLeaveGuard({
     left.current = true;
     setLeaving(true);
     disable();
-    router.back();
+    exit();
   };
 }

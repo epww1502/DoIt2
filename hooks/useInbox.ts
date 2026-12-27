@@ -18,6 +18,7 @@ export type InboxEntry = {
     | 'commented'
     | 'goal'
     | 'weekend'
+    | 'anniversary'
     | 'day'
     | 'photos'
     | 'liked'
@@ -82,6 +83,7 @@ export function markEntryRead(entry: InboxEntry) {
   if (
     entry.kind === 'goal' ||
     entry.kind === 'weekend' ||
+    entry.kind === 'anniversary' ||
     entry.kind === 'day'
   ) {
     useLocalInboxStore.getState().markRead(entry.id);

@@ -38,6 +38,7 @@ import type {
   MemoryProps,
   NextProps,
   PickProps,
+  TogetherProps,
 } from '@/lib/widgets/data';
 
 /** 날짜(YYYY-MM-DD)마다의 값. 위젯이 그려질 때 오늘 것을 고른다 */
@@ -324,6 +325,87 @@ function PickLayout(props: PickProps, env: WidgetEnvironment) {
   );
 }
 
+/** 함께한 지 며칠 (누르면 그 기념일로) */
+function TogetherLayout(props: ByDay<TogetherProps>, env: WidgetEnvironment) {
+  'widget';
+  const now = new Date();
+  const two = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  const dark = env.colorScheme === 'dark';
+  const bg = dark ? '#2B1D25' : '#FFF0F3';
+  const ink = dark ? '#F5F5F7' : '#2F2B28';
+  const sub = dark ? '#AAAAAA' : '#8C6D53';
+  const chip = dark ? '#4A3240' : '#FBD9E1';
+  const data = props.days ? props.days[today] : undefined;
+  const has = Boolean(data && data.above);
+  return (
+    <Box
+      modifiers={[
+        fillMaxSize(),
+        background(bg),
+        cornerRadius(24),
+        paddingAll(14),
+      ]}
+    >
+      <Button
+        {...{ target: `open:${data ? data.url : 'doit2://'}` }}
+        colors={{ containerColor: bg }}
+        contentPadding={{ start: 0, top: 0, end: 0, bottom: 0 }}
+        modifiers={[fillMaxWidth()]}
+      >
+        <Column modifiers={[fillMaxWidth()]}>
+          <Text color="#FF6B8A" style={{ fontSize: 12, fontWeight: '600' }}>
+            {has && data ? `💕 ${data.above}` : '함께한 날'}
+          </Text>
+          {has && data ? (
+            <Row verticalAlignment="bottom">
+              <Text color={ink} style={{ fontSize: 30, fontWeight: '800' }}>
+                {data.count}
+              </Text>
+              <Text color={ink} style={{ fontSize: 15, fontWeight: '700' }}>
+                일
+              </Text>
+            </Row>
+          ) : (
+            <Box modifiers={[height(4)]} />
+          )}
+          <Text
+            color={has ? '#FF6B8A' : ink}
+            maxLines={2}
+            style={{ fontSize: has ? 12 : 13, fontWeight: '600' }}
+          >
+            {has && data
+              ? data.next
+              : data
+                ? '기념일에서 사귄 날을 정하면 여기에 보여요'
+                : '앱을 한 번 열면 오늘 날짜로 맞춰져요'}
+          </Text>
+          {has && data ? (
+            <Text color={sub} maxLines={1} style={{ fontSize: 11 }}>
+              {data.title}
+            </Text>
+          ) : null}
+        </Column>
+      </Button>
+      <Column modifiers={[fillMaxSize()]} verticalArrangement="bottom">
+        <Button
+          onClick={
+            (() => ({ refreshedAt: Date.now() })) as unknown as () => void
+          }
+          colors={{ containerColor: chip }}
+          modifiers={[size(64, 26), cornerRadius(13)]}
+        >
+          <Box modifiers={[fillMaxSize()]} contentAlignment="center">
+            <Text color={ink} style={{ fontSize: 11, fontWeight: '600' }}>
+              새로고침
+            </Text>
+          </Box>
+        </Button>
+      </Column>
+    </Box>
+  );
+}
+
 export const memoryWidget = createWidget<ByDay<MemoryProps>>(
   'DoItMemory',
   MemoryLayout,
@@ -332,6 +414,11 @@ export const memoryWidget = createWidget<ByDay<MemoryProps>>(
 export const ddayWidget = createWidget<ByDay<DdayProps>>(
   'DoItDday',
   DdayLayout,
+  { days: {} }
+);
+export const togetherWidget = createWidget<ByDay<TogetherProps>>(
+  'DoItTogether',
+  TogetherLayout,
   { days: {} }
 );
 export const nextWidget = createWidget<NextProps>('DoItNext', NextLayout, {

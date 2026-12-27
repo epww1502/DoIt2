@@ -20,6 +20,7 @@ import type {
   MemoryProps,
   NextProps,
   PickProps,
+  TogetherProps,
 } from '@/lib/widgets/data';
 
 /** 1년 전 오늘: 그날의 추억 하나 (누르면 그 기록으로) */
@@ -259,6 +260,72 @@ function PickLayout(props: PickProps) {
   );
 }
 
+/** 함께한 지 며칠 (누르면 그 기념일로). 날마다 바뀌어서 며칠 치를 미리 넘긴다 */
+function TogetherLayout(props: TogetherProps) {
+  'widget';
+  if (!props.above) {
+    return (
+      <VStack
+        alignment="leading"
+        spacing={6}
+        modifiers={[widgetURL(props.url)]}
+      >
+        <Text
+          modifiers={[
+            font({ size: 13, weight: 'semibold' }),
+            foregroundStyle('#FF6B8A'),
+          ]}
+        >
+          함께한 날
+        </Text>
+        <Text modifiers={[font({ size: 15, weight: 'semibold' })]}>
+          기념일에서 사귄 날을 정하면 여기에 보여요
+        </Text>
+        <Spacer />
+      </VStack>
+    );
+  }
+  return (
+    <VStack alignment="leading" spacing={2} modifiers={[widgetURL(props.url)]}>
+      <Text
+        modifiers={[
+          font({ size: 13, weight: 'semibold' }),
+          foregroundStyle('#FF6B8A'),
+        ]}
+      >
+        {`💕 ${props.above}`}
+      </Text>
+      <HStack alignment="lastTextBaseline" spacing={2}>
+        <Text
+          modifiers={[font({ size: 38, weight: 'heavy', design: 'rounded' })]}
+        >
+          {props.count}
+        </Text>
+        <Text modifiers={[font({ size: 17, weight: 'bold' })]}>일</Text>
+      </HStack>
+      <Spacer />
+      <Text
+        modifiers={[
+          font({ size: 13, weight: 'semibold' }),
+          foregroundStyle('#FF6B8A'),
+          lineLimit(1),
+        ]}
+      >
+        {props.next}
+      </Text>
+      <Text
+        modifiers={[
+          font({ size: 12 }),
+          foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+          lineLimit(1),
+        ]}
+      >
+        {props.title}
+      </Text>
+    </VStack>
+  );
+}
+
 export const memoryWidget = createWidget<MemoryProps>(
   'DoItMemory',
   MemoryLayout,
@@ -270,6 +337,11 @@ export const ddayWidget = createWidget<DdayProps>('DoItDday', DdayLayout, {
   date: '',
   url: 'doit2://',
 });
+export const togetherWidget = createWidget<TogetherProps>(
+  'DoItTogether',
+  TogetherLayout,
+  { above: '', count: '', title: '', next: '', url: 'doit2://' }
+);
 export const nextWidget = createWidget<NextProps>('DoItNext', NextLayout, {
   items: [],
   more: 0,
