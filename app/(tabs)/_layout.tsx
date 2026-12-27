@@ -21,7 +21,7 @@ export default function TabLayout() {
         >
           <Tabs.Screen name="index" options={{ title: '목록' }} />
           <Tabs.Screen name="done" options={{ title: '일지' }} />
-          <Tabs.Screen name="pick" options={{ title: '추천' }} />
+          <Tabs.Screen name="pick" options={{ title: '뽑기' }} />
           <Tabs.Screen name="settings" options={{ title: '설정' }} />
         </Tabs>
       </BlurTargetsProvider>

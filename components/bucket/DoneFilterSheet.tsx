@@ -1,9 +1,9 @@
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, Segmented, Text } from '@/components/atoms';
+import { Button, Chip, Segmented, Text } from '@/components/atoms';
 import {
   getCategory,
   type BucketItem,
@@ -12,6 +12,7 @@ import {
 } from '@/lib/bucket/types';
 
 import { StarRating } from './StarRating';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 
 /** 함께한 것 목록 필터 */
@@ -71,17 +72,10 @@ type DoneFilterSheetProps = {
 /** 아래에서 올라오는 필터 시트. '보기'를 눌러야 목록에 반영된다 */
 export function DoneFilterSheet(props: DoneFilterSheetProps) {
   return (
-    <Modal
-      visible={props.visible}
-      transparent
-      animationType="fade"
-      onRequestClose={props.onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={props.visible} onRequestClose={props.onClose}>
       {/* 열 때마다 지금 필터에서 다시 시작하려고 열려 있을 때만 그린다 */}
       {props.visible ? <SheetBody {...props} /> : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -114,10 +108,9 @@ function SheetBody({ items, value, onApply, onClose }: DoneFilterSheetProps) {
       />
       <SheetPanel onClose={onClose} handleOnly style={{ maxHeight: '85%' }}>
         <View
-          className="shrink rounded-t-3xl bg-background pt-3"
+          className="shrink rounded-t-3xl bg-background pt-7"
           style={{ paddingBottom: insets.bottom + 12 }}
         >
-          <View className="mb-2 h-1 w-10 self-center rounded-full bg-border" />
           <Text weight="700" size={18} className="px-5 pb-2">
             필터
           </Text>
@@ -191,27 +184,19 @@ function SheetBody({ items, value, onApply, onClose }: DoneFilterSheetProps) {
           </ScrollView>
 
           <View className="flex-row gap-2 border-t border-border px-5 pt-3">
-            <Pressable
-              accessibilityRole="button"
+            <Button
+              label="초기화"
+              variant="soft"
               onPress={() => setDraft(EMPTY_DONE_FILTER)}
-              className="h-12 items-center justify-center rounded-xl px-5 bg-accent active:opacity-70"
-            >
-              <Text weight="600" size={15} className="text-muted-foreground">
-                초기화
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+            />
+            <Button
+              label={`${resultCount}개 보기`}
+              className="flex-1"
               onPress={() => {
                 onApply(draft);
                 onClose();
               }}
-              className="h-12 flex-1 items-center justify-center rounded-xl bg-primary active:opacity-70"
-            >
-              <Text weight="600" size={15} className="text-primary-foreground">
-                {`${resultCount}개 보기`}
-              </Text>
-            </Pressable>
+            />
           </View>
         </View>
       </SheetPanel>

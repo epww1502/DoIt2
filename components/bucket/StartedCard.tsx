@@ -45,8 +45,7 @@ export function StartedCard({ item }: { item: BucketItem }) {
           진행 중 · {Math.max(days, 1)}일째
         </Text>
         <Text variant="muted" size={12}>
-          {dayjs(started.date).format('YYYY년 M월 D일')}에 시작했어요 · 날짜
-          바꾸기
+          {dayjs(started.date).format('M월 D일')} 시작 · 날짜 바꾸기
         </Text>
       </Pressable>
       <Pressable
