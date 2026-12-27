@@ -26,6 +26,7 @@ import {
 
 import { ErrorState, Icon, NavBar, Text } from '@/components/atoms';
 import { SHARE_COLOR } from '@/components/anniversary/ShareCards';
+import { askReport } from '@/components/space/spaceFlow';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import {
   ENVELOPE,
@@ -529,7 +530,25 @@ function PaperPage({
                   보낸 편지 지우기
                 </Text>
               </Pressable>
-            ) : null}
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  askReport({
+                    spaceId: letter.spaceId,
+                    targetUserId: letter.author,
+                    name: letter.fromName ?? '보낸 사람',
+                    letter: { id: letter.id, body: letter.body },
+                    onBlocked: close,
+                  })
+                }
+                className="h-11 items-center justify-center self-center px-4 active:opacity-60"
+              >
+                <Text size={13} style={{ color: paper.ink, opacity: 0.7 }}>
+                  편지 신고하기
+                </Text>
+              </Pressable>
+            )}
           </View>
         ) : null}
       </ScrollView>

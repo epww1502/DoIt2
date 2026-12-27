@@ -92,14 +92,18 @@ How to try the main features:
 2. Mark an item as done to add a date, star rating, short review and up to 5 photos.
 3. "오늘 뭐 하지" tab: tap "뽑기" to randomly pick one item from your own list. If it is raining at your location, outdoor items are excluded. This is not gambling; nothing is purchased or won.
 4. "함께한 것" tab: view done items as a list, calendar, map, or yearly summary ("추억 모아보기").
+5. Bucket list tab: tap "+" > "기념일 추가" to add an anniversary. Open it to write a letter ("편지"). A letter stays sealed until 9 am (Korea time) on that day, then opens for the other members of the same space.
 
 Content sharing:
-Users can create a shared space and invite others with an invite code (up to 10 members). Items, records, photos and comments are visible only to members of that space. There is no public feed, search for other users, or way to contact strangers. A member can leave a space at any time, and the space owner can remove members.
+Users can create a shared space and invite others with an invite code (up to 10 members). Items, records, photos, comments and anniversary letters are visible only to members of that space. There is no public feed, search for other users, or way to contact strangers. A member can leave a space at any time, and the space owner can remove members.
+- Report: long-press a comment > "댓글 신고하기", open a received letter > "편지 신고하기", or member list > "..." > "신고하기". Reports reach the developer, who acts within 24 hours.
+- Block: member list > "..." > "차단하기". Comments and letters from a blocked user are hidden immediately.
 
 Permissions:
 - Location (when in use): only to check today's weather. Coordinates are sent to Open-Meteo in real time and are not stored.
 - Photos: only photos the user picks are uploaded to their records. Saving a share card to the photo library is optional.
-- Notifications: alerts when a space member adds an item or record.
+- Notifications: alerts when a space member adds an item or record, when a letter opens, and reminders for anniversaries.
+- Background modes (fetch, processing): about once a day the app fetches shared anniversaries and re-schedules the local reminders. No location or tracking runs in the background.
 
 Account deletion: Settings (설정) > My profile (내 프로필) > Delete account (계정 삭제). Web request page: https://doit2app.github.io/delete-account.html
 

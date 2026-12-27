@@ -50,9 +50,16 @@ async function announce(letter: Letter) {
     .select('user_id')
     .eq('space_id', letter.space_id);
   if (error) throw error;
+  // 쓴 사람을 차단한 사람에게는 알리지 않는다 (편지도 보이지 않는다)
+  const { data: blocks, error: blocksError } = await admin
+    .from('user_blocks')
+    .select('blocker_id')
+    .eq('blocked_id', letter.author);
+  if (blocksError) throw blocksError;
+  const blockers = new Set(blocks.map((b) => b.blocker_id));
   const others = members
     .map((m) => m.user_id)
-    .filter((id) => id !== letter.author);
+    .filter((id) => id !== letter.author && !blockers.has(id));
   if (others.length === 0) return;
 
   const [{ data: space }, name, { data: tokens }] = await Promise.all([

@@ -145,19 +145,21 @@ export const REPORT_REASONS = [
 ] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number]['value'];
 
-/** 댓글이나 멤버를 신고한다. 운영자만 서버에서 본다 */
+/** 댓글, 편지나 멤버를 신고한다. 운영자만 서버에서 본다 */
 export async function reportContent(report: {
   spaceId: string;
   targetUserId: string;
   reason: ReportReason;
   comment?: { id: string; body: string };
+  letter?: { id: string; body: string };
 }) {
   const { error } = await supabase.from('content_reports').insert({
     space_id: report.spaceId,
     target_user_id: report.targetUserId,
     reason: report.reason,
     comment_id: report.comment?.id,
-    comment_body: report.comment?.body,
+    comment_body: report.comment?.body ?? report.letter?.body,
+    letter_id: report.letter?.id,
   });
   if (error) throw error;
 }
@@ -171,7 +173,7 @@ export async function fetchMyBlocks() {
   return data.map((b) => b.blocked_id);
 }
 
-/** 차단하면 그 사람의 댓글이 나에게 안 보인다 (서버 권한에서 걸러진다) */
+/** 차단하면 그 사람의 댓글과 편지가 나에게 안 보인다 (서버 권한에서 걸러진다) */
 export async function blockUser(userId: string) {
   const { error } = await supabase
     .from('user_blocks')

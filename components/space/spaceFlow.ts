@@ -246,13 +246,14 @@ export function confirmLeaveSpaces(spaces: Space[], onLeft?: () => void) {
 
 /**
  * 신고 사유를 골라 신고한다 (App Store 1.2). 운영자가 24시간 안에 확인한다.
- * comment가 있으면 그 댓글을, 없으면 사람을 신고한다.
+ * comment나 letter가 있으면 그것을, 없으면 사람을 신고한다.
  */
 export function askReport(report: {
   spaceId: string;
   targetUserId: string;
   name: string;
   comment?: { id: string; body: string };
+  letter?: { id: string; body: string };
   /** 신고 뒤 차단까지 하면 부른다 (목록을 다시 받게) */
   onBlocked?: () => void;
 }) {
@@ -276,8 +277,14 @@ export function askReport(report: {
       )
       .catch((e) => showErrorAlert('신고하지 못했어요', e));
   showAlert(
-    report.comment ? '댓글을 신고할까요?' : `${report.name}님을 신고할까요?`,
-    '신고 이유를 골라주세요.',
+    report.comment
+      ? '댓글을 신고할까요?'
+      : report.letter
+        ? '편지를 신고할까요?'
+        : `${report.name}님을 신고할까요?`,
+    report.letter
+      ? '편지 내용이 운영자에게 전달돼요. 신고 이유를 골라주세요.'
+      : '신고 이유를 골라주세요.',
     [
       // 버튼이 3개 이상이면 팝업이 거꾸로 쌓으므로 뒤집어 넘겨 위에서부터 이 순서로 보이게 한다
       ...[...REPORT_REASONS].reverse().map((r) => ({
@@ -289,11 +296,11 @@ export function askReport(report: {
   );
 }
 
-/** 차단하면 그 사람의 댓글이 나에게 안 보인다. 멤버 목록에서 풀 수 있다 */
+/** 차단하면 그 사람의 댓글과 편지가 나에게 안 보인다. 멤버 목록에서 풀 수 있다 */
 export function askBlock(userId: string, name: string, onBlocked?: () => void) {
   showAlert(
     `${name}님을 차단할까요?`,
-    '차단하면 이 사람의 댓글이 보이지 않아요. 공간 멤버 목록에서 언제든 풀 수 있어요.',
+    '차단하면 이 사람의 댓글과 편지가 보이지 않아요. 공간 멤버 목록에서 언제든 풀 수 있어요.',
     [
       { text: '취소', style: 'cancel' },
       {

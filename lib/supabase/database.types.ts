@@ -311,6 +311,7 @@ export type Database = {
           comment_id: string | null;
           created_at: string;
           id: string;
+          letter_id: string | null;
           reason: string;
           reporter_id: string | null;
           resolved_at: string | null;
@@ -322,6 +323,7 @@ export type Database = {
           comment_id?: string | null;
           created_at?: string;
           id?: string;
+          letter_id?: string | null;
           reason: string;
           reporter_id?: string | null;
           resolved_at?: string | null;
@@ -333,6 +335,7 @@ export type Database = {
           comment_id?: string | null;
           created_at?: string;
           id?: string;
+          letter_id?: string | null;
           reason?: string;
           reporter_id?: string | null;
           resolved_at?: string | null;
