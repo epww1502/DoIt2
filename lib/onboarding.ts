@@ -13,10 +13,13 @@ export type WhoOption = {
   /** 고르는 칸의 그림 (constants/spaceIcon.ts의 선 아이콘으로 보인다) */
   emoji: string;
   detail: string;
-  /** 만들어 줄 공간의 이름과 아이콘 (혼자 쓰면 공간을 만들지 않고 이 폰에만 둔다) */
+  /** 만들어 줄 공간의 이름과 아이콘 (혼자 쓰면 나만 보는 개인 공간) */
   spaceName: string;
   spaceEmoji: string;
 };
+
+/** 혼자 쓰는 사람에게 만들어 주는 개인 공간 (서버에 저장되고 나만 본다) */
+export const MY_SPACE = { name: '나의 공간', emoji: '🙋' };
 
 export const WHO_OPTIONS: WhoOption[] = [
   {
@@ -47,9 +50,9 @@ export const WHO_OPTIONS: WhoOption[] = [
     key: 'solo',
     label: '혼자',
     emoji: '🙋',
-    detail: '나만의 버킷리스트예요. 나중에 같이 써도 돼요',
-    spaceName: '',
-    spaceEmoji: '',
+    detail: '나만 볼 수 있고, 서버에 안전하게 저장돼요',
+    spaceName: MY_SPACE.name,
+    spaceEmoji: MY_SPACE.emoji,
   },
 ];
 

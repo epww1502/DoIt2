@@ -22,6 +22,7 @@ import {
   type SharedList,
 } from '@/lib/supabase/share';
 import { cn } from '@/lib/utils';
+import { useShowLocal } from '@/hooks/useShowLocal';
 import { useBucketStore } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -121,6 +122,7 @@ function SaveShared({
   const spaces = useSpaceStore((s) => s.spaces);
   const currentId = useBucketStore((s) => s.spaceId);
   const addItemsTo = useBucketStore((s) => s.addItemsTo);
+  const showLocal = useShowLocal();
   const [target, setTarget] = useState<Target>(currentId);
   const [selected, setSelected] = useState<Set<number>>(
     () => new Set(list.items.map((_, i) => i))
@@ -133,7 +135,9 @@ function SaveShared({
     emoji: string;
     image: string | null;
   }[] = [
-    { id: null, name: PERSONAL.name, emoji: PERSONAL.emoji, image: null },
+    ...(showLocal
+      ? [{ id: null, name: PERSONAL.name, emoji: PERSONAL.emoji, image: null }]
+      : []),
     ...spaces.map((s) => ({
       id: s.id,
       name: s.name,

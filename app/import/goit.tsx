@@ -37,6 +37,7 @@ import {
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { GoitNotFoundError, loadGoitTrip } from '@/lib/supabase/goit';
 import { cn } from '@/lib/utils';
+import { useShowLocal } from '@/hooks/useShowLocal';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -197,6 +198,7 @@ function SaveTrip({
   const currentItems = useBucketStore((s) => s.items);
   const cache = useBucketStore((s) => s.cache);
   const addItemsTo = useBucketStore((s) => s.addItemsTo);
+  const showLocal = useShowLocal();
   const [target, setTarget] = useState<Target>(currentId);
   const [mode, setMode] = useState<GoitImportMode>('each');
   const [saving, setSaving] = useState(false);
@@ -245,7 +247,9 @@ function SaveTrip({
     emoji: string;
     image: string | null;
   }[] = [
-    { id: null, name: PERSONAL.name, emoji: PERSONAL.emoji, image: null },
+    ...(showLocal
+      ? [{ id: null, name: PERSONAL.name, emoji: PERSONAL.emoji, image: null }]
+      : []),
     ...spaces.map((s) => ({
       id: s.id,
       name: s.name,

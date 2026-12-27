@@ -79,13 +79,13 @@ describe('처음에 보여주는 예시', () => {
   it('이모지 글자 대신 선 아이콘으로 보이고, 만든 공간도 같은 아이콘이다', () => {
     for (const who of WHO_OPTIONS) {
       expect(SPACE_ICON[who.emoji]).toBeDefined();
-      if (who.spaceEmoji) expect(who.spaceEmoji).toBe(who.emoji);
+      expect(who.spaceEmoji).toBe(who.emoji);
     }
   });
 
-  it('함께 쓰는 선택지에는 만들어 줄 공간 이름이 있다', () => {
+  it('선택지마다 만들어 줄 공간 이름이 있다 (혼자면 개인 공간)', () => {
     for (const who of WHO_OPTIONS) {
-      expect(Boolean(who.spaceName)).toBe(who.key !== 'solo');
+      expect(who.spaceName).toBeTruthy();
     }
   });
 });

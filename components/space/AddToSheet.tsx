@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/atoms';
 import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
+import { useShowLocal } from '@/hooks/useShowLocal';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
 import { PERSONAL, SpaceRow } from './SpaceSwitcher';
@@ -20,6 +21,7 @@ export function AddToSheet({
 }) {
   const insets = useSafeAreaInsets();
   const spaces = useSpaceStore((s) => s.spaces);
+  const showLocal = useShowLocal();
   return (
     <SheetModal visible={visible} onRequestClose={onClose}>
       <View className="flex-1 justify-end">
@@ -55,13 +57,15 @@ export function AddToSheet({
                   onPress={() => onPick(s.id)}
                 />
               ))}
-              <SpaceRow
-                emoji={PERSONAL.emoji}
-                name={PERSONAL.name}
-                detail="이 휴대폰에만 저장돼요"
-                selected={false}
-                onPress={() => onPick(null)}
-              />
+              {showLocal ? (
+                <SpaceRow
+                  emoji={PERSONAL.emoji}
+                  name={PERSONAL.name}
+                  detail="이 휴대폰에만 저장돼요"
+                  selected={false}
+                  onPress={() => onPick(null)}
+                />
+              ) : null}
             </ScrollView>
           </View>
         </SheetPanel>

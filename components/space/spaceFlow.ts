@@ -1,5 +1,6 @@
 import { showAlert } from '@/lib/dialog';
 import { errorMessage, showErrorAlert } from '@/lib/errors';
+import { MY_SPACE } from '@/lib/onboarding';
 import {
   blockUser,
   REPORT_REASONS,
@@ -151,7 +152,7 @@ export async function backupLocal(move: LocalMove) {
   const { spaces, createSpace } = useSpaceStore.getState();
   const space =
     spaces.find((s) => s.is_personal) ??
-    (await createSpace('나의 공간', SPACE_EMOJIS[0], true));
+    (await createSpace(MY_SPACE.name, MY_SPACE.emoji, true));
   await moveLocal(space.id, move);
   await showSpace(space.id);
 }

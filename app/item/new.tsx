@@ -24,6 +24,7 @@ import { LinksField } from '@/components/bucket/LinksField';
 import { MAX_TODOS, TodoListField } from '@/components/bucket/TodoListField';
 import { PlaceField } from '@/components/bucket/PlaceField';
 import { PERSONAL } from '@/components/space/SpaceSwitcher';
+import { useShowLocal } from '@/hooks/useShowLocal';
 import { enterSpaceOf, useAllSpacesOn } from '@/hooks/useAllSpaces';
 import { useKeyboardAwareForm } from '@/hooks/useKeyboardHeight';
 import { useLeaveGuard } from '@/hooks/useLeaveGuard';
@@ -139,6 +140,7 @@ export default function BucketFormScreen() {
   // 전체 보기에서는 지금 공간이 화면에 안 보이니, 어디에 담기는지 보여주고 바꿀 수 있게 한다
   const showTarget = useAllSpacesOn() && !id;
   const targetId = useBucketStore((state) => state.spaceId);
+  const showLocal = useShowLocal();
   const spaces = useSpaceStore((state) => state.spaces);
   const addItem = useBucketStore((state) => state.addItem);
   const updateItem = useBucketStore((state) => state.updateItem);
@@ -550,7 +552,10 @@ export default function BucketFormScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerClassName="gap-2"
               >
-                {[...spaces, { id: null, name: PERSONAL.name }].map((s) => (
+                {[
+                  ...spaces,
+                  ...(showLocal ? [{ id: null, name: PERSONAL.name }] : []),
+                ].map((s) => (
                   <Chip
                     key={s.id ?? 'local'}
                     label={s.name}

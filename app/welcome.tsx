@@ -220,7 +220,7 @@ export default function WelcomeScreen() {
     setStep('pick');
   };
 
-  /** 고른 것을 담는다. 새로 함께 쓰면 공간을 먼저 만들고 그 안에 담는다 */
+  /** 고른 것을 담는다. 초대받은 사람이 아니면 공간(혼자면 개인 공간)을 먼저 만들고 그 안에 담는다 */
   const start = async () => {
     if (!who && !joinedMode) return;
     setBusy(true);
@@ -238,12 +238,12 @@ export default function WelcomeScreen() {
     trackStep('items_added', `${chosen.length - customCount}+${customCount}`);
 
     let created: SpaceRow | null = null;
-    if (who && together && !joinedMode) {
+    if (who && !joinedMode) {
       try {
         madeHere.current = true;
         created = await useSpaceStore
           .getState()
-          .createSpace(who.spaceName, who.spaceEmoji, false);
+          .createSpace(who.spaceName, who.spaceEmoji, !together);
         await useBucketStore.getState().switchSpace(created.id);
       } catch {
         // 서버에 연결하지 못했다. 이 폰에 먼저 담아 두고, 나중에 함께 쓰기로 바꿀 수 있다
