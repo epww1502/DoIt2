@@ -153,7 +153,7 @@ export default function SettingsScreen() {
                   뽑기 애니메이션
                 </Text>
                 <Text variant="muted" size={12}>
-                  추천 탭에서 뽑을 때 보여줄 모습이에요
+                  뽑기 탭에서 뽑을 때 보여줄 모습이에요
                 </Text>
               </View>
               <Segmented

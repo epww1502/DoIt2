@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cn } from '@/lib/utils';
 
+import { Button } from './Button';
 import { Text } from './Text';
+import { runOnSheetHide, SheetModal } from './SheetModal';
 import { SheetPanel } from './SheetPanel';
 
 export type ActionSheetItem = {
@@ -35,14 +37,7 @@ export function ActionSheet({
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View className="flex-1 justify-end">
         <Pressable
           accessibilityRole="button"
@@ -52,10 +47,9 @@ export function ActionSheet({
         />
         <SheetPanel onClose={onClose}>
           <View
-            className="shrink gap-1 rounded-t-3xl bg-background px-3 pt-3"
+            className="shrink gap-1 rounded-t-3xl bg-background px-3 pt-7"
             style={{ paddingBottom: insets.bottom + 12 }}
           >
-            <View className="mb-2 h-1 w-10 self-center rounded-full bg-border" />
             {header ? <View className="px-2 pb-3">{header}</View> : null}
             {items.map((item, index) => (
               <Pressable
@@ -64,7 +58,7 @@ export function ActionSheet({
                 accessibilityRole="button"
                 onPress={() => {
                   onClose();
-                  item.onPress();
+                  runOnSheetHide(item.onPress);
                 }}
                 className="rounded-xl px-3 py-3.5 active:bg-accent"
               >
@@ -77,18 +71,15 @@ export function ActionSheet({
                 </Text>
               </Pressable>
             ))}
-            <Pressable
-              accessibilityRole="button"
+            <Button
+              label={cancelLabel}
+              variant="soft"
+              className="mt-1 h-12"
               onPress={onClose}
-              className="mt-1 items-center rounded-xl py-3.5 bg-accent active:opacity-70"
-            >
-              <Text weight="600" size={16} className="text-muted-foreground">
-                {cancelLabel}
-              </Text>
-            </Pressable>
+            />
           </View>
         </SheetPanel>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

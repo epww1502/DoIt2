@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Text } from '@/components/atoms';
@@ -9,6 +9,7 @@ import type { ItemReview } from '@/lib/bucket/types';
 import { useBucketStore } from '@/store/useBucketStore';
 
 import { RATING_LABELS, StarRating } from './StarRating';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 
 type ReviewEditSheetProps = {
@@ -31,14 +32,7 @@ export function ReviewEditSheet({
   onOpenRecord,
 }: ReviewEditSheetProps) {
   return (
-    <Modal
-      visible={Boolean(review)}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={Boolean(review)} onRequestClose={onClose}>
       {/* 열 때마다 지금 평가에서 다시 시작하려고 열려 있을 때만 그린다 */}
       {review ? (
         <SheetBody
@@ -48,7 +42,7 @@ export function ReviewEditSheet({
           onOpenRecord={onOpenRecord}
         />
       ) : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -79,12 +73,11 @@ function SheetBody({
       />
       <SheetPanel onClose={onClose}>
         <View
-          className="gap-4 rounded-t-3xl bg-background px-5 pt-3"
+          className="gap-4 rounded-t-3xl bg-background px-5 pt-7"
           style={{
             paddingBottom: (keyboardHeight || insets.bottom) + 12,
           }}
         >
-          <View className="h-1 w-10 self-center rounded-full bg-border" />
           <Text weight="700" size={18}>
             내 평가 고치기
           </Text>

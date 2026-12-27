@@ -1,7 +1,8 @@
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/atoms';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 import { useSpaceStore } from '@/store/useSpaceStore';
 
@@ -20,14 +21,7 @@ export function AddToSheet({
   const insets = useSafeAreaInsets();
   const spaces = useSpaceStore((s) => s.spaces);
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View className="flex-1 justify-end">
         <Pressable
           accessibilityRole="button"
@@ -37,7 +31,7 @@ export function AddToSheet({
         />
         <SheetPanel onClose={onClose} handleOnly style={{ maxHeight: '75%' }}>
           <View
-            className="shrink gap-3 rounded-t-3xl bg-background pt-5"
+            className="shrink gap-3 rounded-t-3xl bg-background pt-7"
             style={{ paddingBottom: insets.bottom + 12 }}
           >
             <Text weight="700" size={18} className="px-5">
@@ -72,6 +66,6 @@ export function AddToSheet({
           </View>
         </SheetPanel>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }

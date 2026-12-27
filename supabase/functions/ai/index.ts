@@ -23,23 +23,19 @@
 // - { action: 'usage' }                           오늘 쓴 횟수와 한도 (횟수에 들어가지 않는다)
 //                                                  → { ai: { used, limit }, auto: { used, limit } }
 //
-// 하루 한도(한국 날짜)를 넘으면 429 { error: 'limit' }. 한 사람 한도와 모든 사람 합계 한도가 있다.
+// 하루 한도(한국 날짜)를 넘으면 429 { error: 'limit' }. 한 사람 한도와 모든 사람 합계 한도가 있고,
+// 합계가 얼마 안 남으면 한 사람 한도도 줄어든다 (limits.ts).
 // 부를 때마다 결과(답함·한도에 걸림·실패)와 토큰 수를 ai_events 표에 남긴다 (요청 내용은 남기지 않는다).
 // 답의 모양은 앱(lib/bucket/aiDraft.ts)이 한 번 더 걸러서 쓴다.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { GLOBAL_DAILY_LIMIT, dailyLimit, shownQuota } from './limits.ts';
+
 const MODEL = 'claude-haiku-5-5';
-/** 눌러서 쓰는 기능(쪼개기·여러 개 담기·추천)의 하루 횟수 */
-const DAILY_LIMIT = 10;
 /** 담을 때 저절로 되는 분류의 하루 횟수 */
 const DAILY_AUTO_LIMIT = 60;
-/**
- * 모든 사람이 합쳐서 하루에 쓸 수 있는 횟수. 한 사람 한도는 익명 계정을 새로 만들면 피할 수 있어서,
- * 누가 그렇게 해도 하루 요금이 이 횟수만큼에서 멈추게 한다. 쓰는 사람이 늘면 올린다.
- */
-const GLOBAL_DAILY_LIMIT = 200;
 
 const MAX_TITLE = 40;
 const MAX_TEXT = 500;
@@ -170,7 +166,6 @@ const SUGGESTIONS_SCHEMA = {
 
 type Job = {
   usage: 'ai' | 'auto';
-  limit: number;
   effort: 'low' | 'medium';
   system: string;
   user: string;
@@ -185,16 +180,20 @@ async function usageOf(userId: string) {
   const today = new Date(Date.now() + 9 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
-  const { data, error } = await admin
-    .from('ai_usage')
-    .select('kind, count')
-    .eq('user_id', userId)
-    .eq('day', today);
-  if (error) return json({ error: 'usage_failed' }, 500);
+  const [{ data, error }, { data: usedToday, error: totalError }] =
+    await Promise.all([
+      admin
+        .from('ai_usage')
+        .select('kind, count')
+        .eq('user_id', userId)
+        .eq('day', today),
+      admin.rpc('ai_used_today'),
+    ]);
+  if (error || totalError) return json({ error: 'usage_failed' }, 500);
   const used = (kind: string) =>
     data.find((row) => row.kind === kind)?.count ?? 0;
   return json({
-    ai: { used: used('ai'), limit: DAILY_LIMIT },
+    ai: shownQuota(used('ai'), usedToday ?? 0),
     auto: { used: used('auto'), limit: DAILY_AUTO_LIMIT },
   });
 }
@@ -212,7 +211,6 @@ function toJob(body: Record<string, unknown>): Job | null {
       : [];
     return {
       usage: 'ai',
-      limit: DAILY_LIMIT,
       effort: 'low',
       system:
         '함께 쓰는 버킷리스트 앱의 도우미다. 버킷리스트 항목 하나를 실제로 해내기 위한 할 것 체크리스트로 쪼갠다. ' +
@@ -238,7 +236,6 @@ function toJob(body: Record<string, unknown>): Job | null {
       : [];
     return {
       usage: 'ai',
-      limit: DAILY_LIMIT,
       effort: 'low',
       system:
         '함께 쓰는 버킷리스트 앱의 도우미다. 사용자가 쓴 항목 이름만 보고 나머지 칸을 채운다.\n' +
@@ -268,7 +265,6 @@ function toJob(body: Record<string, unknown>): Job | null {
     if (!title) return null;
     return {
       usage: 'auto',
-      limit: DAILY_AUTO_LIMIT,
       effort: 'low',
       system: `함께 쓰는 버킷리스트 앱의 도우미다. 항목 이름을 보고 분류한다.\n${CATEGORY_GUIDE}`,
       user: `항목: ${title}`,
@@ -286,7 +282,6 @@ function toJob(body: Record<string, unknown>): Job | null {
     if (!sentence) return null;
     return {
       usage: 'ai',
-      limit: DAILY_LIMIT,
       effort: 'low',
       system:
         '함께 쓰는 버킷리스트 앱의 도우미다. 사용자가 말하듯 쓴 글에서 하고 싶은 것·가고 싶은 곳을 하나씩 나눠 항목으로 만든다. ' +
@@ -312,7 +307,6 @@ function toJob(body: Record<string, unknown>): Job | null {
     const month = new Date(Date.now() + 9 * 60 * 60 * 1000).getUTCMonth() + 1;
     return {
       usage: 'ai',
-      limit: DAILY_LIMIT,
       effort: 'medium',
       system:
         '함께 쓰는 버킷리스트 앱의 도우미다. 사용자가 담아 둔 버킷리스트를 보고 취향에 맞는 새 항목 5개를 추천한다. ' +
@@ -459,7 +453,7 @@ Deno.serve(async (req: Request) => {
   const { data: allowed, error: usageError } = await admin.rpc('use_ai', {
     p_user: userId,
     p_kind: job.usage,
-    p_limit: job.limit,
+    p_limit: job.usage === 'ai' ? dailyLimit(usedToday ?? 0) : DAILY_AUTO_LIMIT,
   });
   if (usageError) return json({ error: 'usage_failed' }, 500);
   if (!allowed) {

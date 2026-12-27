@@ -1,7 +1,7 @@
 import { X, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
-import { Icon, Text } from '@/components/atoms';
+import { Button, Icon, Text } from '@/components/atoms';
 import { useTabBarHeight } from '@/components/TabBar';
 import { SOFT_SHADOW } from '@/constants/shadow';
 import { useAnnounceBottomNotice } from '@/hooks/useBottomNotice';
@@ -45,15 +45,7 @@ export function BottomNotice({
         <Text weight="600" size={14} className="flex-1" numberOfLines={1}>
           {text}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onAction}
-          className="h-9 justify-center rounded-full bg-primary px-4 active:opacity-70"
-        >
-          <Text weight="600" size={13} className="text-primary-foreground">
-            {action}
-          </Text>
-        </Pressable>
+        <Button label={action} size="sm" onPress={onAction} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="닫기"

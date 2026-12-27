@@ -3,7 +3,6 @@ import { Check } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   Text as RNText,
   ScrollView,
@@ -13,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Text } from '@/components/atoms';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 import {
   fontDef,
@@ -44,16 +44,9 @@ type TitleFontSheetProps = {
 /** 글씨체 고르기: 글씨체마다 그 글씨로 쓴 미리보기를 보여준다 */
 export function TitleFontSheet({ visible, ...props }: TitleFontSheetProps) {
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={props.onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+    <SheetModal visible={visible} onRequestClose={props.onClose}>
       {visible ? <SheetBody {...props} /> : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -140,10 +133,9 @@ function SheetBody({
       />
       <SheetPanel onClose={onClose} handleOnly style={{ maxHeight: '85%' }}>
         <View
-          className="shrink rounded-t-3xl bg-background pt-3"
+          className="shrink rounded-t-3xl bg-background pt-7"
           style={{ paddingBottom: insets.bottom + 12 }}
         >
-          <View className="mb-3 h-1 w-10 self-center rounded-full bg-border" />
           <View className="gap-0.5 px-5 pb-3">
             <Text weight="700" size={18}>
               글씨체

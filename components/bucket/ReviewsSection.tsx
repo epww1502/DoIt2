@@ -4,7 +4,7 @@ import { Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Icon, Text } from '@/components/atoms';
+import { Button, Icon, Text } from '@/components/atoms';
 import { PersonAvatar } from '@/components/space/PersonAvatar';
 import { useReviewCtx } from '@/hooks/useReviewCtx';
 import {
@@ -109,24 +109,13 @@ export function ReviewsSection({ item }: { item: BucketItem }) {
             아직 내 평가가 없어요
           </Text>
           <View className="flex-row gap-2">
-            <Pressable
-              accessibilityRole="button"
+            <Button
+              label="내 평가 남기기"
+              size="sm"
+              className="flex-1"
               onPress={goRecord}
-              className="h-10 flex-1 items-center justify-center rounded-lg bg-primary active:opacity-70"
-            >
-              <Text weight="600" size={14} className="text-primary-foreground">
-                내 평가 남기기
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={skip}
-              className="h-10 items-center justify-center rounded-lg px-4 bg-accent active:opacity-70"
-            >
-              <Text weight="600" size={14} className="text-muted-foreground">
-                건너뛰기
-              </Text>
-            </Pressable>
+            />
+            <Button label="건너뛰기" size="sm" variant="soft" onPress={skip} />
           </View>
         </View>
       )}

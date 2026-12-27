@@ -1,11 +1,12 @@
 import { usePathname, router } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { AppState, Modal, Pressable, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Icon, Text } from '@/components/atoms';
+import { SheetModal } from '@/components/atoms/SheetModal';
 import { SheetPanel } from '@/components/atoms/SheetPanel';
 import { SOFT_SHADOW } from '@/constants/shadow';
 import { useDateVotes } from '@/hooks/useDateVotes';
@@ -46,16 +47,9 @@ export function WantAskHost() {
   return (
     <>
       {toast ? <WantToast key={toast.itemId} ask={toast} /> : null}
-      <Modal
-        visible={sheet !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={closeDateSheet}
-        statusBarTranslucent
-        navigationBarTranslucent
-      >
+      <SheetModal visible={sheet !== null} onRequestClose={closeDateSheet}>
         {sheet ? <DateSheet key={sheet.itemId} ask={sheet} /> : null}
-      </Modal>
+      </SheetModal>
     </>
   );
 }
@@ -180,7 +174,7 @@ function DateSheet({ ask }: { ask: WantAsk }) {
       />
       <SheetPanel onClose={closeDateSheet} handleOnly>
         <View
-          className="gap-4 rounded-t-3xl bg-background px-5 pt-6"
+          className="gap-4 rounded-t-3xl bg-background px-5 pt-7"
           style={{ paddingBottom: insets.bottom + 12 }}
         >
           <View className="gap-1">

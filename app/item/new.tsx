@@ -16,6 +16,7 @@ import {
 import { TextArea } from '@/components/atoms/TextArea';
 import { BottomBar } from '@/components/bucket/BottomBar';
 import { FieldLabel } from '@/components/bucket/FieldLabel';
+import { OtherWays } from '@/components/bucket/OtherWays';
 import { GoalField } from '@/components/bucket/GoalField';
 import { RepeatField } from '@/components/bucket/RepeatField';
 import { ItemPhotosField } from '@/components/bucket/ItemPhotosField';
@@ -63,6 +64,8 @@ import { ensureAiConsent } from '@/lib/aiConsent';
 import { pickAiPlace, type AiFill } from '@/lib/bucket/aiDraft';
 import { fillLocally } from '@/lib/bucket/localDraft';
 import { showAlert } from '@/lib/dialog';
+import { hapticSuccess } from '@/lib/haptics';
+import { showToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/lib/errors';
 import { searchKakaoPlaces } from '@/lib/kakao';
@@ -510,7 +513,12 @@ export default function BucketFormScreen() {
     if (editing) {
       updateItem(editing.id, input);
     } else {
-      addItem(input);
+      const id = addItem(input);
+      hapticSuccess();
+      showToast('목록에 담았어요', {
+        label: '보기',
+        onPress: () => router.push({ pathname: '/item/[id]', params: { id } }),
+      });
     }
     // 목표 날짜 알림을 골랐으면 알림 권한을 물어본다 (이미 있으면 그냥 넘어간다)
     if (goal && goal.remind.length > 0) {
@@ -521,7 +529,10 @@ export default function BucketFormScreen() {
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
-      <NavBar title={editing ? '버킷리스트 수정' : '버킷리스트 담기'} />
+      <NavBar
+        title={editing ? '버킷리스트 수정' : '버킷리스트 담기'}
+        right={editing ? null : <OtherWays />}
+      />
       {/* 키보드 높이만큼 아래를 비워서 입력칸과 버튼을 키보드 위로 올린다 */}
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
