@@ -7,6 +7,12 @@ import { POLICY_DATE } from '@/components/sync/PolicyNotice';
 import { StoreUpdateNotice } from '@/components/sync/StoreUpdateNotice';
 import { checkRequiredUpdate, openStore } from '@/lib/appVersion';
 import { showAlert, useDialogStore } from '@/lib/dialog';
+import {
+  installInAppUpdate,
+  isInAppUpdateReady,
+  onInAppUpdateReady,
+  startInAppUpdate,
+} from '@/lib/inAppUpdate';
 import { trackStep } from '@/lib/steps';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpaceStore } from '@/store/useSpaceStore';
@@ -53,6 +59,13 @@ jest.mock('@/lib/appVersion', () => ({
   checkRequiredUpdate: jest.fn(async () => null),
   openStore: jest.fn(async () => {}),
 }));
+// 기본은 앱 안에서 받을 수 없는 폰 (아이폰, 스토어로 깔지 않은 앱)
+jest.mock('@/lib/inAppUpdate', () => ({
+  startInAppUpdate: jest.fn(async () => false),
+  isInAppUpdateReady: jest.fn(async () => false),
+  installInAppUpdate: jest.fn(async () => true),
+  onInAppUpdateReady: jest.fn(() => () => {}),
+}));
 jest.mock('@/store/useBucketStore', () => ({
   useBucketStoreHydrated: () => true,
   useBucketStore: { getState: () => ({ items: [] }) },
@@ -78,12 +91,13 @@ async function openApp(before?: () => void) {
   });
 }
 
-const update = () => act(() => band()?.props.onAction());
+const update = () => act(async () => band()?.props.onAction());
 const close = () => act(() => band()?.props.onClose());
 
 beforeEach(async () => {
   jest.mocked(trackStep).mockClear();
   jest.mocked(openStore).mockClear();
+  jest.mocked(installInAppUpdate).mockClear();
   jest.useFakeTimers();
   await useSettingsStore.persist.rehydrate();
   mockPath = '/';
@@ -109,7 +123,7 @@ describe('스토어 새 버전 띠', () => {
   it("'업데이트'를 누르면 스토어를 열고 띠를 치운다. 안 받았으면 다음에 켤 때 다시 뜬다", async () => {
     await openApp();
     expect(band()).not.toBeNull();
-    update();
+    await update();
     expect(openStore).toHaveBeenCalledWith(store);
     expect(band()).toBeNull();
     act(() => tree?.unmount());
@@ -179,5 +193,35 @@ describe('스토어 새 버전 띠', () => {
     useDialogStore.setState({ queue: [] });
     await openApp();
     expect(band()).not.toBeNull();
+  });
+
+  it('안드로이드: 앱 안에서 받으면 스토어를 열지 않고, 다 받으면 다시 시작 띠가 뜬다', async () => {
+    jest.mocked(startInAppUpdate).mockResolvedValueOnce(true);
+    let downloaded = () => {};
+    jest.mocked(onInAppUpdateReady).mockImplementationOnce((listener) => {
+      downloaded = listener;
+      return () => {};
+    });
+    await openApp();
+    await update();
+    expect(openStore).not.toHaveBeenCalled();
+    expect(band()).toBeNull();
+    act(() => downloaded());
+    expect(band()?.props.action).toBe('다시 시작');
+    expect(installInAppUpdate).not.toHaveBeenCalled();
+    await update();
+    expect(installInAppUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('받아 두고 껐다 켜면 업데이트 대신 다시 시작 띠가 뜨고, 닫으면 이번에는 안 뜬다', async () => {
+    jest.mocked(isInAppUpdateReady).mockResolvedValueOnce(true);
+    await openApp();
+    expect(band()?.props.action).toBe('다시 시작');
+    close();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3000);
+    });
+    expect(band()).toBeNull();
+    expect(installInAppUpdate).not.toHaveBeenCalled();
   });
 });

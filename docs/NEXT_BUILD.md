@@ -81,6 +81,10 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 - 미리 넣어 둔 모듈 더: `expo-linear-gradient`(그라데이션), `expo-video`(기록에 짧은 영상). 아직 쓰는 코드가 없다.
 - **새 버전 알림 켜기**: 알림 코드(`StoreUpdateNotice`)와 서버 칸(`20261227120000_app_latest_version.sql`)은 0.3.0에 나갔다 (PR 39). 그 스토어에서 0.3.1을 받을 수 있게 된 뒤
   `update public.app_versions set latest_version = '0.3.1', updated_at = now() where platform = 'android';` (아이폰은 `'ios'`). 비워 두면 알리지 않는다.
+- **심사 때 걸릴 수 있는 것**: 미리 넣은 `expo-background-task` 때문에 아이폰 앱에 백그라운드 실행 권한(`UIBackgroundModes`의 `fetch`·`processing`)이 새로 들어가는데 쓰는 코드가 없다. Apple 지침 2.5.4는 정해진 용도로만 쓰라고 한다. 이번 빌드에서 뺄지, 위젯·알림 새로 고침 코드를 같이 넣을지 빌드 전에 정한다.
+- 설정 점검 (2026-12-27): 안드로이드 권한은 0.3.0과 같다. 아이폰 `Info.plist`는 위의 백그라운드 권한만 다르다. `expo-doctor` 20/20.
+- 출시 글: 두 스토어의 출시 노트와 설명은 `app-store/listing-ko.md`, `play-store/listing-ko.md`에 썼다.
+- 스크린샷: 새 디자인으로 다시 찍어야 한다 (지금 것은 옛 디자인과 옛 이름). 새 빌드에서 8장(위젯·공유로 담기 포함)을 찍어 `app-store/raw/`에 넣고 `python app-store/make_screenshots.py`. 플레이 스토어 것은 만드는 스크립트가 없다.
 - 폰에서 볼 것: 사진 여러 장(iCloud 사진 섞어서), 갤러리·카톡에서 사진 공유 → 담기(한 장, 여러 장), 새 버전 알림('업데이트'·'나중에'), `expo-router`가 올라갔으니 주요 화면 한 번씩.
 
 ## 다음 빌드 (0.3.1) 때 넣을 것
@@ -129,11 +133,14 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 - **Sentry 빼기** (2026-12-26 결정): 90일 동안 잡은 것이 아이폰 네이티브 충돌 1건뿐이다. 화면 코드 오류는 앱 자체 오류 기록(`lib/errorReport.ts`)이 서버에 남긴다.
   - 걷어 낼 것: `@sentry/react-native` 패키지와 `app.json` 플러그인, `app.config.js`의 Sentry 부분, `metro.config.js`의 `getSentryExpoConfig`, `lib/sentry.ts`와 그것을 부르는 곳(`app/_layout.tsx`, `lib/errorReport.ts`, `components/sync/SpaceSync.tsx`), `package.json`의 `sourcemaps` 스크립트와 `update` 스크립트의 소스맵 단계, `scripts/upload-sourcemaps.js`.
   - 0.3.0 앱에는 Sentry 모듈이 들어 있으니, 걷어 낸 화면 코드가 OTA로 0.3.0에 가도 문제는 없다 (보내지 않을 뿐). 그래도 빌드와 같이 합친다.
-  - 빌드가 스토어에 나간 뒤: 개인정보처리방침에서 Sentry 줄을 빼고 시행일을 바꿔 사이트에 올린다. App Store Connect '앱이 수집하는 개인정보'와 Play Console '데이터 보안'에서 진단 데이터(충돌 기록)를 뺀다. 0.3.0을 쓰는 사람이 남아 있는 동안은 방침에 남겨 두는 편이 안전하다.
+  - 빌드가 스토어에 나간 뒤: 개인정보처리방침에서 Sentry 줄을 빼고 시행일을 바꿔 사이트에 올린다. 스토어의 개인정보 신고에서 **진단 데이터는 빼지 않는다**: 앱 자체 오류 기록(`app_errors`)이 계정 id와 함께 남기 때문이다 (2026-12-27에 고침). 0.3.0을 쓰는 사람이 남아 있는 동안은 방침에 남겨 두는 편이 안전하다.
   - EAS 환경 변수 `SENTRY_AUTH_TOKEN`과 Sentry 프로젝트는 그 뒤에 직접 지운다.
 - **안드로이드 앱 안 업데이트** (2026-12-27 결정): 구글 플레이의 앱 안 업데이트(Play In-App Updates)를 넣어, 스토어로 나가지 않고 앱을 쓰는 동안 새 버전을 내려받게 한다. 다 받으면 '다시 시작'으로 설치한다.
   - 막지 않는 방식(flexible)으로 한다. 스토어 새 버전 띠(`StoreUpdateNotice`)의 '업데이트' 버튼에서 시작하고, 안 되는 폰(플레이 스토어로 깔지 않은 앱 등)과 아이폰은 지금처럼 스토어로 보낸다.
-  - 네이티브 모듈이 필요하다. 어느 라이브러리를 쓸지는 아직 정하지 않았다: Expo 58에서 되는지부터 확인한다.
+  - **코드 됨 (2026-12-27)**: `expo-in-app-updates` 0.14.0 (MIT, Expo 58로 만든 모듈, Play Core 2.1.0). `lib/inAppUpdate.ts`가 모듈이 있을 때만 쓰고, 안 되면 스토어를 연다. 아이폰 빌드에는 넣지 않는다 (`package.json`의 `expo.autolinking.ios.exclude`).
+  - 저절로 설치하는 기능은 끈다 (`autoComplete: false`). 다 받으면 같은 자리에 '새 버전을 다 받았어요 · 다시 시작' 띠가 뜨고, 닫으면 다음에 켤 때 다시 묻는다. 받다가 실패하면 라이브러리가 스토어를 연다.
+  - 확인 못 한 것: Gradle 빌드, 플레이 스토어에서 실제로 받는 과정.
+  - **시험할 때 주의**: 띠는 서버 `latest_version`이 올라가야 뜨는데, 올리면 안드로이드 사용자 모두에게 뜬다. 내부 테스트로 미리 보려면 관리자 화면에 시험 버튼을 두는 것이 안전하다 (화면 코드라 OTA로 나중에 넣을 수 있다).
   - 0.3.1을 받은 사람이 그다음 버전으로 올릴 때부터 쓰인다. 플레이 스토어로 깐 앱에서만 되니 내부 테스트 트랙으로 확인한다.
 - 위 '0.3.1 빌드 전후 점검'과 '같이 정리할 것'의 Sentry 소스맵 항목은 하지 않는다.
 

@@ -16,15 +16,17 @@ App Store Connect에서 아래대로 고르면 된다. `play-store/app-content-k
 
 ### 수집하는 데이터
 
-모든 항목의 공통 답: **용도 = 앱 기능**, **사용자에게 연결됨 = 예**(익명 계정에 묶여 저장된다), **추적 = 아니요**.
+공통 답 (사용 데이터·진단은 용도만 **분석**): **용도 = 앱 기능**, **사용자에게 연결됨 = 예**(익명 계정에 묶여 저장된다), **추적 = 아니요**.
 
-| Apple 분류    | 항목               | 앱에서 무엇                             |
-| ------------- | ------------------ | --------------------------------------- |
-| 연락처 정보   | 이름               | 닉네임 (선택)                           |
-| 사용자 콘텐츠 | 사진 또는 비디오   | 기록 사진, 프로필·공간 사진             |
-| 사용자 콘텐츠 | 기타 사용자 콘텐츠 | 버킷리스트 항목, 후기, 별점, 댓글, 반응 |
-| 식별자        | 사용자 ID          | 익명 계정 ID                            |
-| 식별자        | 기기 ID            | 알림 토큰                               |
+| Apple 분류    | 항목               | 앱에서 무엇                                                 |
+| ------------- | ------------------ | ----------------------------------------------------------- |
+| 연락처 정보   | 이름               | 닉네임 (선택)                                               |
+| 사용자 콘텐츠 | 사진 또는 비디오   | 기록 사진, 프로필·공간 사진                                 |
+| 사용자 콘텐츠 | 기타 사용자 콘텐츠 | 버킷리스트 항목, 후기, 별점, 댓글, 반응                     |
+| 식별자        | 사용자 ID          | 익명 계정 ID                                                |
+| 식별자        | 기기 ID            | 알림 토큰                                                   |
+| 사용 데이터   | 제품 상호 작용     | 어떤 기능을 썼는지 (`app_steps`)                            |
+| 진단          | 충돌 데이터        | 앱 오류 기록 (`app_errors`). 0.3.1에서 Sentry를 빼도 남는다 |
 
 ### 수집하지 않음으로 두는 것
 
@@ -34,7 +36,7 @@ App Store Connect에서 아래대로 고르면 된다. `play-store/app-content-k
 - **검색 기록**: 카카오 장소 검색어도 실시간 검색에만 쓰고 저장하지 않는다.
 - **AI 기능에 보내는 글**: 버튼을 눌렀을 때만 항목 이름과 직접 쓴 글을 Anthropic(Claude)에 보내 답만 받아오고 앱 서버에는 사용 횟수만 남긴다.
   처음 쓸 때 한 번 '외부 AI 서비스로 전달된다'는 안내와 동의를 받는다 (심사 지침 5.1.2: 개인 데이터를 외부 AI에 보내기 전에 알리고 허락받기).
-- 이메일, 전화번호, 주소, 결제 정보, 건강, 연락처, 브라우징 기록, 사용 데이터(분석), 진단(오류·성능 기록), 광고 데이터: 수집하지 않음.
+- 이메일, 전화번호, 주소, 결제 정보, 건강, 연락처, 브라우징 기록, 광고 데이터: 수집하지 않음.
 
 ## 연령 등급
 
@@ -86,7 +88,7 @@ Thank you for reviewing DoIt2.
 No login is required. On first launch the app creates an anonymous account automatically, so there is no demo account. All features are available right away.
 
 How to try the main features:
-1. Bucket list tab: tap "+" to add a place (가보기) or an activity (해보기). Place search uses Kakao (Korean map service).
+1. Bucket list tab: tap "+" to add a place (탐방) or an activity (도전). Place search uses Kakao (Korean map service).
 2. Mark an item as done to add a date, star rating, short review and up to 5 photos.
 3. "오늘 뭐 하지" tab: tap "뽑기" to randomly pick one item from your own list. If it is raining at your location, outdoor items are excluded. This is not gambling; nothing is purchased or won.
 4. "함께한 것" tab: view done items as a list, calendar, map, or yearly summary ("추억 모아보기").

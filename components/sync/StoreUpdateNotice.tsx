@@ -14,6 +14,12 @@ import {
 } from '@/lib/appVersion';
 import { openedForSomething } from '@/lib/christmas';
 import { useDialogStore } from '@/lib/dialog';
+import {
+  installInAppUpdate,
+  isInAppUpdateReady,
+  onInAppUpdateReady,
+  startInAppUpdate,
+} from '@/lib/inAppUpdate';
 import { trackStep } from '@/lib/steps';
 import { useBucketStoreHydrated } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -29,10 +35,13 @@ export const storeUpdateKey = (version: string) => `store-update:${version}`;
  * 스토어에 새 버전이 나왔으면 홈 화면 아래에 '업데이트' 띠를 띄운다 (루트 레이아웃에 한 번).
  * 막지는 않는다: 닫으면 그 버전은 다시 알리지 않는다. 꼭 해야 하는 업데이트는 VersionGate가 따로 막는다.
  * '업데이트'를 누르고 받지 않았으면 다음에 앱을 켤 때 다시 보인다.
+ * 안드로이드는 앱 안에서 받고, 다 받으면 같은 자리에 '다시 시작' 띠를 띄운다 (안 되면 스토어를 연다).
  * 첫 화면에 그냥 들어왔을 때만, 다른 안내가 떠 있지 않을 때만 띄운다.
  */
 export function StoreUpdateNotice() {
   const [update, setUpdate] = useState<StoreUpdate | null>(null);
+  /** 앱 안에서 다 받아 두어 설치만 남았다 */
+  const [ready, setReady] = useState(false);
   /** '업데이트'를 눌렀으면 앱을 껐다 켤 때까지 다시 띄우지 않는다 */
   const handled = useRef(false);
   const { isUpdatePending } = Updates.useUpdates();
@@ -50,6 +59,25 @@ export function StoreUpdateNotice() {
       taken.current = true;
     });
     return () => link.remove();
+  }, []);
+
+  // 다 받은 것은 앱을 켤 때도 확인한다 (받는 중에 앱을 껐을 수 있다)
+  useEffect(() => {
+    let cancelled = false;
+    const markReady = () => {
+      // 받을 것이 더 없으니 '업데이트' 띠는 이번 실행 동안 다시 띄우지 않는다
+      handled.current = true;
+      setUpdate(null);
+      setReady(true);
+    };
+    void isInAppUpdateReady().then((found) => {
+      if (found && !cancelled) markReady();
+    });
+    const stop = onInAppUpdateReady(markReady);
+    return () => {
+      cancelled = true;
+      stop();
+    };
   }, []);
 
   useEffect(() => {
@@ -118,7 +146,26 @@ export function StoreUpdateNotice() {
   }, [hydrated, settled]);
 
   // OTA를 받아 둔 띠(UpdateReadyBanner)가 먼저다
-  if (!update || isUpdatePending || pathname !== '/') return null;
+  if (isUpdatePending || pathname !== '/') return null;
+
+  if (ready) {
+    return (
+      <BottomNotice
+        icon={Download}
+        text="새 버전을 다 받았어요"
+        action="다시 시작"
+        onAction={() => {
+          trackStep('store_update_notice', 'install');
+          setReady(false);
+          void installInAppUpdate();
+        }}
+        // 닫으면 이번 실행 동안만 치운다. 다음에 켤 때 다시 묻는다
+        onClose={() => setReady(false)}
+      />
+    );
+  }
+
+  if (!update) return null;
 
   return (
     <BottomNotice
@@ -129,7 +176,9 @@ export function StoreUpdateNotice() {
         trackStep('store_update_notice', 'open');
         handled.current = true;
         setUpdate(null);
-        void openStore(update.storeUrl);
+        void startInAppUpdate().then((started) => {
+          if (!started) void openStore(update.storeUrl);
+        });
       }}
       onClose={() => {
         trackStep('store_update_notice', 'later');
