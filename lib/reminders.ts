@@ -5,7 +5,8 @@
  * - 기념일: 기념일마다 고른 시점 (시각은 목표 날짜와 같다)
  * - 특별한 날: 설날·어버이날 같은 날 일주일 전 오전 10시 (설정에서 끌 수 있다)
  *
- * 항목이 바뀔 때마다 우리 예약(goal:·weekend:·ann:·day:)을 모두 지우고 새로 건다.
+ * 항목이 바뀔 때마다 우리 예약(goal:·weekend:·ann:·day:)을 새 계획에 맞춘다.
+ * 계획에 없는 것만 지우고 나머지는 같은 id로 덮어써서, 도중에 멈춰도 남은 알림이 사라지지 않는다.
  * 정확한 시각 권한(SCHEDULE_EXACT_ALARM) 없이 걸어서 몇 분 늦게 울릴 수 있다.
  */
 import { Platform } from 'react-native';
@@ -64,11 +65,12 @@ export async function applyReminders(
   const { granted } = await Notifications.getPermissionsAsync();
   await setupNotificationHandler();
 
-  // 우리 예약만 지운다 (다른 알림은 건드리지 않는다)
+  // 계획에서 빠진 우리 예약만 지운다 (다른 알림은 건드리지 않는다)
+  const keep = new Set(granted ? plan.map((e) => e.id) : []);
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   for (const req of scheduled) {
     const id = (req as { identifier?: string }).identifier ?? '';
-    if (OUR_PREFIXES.some((p) => id.startsWith(p))) {
+    if (!keep.has(id) && OUR_PREFIXES.some((p) => id.startsWith(p))) {
       await Notifications.cancelScheduledNotificationAsync(id);
     }
   }

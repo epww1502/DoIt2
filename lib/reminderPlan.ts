@@ -17,7 +17,7 @@ import type { LocalInboxEntry } from '@/store/useLocalInboxStore';
 
 /** 한 번에 걸어 두는 예약 수 (안드로이드 한도보다 넉넉히 적게) */
 const MAX_SCHEDULED = 60;
-/** 이보다 먼 목표 알림은 아직 걸지 않는다 (앱을 열 때마다 다시 건다) */
+/** 이보다 먼 목표 알림은 아직 걸지 않는다 (앱을 열거나 화면 없이 깨어날 때마다 다시 건다) */
 const HORIZON_DAYS = 120;
 /** 주말 추천을 몇 주치 걸어 둘지 */
 const WEEKEND_WEEKS = 4;

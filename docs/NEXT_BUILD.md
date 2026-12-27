@@ -76,18 +76,19 @@ OTA로는 못 넣고 새 빌드가 있어야 하는 것들을 여기에 모은�
 - 끝난 것: 버전 0.3.1, Sentry 빼기, 라이브러리 버전 맞추기(`expo-doctor` 20/20, 위젯 패치는 `expo-widgets+58.0.35.patch`),
   사진 여러 장 고르기 패치(`expo-image-picker+58.0.10.patch`, 아이폰).
 - PR 24에서 가져온 것 (2026-12-27): 사진을 공유해서 담기(아이폰 3장, 안드로이드 한 장·여러 장, `saveSharedPhoto`),
-  미리 넣어 둔 모듈 `expo-background-task`·`expo-task-manager`(위젯·알림 백그라운드 새로 고침)와 `lottie-react-native`(애니메이션). 모듈은 아직 쓰는 코드가 없다.
+  미리 넣어 둔 모듈 `expo-background-task`·`expo-task-manager`(지금은 알림 이어 주기에 쓴다)와 `lottie-react-native`(애니메이션, 아직 쓰는 코드가 없다).
   안드로이드 앱 크기 줄이기(R8, `expo-build-properties`)는 앱이 꺼질 위험이 있어 이번에 넣지 않았다. PR 24는 닫았다.
 - 탭바 흐림 (2026-12-27, `expo-blur`, `components/atoms/Glass.tsx`): 아이폰과 안드로이드 12 이상에서 흐린다
   (안드로이드는 탭 화면마다 `BlurTargetView`로 감싼다). 안드로이드 12 미만은 거의 불투명한 색. + 버튼은 main과 같다 (흐림 없음).
 - 미리 넣어 둔 모듈 더: `expo-linear-gradient`(그라데이션), `expo-video`(기록에 짧은 영상). 아직 쓰는 코드가 없다.
 - **새 버전 알림 켜기**: 알림 코드(`StoreUpdateNotice`)와 서버 칸(`20261227120000_app_latest_version.sql`)은 0.3.0에 나갔다 (PR 39). 그 스토어에서 0.3.1을 받을 수 있게 된 뒤
   `update public.app_versions set latest_version = '0.3.1', updated_at = now() where platform = 'android';` (아이폰은 `'ios'`). 비워 두면 알리지 않는다.
-- **심사 때 걸릴 수 있는 것**: 미리 넣은 `expo-background-task` 때문에 아이폰 앱에 백그라운드 실행 권한(`UIBackgroundModes`의 `fetch`·`processing`)이 새로 들어가는데 쓰는 코드가 없다. Apple 지침 2.5.4는 정해진 용도로만 쓰라고 한다. 이번 빌드에서 뺄지, 위젯·알림 새로 고침 코드를 같이 넣을지 빌드 전에 정한다.
+- **앱을 안 열어도 알림 이어 주기** (2026-12-27, `lib/backgroundReminders.ts`, `lib/reminderSync.ts`, 시작 파일 `index.js`): 하루 한 번쯤 깨어나 공간의 기념일을 받고 알림을 다시 건다. 언제 깨울지는 폰이 정하고, 아이폰은 앱을 위로 밀어 끄면 다시 열 때까지 깨우지 않는다. 다른 사람이 바꾼 버킷리스트 날짜는 받지 않는다 (앱을 열 때 맞춘다).
+- **아이폰 심사**: 백그라운드 권한 `processing`은 위의 기능이 쓴다. `expo-task-manager`가 저절로 넣는 `fetch`는 iOS의 옛 새로 고침 방식이라 우리 코드가 직접 쓰지는 않는다. 심사에서 물으면 "공유 기념일을 받아 알림을 다시 예약한다"고 답한다 (지침 2.5.4).
 - 설정 점검 (2026-12-27): 안드로이드 권한은 0.3.0과 같다. 아이폰 `Info.plist`는 위의 백그라운드 권한만 다르다. `expo-doctor` 20/20.
 - 출시 글: 두 스토어의 출시 노트와 설명은 `app-store/listing-ko.md`, `play-store/listing-ko.md`에 썼다.
 - 스크린샷: 새 디자인으로 다시 찍어야 한다 (지금 것은 옛 디자인과 옛 이름). 새 빌드에서 8장(위젯·공유로 담기 포함)을 찍어 `app-store/raw/`에 넣고 `python app-store/make_screenshots.py`. 플레이 스토어 것은 만드는 스크립트가 없다.
-- 폰에서 볼 것: 사진 여러 장(iCloud 사진 섞어서), 갤러리·카톡에서 사진 공유 → 담기(한 장, 여러 장), 새 버전 알림('업데이트'·'나중에'), `expo-router`가 올라갔으니 주요 화면 한 번씩.
+- 폰에서 볼 것: 사진 여러 장(iCloud 사진 섞어서), 갤러리·카톡에서 사진 공유 → 담기(한 장, 여러 장), 새 버전 알림('업데이트'·'나중에'), 앱을 안 연 채로 상대가 넣은 기념일의 알림이 걸리는지(안드로이드는 앱을 뒤로 보낸 뒤 `adb shell cmd jobscheduler run -f com.doit2.app <JOB_ID>`, 아이폰은 시뮬레이터에서 안 돼서 실제 폰으로), `expo-router`가 올라갔으니 주요 화면 한 번씩.
 
 ## 다음 빌드 (0.3.1) 때 넣을 것
 
