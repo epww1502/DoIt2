@@ -128,8 +128,8 @@ type BucketState = {
   switchSpace: (spaceId: string | null) => Promise<void>;
   /** 서버에 묻지 않고, 폰에 저장해 둔 그 공간 목록으로 바꾸기만 한다 */
   showSpace: (spaceId: string | null) => void;
-  /** '나만 보기'에 있던 항목·사진을 공간으로 옮긴다 (처음 공간을 만들거나 들어갈 때) */
-  moveLocalTo: (spaceId: string) => Promise<void>;
+  /** '나만 보기'에 있던 항목·사진을 공간으로 옮긴다. onlyId를 주면 그것 하나만 */
+  moveLocalTo: (spaceId: string, onlyId?: string) => Promise<void>;
   /** 이 폰에 있는 모든 목록·기록·사진을 지운다 (계정 삭제 때) */
   resetAll: () => void;
   /** 지금 공간을 서버에서 다시 받아온다 (대기 중인 변경을 먼저 올린다) */
@@ -992,10 +992,11 @@ export const useBucketStore = create<BucketState>()(
           useOutboxStore.getState().clear();
         },
 
-        moveLocalTo: async (spaceId) => {
+        moveLocalTo: async (spaceId, onlyId) => {
           const { spaceId: current, items, cache } = get();
-          const localItems =
-            current === null ? items : (cache[LOCAL_KEY] ?? []);
+          const localItems = (
+            current === null ? items : (cache[LOCAL_KEY] ?? [])
+          ).filter((it) => !onlyId || it.id === onlyId);
           if (localItems.length === 0) return;
 
           const userId = useSpaceStore.getState().userId;
@@ -1042,18 +1043,30 @@ export const useBucketStore = create<BucketState>()(
           // 그 사이 다른 공간으로 바꿨어도 그 공간 목록은 건드리지 않는다
           const moved = new Set(localItems);
           const now = get();
-          if (now.spaceId === null) {
-            set({ items: now.items.filter((it) => !moved.has(it)) });
-          } else {
-            set({
-              cache: {
-                ...now.cache,
-                [LOCAL_KEY]: (now.cache[LOCAL_KEY] ?? []).filter(
-                  (it) => !moved.has(it)
-                ),
-              },
-            });
+          // 옮긴 공간의 목록에도 바로 넣어 둔다 (서버에서 다시 받기 전에도 보이고 고칠 수 있게)
+          const ids = new Set(uploaded.map((it) => it.id));
+          const withMoved = (list: BucketItem[]) => [
+            ...uploaded,
+            ...list.filter((it) => !ids.has(it.id)),
+          ];
+          const left = (list: BucketItem[]) =>
+            list.filter((it) => !moved.has(it));
+          const next = { ...now.cache };
+          if (now.spaceId !== null) {
+            next[LOCAL_KEY] = left(now.cache[LOCAL_KEY] ?? []);
           }
+          if (now.spaceId !== spaceId) {
+            next[spaceId] = withMoved(now.cache[spaceId] ?? []);
+          }
+          set({
+            cache: next,
+            items:
+              now.spaceId === null
+                ? left(now.items)
+                : now.spaceId === spaceId
+                  ? withMoved(now.items)
+                  : now.items,
+          });
         },
 
         pull: async () => {

@@ -69,8 +69,7 @@ export function BackupCard({ onDismiss }: { onDismiss?: () => void }) {
           &apos;나만 보기&apos; 백업하기
         </Text>
         <Text size={12} className="text-muted-foreground">
-          지금은 이 휴대폰에만 있어요. 백업하면 폰을 바꾸거나 앱을 지워도
-          남아요.
+          아직 서버에 저장하지 못했어요. 백업을 누르면 바로 다시 올려요.
         </Text>
       </View>
       {busy ? (

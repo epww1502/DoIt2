@@ -1,4 +1,5 @@
 import { showAlert } from '@/lib/dialog';
+import { pingServer } from '@/lib/connection';
 import { errorMessage, showErrorAlert } from '@/lib/errors';
 import { MY_SPACE } from '@/lib/onboarding';
 import {
@@ -95,6 +96,14 @@ export function askLocalMove(texts: {
   );
 }
 
+/** 옮기는 일은 한 번에 하나씩 (저절로 올리기와 버튼이 겹치면 두 공간에 올라갈 수 있다) */
+let moving: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
+  const next = moving.then(run, run);
+  moving = next.catch(() => {});
+  return next;
+}
+
 /** 고른 것을 공간으로 옮긴다. 못 옮긴 것은 '나만 보기'에 남고, 무엇이 남았는지 담은 Error를 던진다 */
 async function moveLocal(spaceId: string, move: LocalMove) {
   let anniversariesMoved = false;
@@ -136,7 +145,7 @@ export async function enterSpace(spaceId: string, spaceName: string) {
   });
   if (move) {
     try {
-      await moveLocal(spaceId, move);
+      await oneAtATime(() => moveLocal(spaceId, move));
     } catch (e) {
       showAlert('옮기지 못했어요', (e as Error).message);
     }
@@ -149,12 +158,58 @@ export async function enterSpace(spaceId: string, spaceName: string) {
  * 그 뒤로 담는 것은 공간이라 저절로 서버에 저장된다. 실패하면 보여줄 문구를 담은 Error를 던진다.
  */
 export async function backupLocal(move: LocalMove) {
-  const { spaces, createSpace } = useSpaceStore.getState();
-  const space =
-    spaces.find((s) => s.is_personal) ??
-    (await createSpace(MY_SPACE.name, MY_SPACE.emoji, true));
-  await moveLocal(space.id, move);
+  const space = await oneAtATime(async () => {
+    const mine = await personalSpace();
+    await moveLocal(mine.id, move);
+    return mine;
+  });
   await showSpace(space.id);
+}
+
+/** 내 개인 공간. 없으면 만든다 */
+async function personalSpace() {
+  const { spaces, createSpace } = useSpaceStore.getState();
+  return (
+    spaces.find((s) => s.is_personal) ??
+    (await createSpace(MY_SPACE.name, MY_SPACE.emoji, true))
+  );
+}
+
+/**
+ * '나만 보기'에 있는 것을 묻지 않고 개인 공간(서버)으로 옮긴다 (components/sync/LocalUpload.tsx).
+ * 못 올린 것은 폰에 그대로 두고 다음에 다시 한다. '나만 보기'를 보고 있었으면 그 공간을 보여준다.
+ */
+export function uploadLocal(): Promise<void> {
+  return oneAtATime(async () => {
+    const before = localThings();
+    if (before.items + before.anniversaries === 0) return;
+    // 지난번에 만들어 놓고 답을 못 받은 공간이 있을 수 있어 목록부터 다시 받는다 (공간이 늘지 않게)
+    await useSpaceStore.getState().refreshSpaces();
+    const { id } = await personalSpace();
+    try {
+      await moveLocal(id, { items: true, anniversaries: true });
+    } catch (e) {
+      // 인터넷 문제면 다음에. 아니면 못 올리는 것 하나가 나머지를 막지 않게 하나씩 올린다
+      if (!(await pingServer())) throw e;
+      const { spaceId, items, cache } = useBucketStore.getState();
+      const local = spaceId === null ? items : (cache[LOCAL_KEY] ?? []);
+      for (const it of local) {
+        await useBucketStore
+          .getState()
+          .moveLocalTo(id, it.id)
+          .catch((err) => console.warn('[local] item upload failed', err));
+      }
+    }
+    const after = localThings();
+    const moved =
+      after.items < before.items || after.anniversaries < before.anniversaries;
+    if (moved && useBucketStore.getState().spaceId === null) {
+      await useBucketStore
+        .getState()
+        .switchSpace(id)
+        .catch(() => {});
+    }
+  });
 }
 
 /** 나가면 서버가 아직 안 열린 내 편지를 지운다. 편지는 기념일이 있는 공간에만 있다 */

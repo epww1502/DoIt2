@@ -499,7 +499,7 @@ function AnniversaryForm({
               ? space.is_personal
                 ? `'${space.name}' 공간에 저장돼요`
                 : `'${space.name}' 공간 사람 모두에게 보이고, 누구나 고칠 수 있어요`
-              : '이 휴대폰에만 저장돼요'}
+              : '나만 볼 수 있어요. 서버에 연결되면 저절로 저장돼요'}
           </Text>
 
           {editing ? (

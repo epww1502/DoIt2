@@ -61,7 +61,7 @@ export function AddToSheet({
                 <SpaceRow
                   emoji={PERSONAL.emoji}
                   name={PERSONAL.name}
-                  detail="이 휴대폰에만 저장돼요"
+                  detail="서버에 연결되면 저절로 저장돼요"
                   selected={false}
                   onPress={() => onPick(null)}
                 />
