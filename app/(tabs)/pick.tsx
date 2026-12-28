@@ -311,6 +311,13 @@ export default function PickScreen() {
   const lowRatedOnly = includeDone && redoMinRating > 1 && doneInFilter > 0;
   const category = current ? getCategory(current.category) : null;
   const decided = current && !isShuffling;
+  /** 카드 아래에 '하고 싶어요' 줄이 붙는지. 붙으면 그 줄이 잘리지 않게 카드를 줄인다 */
+  const wantRow = Boolean(decided && together && !current.done);
+  /** 카드에 줄이 더 있으면(할 것, 거리) 그만큼 아이콘을 더 줄인다 */
+  const extraLines =
+    !!current &&
+    (itemTodos(current).length > 0 || Boolean(here && current.place));
+  const iconSize = !wantRow ? 88 : extraLines ? 44 : 60;
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -411,7 +418,10 @@ export default function PickScreen() {
               // 위 옵션이 늘어 공간이 좁아도 카드가 아래 버튼과 겹치지 않게 스크롤 안에 둔다
               <ScrollView
                 className="flex-1"
-                contentContainerClassName="grow justify-center px-5 py-3"
+                contentContainerClassName={cn(
+                  'grow justify-center px-5',
+                  wantRow ? 'py-2' : 'py-3'
+                )}
               >
                 {/* 뽑힌 카드를 누르면 바로 그 항목으로 */}
                 <Pressable
@@ -428,7 +438,8 @@ export default function PickScreen() {
                     })
                   }
                   className={cn(
-                    'min-h-[200px] items-center justify-center gap-2 rounded-3xl border-2 p-5 active:opacity-80',
+                    'items-center justify-center rounded-3xl border-2 active:opacity-80',
+                    wantRow ? 'gap-1.5 p-4' : 'min-h-[200px] gap-2 p-5',
                     decided
                       ? 'border-primary bg-card'
                       : 'border-dashed border-border bg-card'
@@ -436,10 +447,15 @@ export default function PickScreen() {
                 >
                   {current && category ? (
                     <>
-                      <ItemIcon item={current} size={88} iconSize={42} bare />
+                      <ItemIcon
+                        item={current}
+                        size={iconSize}
+                        iconSize={Math.round(iconSize * 0.48)}
+                        bare
+                      />
                       <Text
                         weight="700"
-                        size={24}
+                        size={wantRow ? 22 : 24}
                         numberOfLines={2}
                         className="text-center"
                       >
@@ -472,7 +488,10 @@ export default function PickScreen() {
                         </Text>
                       ) : null}
                       {decided ? (
-                        <Text weight="600" className="mt-2 text-primary">
+                        <Text
+                          weight="600"
+                          className={cn('text-primary', !wantRow && 'mt-2')}
+                        >
                           {current.done
                             ? '한 번 더 어때요?'
                             : current.kind === 'place'
@@ -523,7 +542,7 @@ export default function PickScreen() {
                   </View>
                 ) : null}
                 {/* 뽑은 것을 상대에게 바로 물어보기 (함께 쓰는 공간에서만) */}
-                {decided && together && !current.done ? (
+                {current && wantRow ? (
                   <View className="mt-3">
                     <WantRow
                       mine={wants.wantedByMe(current.id)}

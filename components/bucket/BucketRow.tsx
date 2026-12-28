@@ -237,10 +237,10 @@ export function CommentBadge({ count }: { count?: number }) {
         strokeWidth={1.25}
         className="text-muted-foreground"
       />
-      {/* 말풍선 꼬리만큼 살짝 위로 올려 가운데에 맞춘다 */}
-      <View className="absolute inset-0 items-center justify-center pb-px">
+      {/* 제목 글씨체는 숫자가 줄 위쪽으로 치우쳐서, 가운데에 오는 본문 글씨체(500)를 쓴다 */}
+      <View className="absolute inset-0 items-center justify-center">
         <Text
-          weight="700"
+          weight="500"
           size={label.length > 1 ? 8 : 10}
           className="text-muted-foreground"
         >
