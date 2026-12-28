@@ -46,13 +46,17 @@ export function PolicyNotice() {
       showAlert(
         '오래 안 쓴 계정을 정리해요',
         seen === LAST_POLICY ? NEW_POLICY : `${NEW_POLICY}\n\n${LAST_CHANGES}`,
+        // 읽고 닫는 안내라 '확인'이 앞선다 (cancel은 회색 왼쪽 자리)
         [
           {
             text: '자세히 보기',
+            style: 'cancel',
             onPress: () => void Linking.openURL(POLICY_URL).catch(() => {}),
           },
-          { text: '확인', style: 'cancel' },
-        ]
+          { text: '확인' },
+        ],
+        // 바깥을 누르면 '자세히 보기'(cancel)가 눌린 것이 되어서 버튼으로만 닫는다
+        { cancelable: false }
       );
     };
     // 설정을 다 불러온 뒤에 본다 (불러오기 전에는 '본 적 없음'으로 보여서 매번 뜰 수 있다)

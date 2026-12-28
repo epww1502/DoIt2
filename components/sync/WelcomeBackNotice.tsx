@@ -7,6 +7,8 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { Icon, Text } from '@/components/atoms';
 import { useTabBarHeight } from '@/components/TabBar';
 import { SOFT_SHADOW } from '@/constants/shadow';
+import { useAnnounceBottomNotice } from '@/hooks/useBottomNotice';
+import { useDialogStore } from '@/lib/dialog';
 import { cameBack } from '@/lib/welcomeBack';
 import { useBucketStore, useBucketStoreHydrated } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -20,7 +22,6 @@ export function WelcomeBackNotice() {
   const userId = useSpaceStore((s) => (s.status === 'ready' ? s.userId : null));
   const [show, setShow] = useState(false);
   const pathname = usePathname();
-  const bottom = useTabBarHeight();
 
   useEffect(() => {
     if (!hydrated || !userId) return;
@@ -46,14 +47,21 @@ export function WelcomeBackNotice() {
     };
   }, [hydrated, userId]);
 
-  const visible = show && pathname === '/';
-  useEffect(() => {
-    if (!visible) return;
-    const timer = setTimeout(() => setShow(false), SHOW_MS);
-    return () => clearTimeout(timer);
-  }, [visible]);
+  // 방침 안내 같은 팝업이 떠 있으면 그것을 닫은 뒤에
+  const dialog = useDialogStore((s) => s.queue.length > 0);
+  if (!show || dialog || pathname !== '/') return null;
+  return <WelcomeBackCard onClose={() => setShow(false)} />;
+}
 
-  if (!visible) return null;
+function WelcomeBackCard({ onClose }: { onClose: () => void }) {
+  const bottom = useTabBarHeight();
+  useAnnounceBottomNotice(1.5);
+  useEffect(() => {
+    const timer = setTimeout(onClose, SHOW_MS);
+    return () => clearTimeout(timer);
+    // 뜬 때부터 한 번만 센다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <View
       pointerEvents="box-none"
@@ -67,20 +75,23 @@ export function WelcomeBackNotice() {
         <Pressable
           accessibilityRole="alert"
           accessibilityHint="누르면 닫혀요"
-          onPress={() => setShow(false)}
-          className="flex-row items-center gap-3 rounded-2xl border border-border p-4 bg-accent"
+          onPress={onClose}
+          className="overflow-hidden rounded-2xl border border-border bg-background"
           style={SOFT_SHADOW}
         >
-          <View className="h-10 w-10 items-center justify-center rounded-full bg-card">
-            <Icon as={Check} size={20} className="text-primary" />
-          </View>
-          <View className="flex-1 gap-0.5">
-            <Text weight="700" size={15}>
-              다시 와서 반가워요
-            </Text>
-            <Text variant="muted" size={13}>
-              버킷리스트를 그대로 남겨 뒀어요
-            </Text>
+          {/* accent는 비치는 색이라 바탕을 한 겹 깔아 뒤의 글자를 가린다 */}
+          <View className="flex-row items-center gap-3 p-4 bg-accent">
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-card">
+              <Icon as={Check} size={20} className="text-primary" />
+            </View>
+            <View className="flex-1 gap-0.5">
+              <Text weight="700" size={15}>
+                다시 와서 반가워요
+              </Text>
+              <Text variant="muted" size={13}>
+                버킷리스트를 그대로 남겨 뒀어요
+              </Text>
+            </View>
           </View>
         </Pressable>
       </Animated.View>

@@ -8,11 +8,14 @@ const NOTICE_HEIGHT = 52;
 const useShown = create(() => 0);
 
 /** 띠가 떠 있는 동안 떠 있다고 알린다 (BottomNotice가 쓴다) */
-export function useAnnounceBottomNotice() {
+export function useAnnounceBottomNotice(
+  /** 띠 몇 개만큼 높은지 (두 줄 카드는 1.5) */
+  lines = 1
+) {
   useEffect(() => {
-    useShown.setState((n) => n + 1, true);
-    return () => useShown.setState((n) => n - 1, true);
-  }, []);
+    useShown.setState((n) => n + lines, true);
+    return () => useShown.setState((n) => n - lines, true);
+  }, [lines]);
 }
 
 /** 탭바 바로 위에 놓인 버튼이 띠에 가리지 않게 더 올릴 높이. 띠가 없으면 0 */

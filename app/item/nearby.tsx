@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Check } from 'lucide-react-native';
+import { CalendarDays, Check, ChevronLeft } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
@@ -13,6 +13,7 @@ import { CourseMap, hasCourseMap } from '@/components/bucket/CourseMap';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
+import { SOFT_SHADOW } from '@/constants/shadow';
 import {
   nearbyItems,
   placesText,
@@ -99,12 +100,20 @@ function NearbyPicker({ start }: { start: BucketItem }) {
     showToast(
       `${dayjs(date).format('M월 D일')}에 ${placesText(order.length)}을 묶었어요`
     );
-    router.replace('/upcoming');
+    // 날짜 창이 다 닫힌 뒤에 옮긴다 (창이 떠 있는 화면을 바로 치우면 창이 남거나 오류가 난다)
+    setTimeout(() => router.replace('/upcoming'), 350);
   };
 
+  const walk =
+    order.length > 1
+      ? `걷는 시간은 모두 ${totalWalk(order)}분쯤이에요`
+      : '같이 갈 곳을 골라 주세요';
+
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-background">
-      <NavBar title="하루에 묶기" />
+    <SafeAreaView
+      edges={hasCourseMap ? [] : ['top']}
+      className="flex-1 bg-background"
+    >
       {hasCourseMap ? (
         <View className="flex-1">
           <CourseMap
@@ -115,8 +124,20 @@ function NearbyPicker({ start }: { start: BucketItem }) {
               if (all[i]) toggle(all[i]);
             }}
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="뒤로"
+            hitSlop={6}
+            onPress={() => router.back()}
+            className="absolute left-4 h-11 w-11 items-center justify-center rounded-full bg-background active:opacity-80"
+            style={[{ top: insets.top + 8 }, SOFT_SHADOW]}
+          >
+            <Icon as={ChevronLeft} size={24} />
+          </Pressable>
         </View>
-      ) : null}
+      ) : (
+        <NavBar title="하루에 묶기" />
+      )}
       <View
         className={cn(
           'bg-background px-5',
@@ -127,11 +148,20 @@ function NearbyPicker({ start }: { start: BucketItem }) {
           ...(hasCourseMap ? { maxHeight: '62%' as const } : { flex: 1 }),
         }}
       >
-        <Text weight="700" size={18}>
-          {order.length > 1
-            ? `걷는 시간은 모두 ${totalWalk(order)}분쯤이에요`
-            : '같이 갈 곳을 골라 주세요'}
-        </Text>
+        {hasCourseMap ? (
+          <View className="gap-1">
+            <Text weight="700" size={20}>
+              하루에 묶기
+            </Text>
+            <Text variant="muted" size={13}>
+              {walk}
+            </Text>
+          </View>
+        ) : (
+          <Text weight="700" size={18}>
+            {walk}
+          </Text>
+        )}
         <ScrollView className="mt-2" contentContainerClassName="pb-3">
           {[...order, ...rest].map((it, i) => (
             <PlaceRow
