@@ -91,6 +91,8 @@ function randomOf<T>(list: T[], except?: T, weight?: (item: T) => number): T {
 
 /** 가운데 카드가 넉넉히 들어가는 높이. 이보다 좁은 폰에서는 강아지를 빼고 눈·비만 내린다 */
 const CARD_ROOM = 236;
+/** 뽑힌 카드와 '하고 싶어요' 줄이 다 들어가는 높이. 이보다 좁으면 카드의 글을 줄인다 */
+const RESULT_ROOM = 350;
 
 export default function PickScreen() {
   // SafeAreaView는 탭을 처음 열 때 위 여백이 한 박자 늦게 들어가서 화면이 튄다.
@@ -326,6 +328,8 @@ export default function PickScreen() {
   const extraLines =
     !!current &&
     (itemTodos(current).length > 0 || Boolean(here && current.place));
+  /** 작은 폰: 스크롤 없이 들어가게 할 것은 개수만, 권하는 말은 뺀다 */
+  const tight = wantRow && stageHeight > 0 && stageHeight < RESULT_ROOM;
   const iconSize = !wantRow ? 88 : extraLines ? 44 : 60;
 
   return (
@@ -427,6 +431,8 @@ export default function PickScreen() {
               // 위 옵션이 늘어 공간이 좁아도 카드가 아래 버튼과 겹치지 않게 스크롤 안에 둔다
               <ScrollView
                 ref={scrollRef}
+                // 다 들어가면 당겨도 움직이지 않게
+                alwaysBounceVertical={false}
                 className="flex-1"
                 contentContainerClassName={cn(
                   'grow justify-center px-5',
@@ -487,17 +493,23 @@ export default function PickScreen() {
                         </Text>
                       ) : null}
                       {/* 할 것이 있으면 무엇을 할지 같이 보여준다 */}
-                      <TodoPills
-                        todos={itemTodos(current)}
-                        className="mt-1 justify-center"
-                      />
+                      {!tight ? (
+                        <TodoPills
+                          todos={itemTodos(current)}
+                          className="mt-1 justify-center"
+                        />
+                      ) : itemTodos(current).length > 0 ? (
+                        <Text weight="600" size={13} className="text-primary">
+                          할 것 {itemTodos(current).length}개
+                        </Text>
+                      ) : null}
                       {current.done ? (
                         <Text size={12} className="text-muted-foreground">
                           {dayjs(current.done.date).format('YYYY년 M월 D일')}에
                           해봤어요
                         </Text>
                       ) : null}
-                      {decided ? (
+                      {decided && !tight ? (
                         <Text
                           weight="600"
                           className={cn('text-primary', !wantRow && 'mt-2')}
@@ -572,12 +584,21 @@ export default function PickScreen() {
             ) : null}
           </View>
 
+          {/* 결과가 나오면 두 버튼을 한 줄로: 카드가 스크롤 없이 들어가게 */}
           <View
-            className="gap-2 px-5 pt-2"
+            className="flex-row gap-2 px-5 pt-2"
             style={{ paddingBottom: tabBarSpace + 12 }}
           >
+            <Button
+              className="flex-1"
+              label={current ? '다시 뽑기' : '뽑기'}
+              variant={decided ? 'outline' : 'primary'}
+              disabled={candidates.length === 0 || isShuffling}
+              onPress={shuffle}
+            />
             {decided ? (
               <Button
+                className="flex-[1.6]"
                 label={current.kind === 'place' ? '여기 가자!' : '이거 하자!'}
                 onPress={() => {
                   // 하기로 했으면 바로 진행 중으로 (항목 화면에서 다시 '시작하기'를 누르지 않게)
@@ -591,12 +612,6 @@ export default function PickScreen() {
                 }}
               />
             ) : null}
-            <Button
-              label={current ? '다시 뽑기' : '뽑기'}
-              variant={decided ? 'outline' : 'primary'}
-              disabled={candidates.length === 0 || isShuffling}
-              onPress={shuffle}
-            />
           </View>
         </View>
       )}

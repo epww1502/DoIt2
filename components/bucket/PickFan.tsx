@@ -15,6 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Text } from '@/components/atoms';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
 import { PlateDiceIcon } from '@/components/bucket/PlateDiceIcon';
+import { flipWidth } from '@/lib/bucket/flipWidth';
 import { settingTag, type BucketItem } from '@/lib/bucket/types';
 import { usePrimaryColor } from '@/store/useSettingsStore';
 
@@ -186,15 +187,12 @@ function PickedCard({
 }) {
   const style = useAnimatedStyle(() => {
     const l = lift.get();
-    // 0→0.5: 뒷면이 옆으로 돌아가고, 0.5→1: 앞면이 돌아 나온다
-    const f = flip.get();
-    const angle = f < 0.5 ? f * 180 : (f - 1) * 180;
     return {
       transform: [
-        { perspective: 800 },
         { translateY: 14 - l * 34 },
         { scale: (1 + l * 0.14) * bump.get() },
-        { rotateY: `${angle}deg` },
+        // 0→0.5: 뒷면이 좁아지고, 0.5→1: 앞면이 펴진다
+        { scaleX: flipWidth(flip.get()) },
       ],
     };
   });
