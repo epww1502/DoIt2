@@ -13,9 +13,11 @@ import { Fab } from './Fab';
 import { Icon } from './Icon';
 import { Text } from './Text';
 
-/** 탭바의 펼친 높이·줄인 높이와 같게 */
-const SIZE = 60;
-const SMALL_SIZE = 46;
+/** 펼쳤을 때와 줄었을 때 크기 */
+const SIZE = 48;
+const SMALL_SIZE = 44;
+/** 탭바가 줄 때(60→46) 윗변이 내려오는 만큼 */
+const TAB_BAR_DROP = 7;
 
 type FabMenuProps = {
   accessibilityLabel: string;
@@ -35,7 +37,7 @@ export function FabMenu({ accessibilityLabel, bottom, items }: FabMenuProps) {
     return {
       transform: [
         { translateX: less / 2 },
-        { translateY: less },
+        { translateY: TAB_BAR_DROP * tabBarShrink.get() + less / 2 },
         { scale: (SIZE - less) / SIZE },
       ],
     };
@@ -95,7 +97,7 @@ export function FabMenu({ accessibilityLabel, bottom, items }: FabMenuProps) {
                       {item.label}
                     </Text>
                   </View>
-                  {/* + 버튼(60)과 가운데를 맞춘다 */}
+                  {/* + 버튼과 가운데를 맞춘다 */}
                   <View style={{ width: SIZE }} className="items-center">
                     <View className="h-12 w-12 items-center justify-center rounded-full bg-card">
                       <Icon as={item.icon} size={22} className="text-primary" />
