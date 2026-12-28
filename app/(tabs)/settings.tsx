@@ -28,6 +28,7 @@ import { SpaceStatusCard } from '@/components/space/SpaceStatusCard';
 import { PushGroupsSheet } from '@/components/space/PushGroupsSheet';
 import { TitleFontSheet } from '@/components/space/TitleFontSheet';
 import { TrashCard } from '@/components/space/TrashCard';
+import { StoreUpdateCard } from '@/components/sync/StoreUpdateCard';
 import { TITLE_FONTS, type TitleFont } from '@/constants/fonts';
 import { PALETTES } from '@/constants/palettes';
 import { fetchAdminStatus } from '@/lib/admin';
@@ -92,6 +93,7 @@ export default function SettingsScreen() {
         contentContainerClassName="gap-4 px-5 pt-3"
         contentContainerStyle={{ paddingBottom: tabBarSpace + 24 }}
       >
+        <StoreUpdateCard />
         <InboxCard />
         <ProfileCard />
         <SpaceStatusCard />
