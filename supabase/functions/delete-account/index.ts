@@ -6,6 +6,7 @@
 //   내가 담은 항목은 공간에 남고 '담은 사람'만 비워진다
 // - 내가 쓴 기념일 편지는 받은 사람에게서도 지운다 (사진 포함)
 // - 프로필 사진, 프로필, 알림 토큰, 계정 코드, 공유 목록, 웹으로 공유한 돌아보기(사진 포함)를 지운다
+// - 매일 밤 만드는 백업에서도 지운다 (backup_forget)
 // - 마지막으로 로그인 계정을 지운다
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -48,6 +49,11 @@ Deno.serve(async (req) => {
   const { data: auth } = await admin.auth.getUser(token);
   const uid = auth.user?.id;
   if (!uid) return json({ error: 'unauthorized' }, 401);
+
+  // 백업에서 먼저 지운다. 실패하면 아무것도 지우지 않고 멈춰서 다시 시도할 수 있게 한다
+  const forget = () => admin.rpc('backup_forget', { target: uid });
+  const { error: forgetError } = await forget();
+  if (forgetError) return json({ error: 'delete_failed' }, 500);
 
   // 내가 들어가 있는 공간들
   const { data: mine, error: mineError } = await admin
@@ -109,6 +115,11 @@ Deno.serve(async (req) => {
   // 로그인 계정 (프로필·알림 토큰·계정 코드·공유 목록은 함께 지워진다)
   const { error } = await admin.auth.admin.deleteUser(uid);
   if (error) return json({ error: 'delete_failed' }, 500);
+
+  // 지우는 사이에 새 백업이 만들어졌을 수 있어서 한 번 더 지운다.
+  // 계정은 이미 지워졌으니 실패해도 알리지 않는다 (백업은 7일 뒤 지워진다)
+  const { error: againError } = await forget();
+  if (againError) console.error('[delete-account] backup', againError);
 
   return json({ deleted: true });
 });
