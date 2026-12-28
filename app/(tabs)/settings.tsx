@@ -89,6 +89,7 @@ export default function SettingsScreen() {
         right={<AdminButton />}
       />
       <ScrollView
+        showsVerticalScrollIndicator={false}
         {...tabBarScroll}
         contentContainerClassName="gap-4 px-5 pt-3"
         contentContainerStyle={{ paddingBottom: tabBarSpace + 24 }}

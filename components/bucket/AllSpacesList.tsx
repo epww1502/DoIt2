@@ -190,6 +190,7 @@ export function AllSpacesList() {
       ) : null}
       <View className="h-3" />
       <FlatList
+        showsVerticalScrollIndicator={false}
         {...tabBarScroll}
         refreshControl={refreshControl}
         data={shown}

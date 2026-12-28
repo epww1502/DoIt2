@@ -76,7 +76,10 @@ function Logs({ onRetry }: { onRetry: () => void }) {
         // 열어 둔 15분이 지났으면 서버가 거절한다. 다시 확인해서 PIN을 묻는다
         <ErrorState title="불러오지 못했어요" onRetry={onRetry} />
       ) : (
-        <ScrollView contentContainerClassName="gap-5 px-5 pb-10">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="gap-5 px-5 pb-10"
+        >
           {tab === 'errors' ? (
             <ErrorsTab logs={state.data} />
           ) : tab === 'steps' ? (

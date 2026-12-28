@@ -141,6 +141,7 @@ function ChoicePanel({
             </Text>
           </View>
           <ScrollView
+            showsVerticalScrollIndicator={false}
             className="shrink"
             contentContainerClassName="gap-1.5"
             accessibilityRole="radiogroup"

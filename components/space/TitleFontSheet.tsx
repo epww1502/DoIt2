@@ -145,7 +145,10 @@ function SheetBody({
             </Text>
           </View>
           {ready ? (
-            <ScrollView contentContainerClassName="gap-2 px-3 pb-2">
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerClassName="gap-2 px-3 pb-2"
+            >
               {(Object.keys(TITLE_FONTS) as TitleFont[]).map((font) => {
                 const meta = fontDef(font);
                 const selected = font === value;

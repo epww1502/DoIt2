@@ -102,8 +102,14 @@ export function AnniversaryLine({
 }) {
   const all = useAllSpacesOn();
   const { colorScheme } = useThemeMode();
-  const { icon, ramp } = ANNIVERSARY_STYLE[item.kind];
+  const {
+    icon,
+    ramp,
+    filledInDark,
+    chip: chipRamp,
+  } = ANNIVERSARY_STYLE[item.kind];
   const tint = ramp[colorScheme];
+  const chipTint = chipRamp?.[colorScheme];
   const title = isToday
     ? `오늘은 ${todayLabel(item, today) ?? item.title}`
     : headline(item, today);
@@ -116,7 +122,12 @@ export function AnniversaryLine({
       className="h-14 flex-row items-center gap-2 rounded-2xl px-4 active:opacity-80"
       style={{ backgroundColor: tint.bg }}
     >
-      <Icon as={icon} size={18} color={tint.fg} />
+      <Icon
+        as={icon}
+        size={18}
+        color={tint.fg}
+        fill={filledInDark && colorScheme === 'dark' ? tint.fg : 'none'}
+      />
       <Text
         weight="700"
         size={15}
@@ -132,8 +143,11 @@ export function AnniversaryLine({
           <SpaceTag spaceId={spaceId} />
         </View>
       ) : null}
-      <View className="rounded-full bg-background px-2.5 py-1">
-        <Text weight="600" size={12} style={{ color: tint.fg }}>
+      <View
+        className="rounded-full bg-background px-2.5 py-1"
+        style={chipTint && { backgroundColor: chipTint.bg }}
+      >
+        <Text weight="600" size={12} style={{ color: (chipTint ?? tint).fg }}>
           {chip}
         </Text>
       </View>

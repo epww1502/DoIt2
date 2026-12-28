@@ -45,7 +45,10 @@ export function PushGroupsSheet({
                 끈 알림도 알림센터에는 남아요
               </Text>
             </View>
-            <ScrollView contentContainerClassName="gap-4 px-5 pb-2">
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerClassName="gap-4 px-5 pb-2"
+            >
               {PUSH_GROUPS.map((g) => (
                 <View key={g.key} className="flex-row items-center gap-3">
                   <View className="flex-1 gap-0.5">

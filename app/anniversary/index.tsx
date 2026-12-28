@@ -71,7 +71,10 @@ export default function AnniversariesScreen() {
           }
         />
       ) : (
-        <ScrollView contentContainerClassName="gap-3 px-5 pb-8 pt-2">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="gap-3 px-5 pb-8 pt-2"
+        >
           {pinned.map((p) => (
             <AnniversaryLine
               key={p.item.id}

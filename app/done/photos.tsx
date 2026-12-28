@@ -139,6 +139,7 @@ export default function PhotoAlbumScreen() {
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title={`${title} · ${all.length}장`} />
       <FlatList
+        showsVerticalScrollIndicator={false}
         data={rows}
         keyExtractor={(row) => row.key}
         contentContainerStyle={{ paddingHorizontal: SIDE, paddingBottom: 40 }}

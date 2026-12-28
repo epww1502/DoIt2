@@ -430,6 +430,7 @@ export default function PickScreen() {
             ) : (
               // 위 옵션이 늘어 공간이 좁아도 카드가 아래 버튼과 겹치지 않게 스크롤 안에 둔다
               <ScrollView
+                showsVerticalScrollIndicator={false}
                 ref={scrollRef}
                 // 다 들어가면 당겨도 움직이지 않게
                 alwaysBounceVertical={false}

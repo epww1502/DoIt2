@@ -127,6 +127,7 @@ export default function NotificationsScreen() {
         )
       ) : (
         <FlatList
+          showsVerticalScrollIndicator={false}
           data={entries}
           keyExtractor={(e) => e.id}
           contentContainerClassName="pb-10 pt-2"

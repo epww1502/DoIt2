@@ -120,7 +120,10 @@ export default function HelpScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="도움말" />
-      <ScrollView contentContainerClassName="gap-6 px-5 pb-10 pt-2">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-6 px-5 pb-10 pt-2"
+      >
         <Text size={13} className="text-muted-foreground">
           질문을 누르면 답이 펼쳐져요. 답 아래의 색이 들어간 칸을 누르면 그
           화면으로 바로 가요.

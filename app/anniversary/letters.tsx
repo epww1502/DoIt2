@@ -151,7 +151,10 @@ function Letters({
   const moveTo = sealed && isStray(sealed, anniversary) ? target : null;
 
   return (
-    <ScrollView contentContainerClassName="gap-6 px-5 pb-10 pt-2">
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerClassName="gap-6 px-5 pb-10 pt-2"
+    >
       {sealed ? (
         <Panel>
           <ClosedEnvelope paper={paperOf(sealed.paper)} width={148} />

@@ -28,7 +28,10 @@ export default function AiUsageScreen() {
       ) : state.status === 'error' ? (
         <ErrorState error={state.error} onRetry={reload} />
       ) : (
-        <ScrollView contentContainerClassName="gap-4 px-5 pb-8 pt-2">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="gap-4 px-5 pb-8 pt-2"
+        >
           <QuotaCard
             title="오늘 쓸 수 있는 AI"
             description="버튼을 눌러서 쓸 때마다 한 번씩 들어가요"

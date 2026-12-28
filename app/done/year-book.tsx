@@ -241,6 +241,7 @@ export default function YearBookScreen() {
           </View>
         ) : (
           <FlatList
+            showsVerticalScrollIndicator={false}
             data={book.pages}
             keyExtractor={(sheet) => `${sheet.page}`}
             contentContainerClassName="items-center gap-4 px-5 pb-6 pt-1"

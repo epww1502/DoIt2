@@ -14,14 +14,19 @@ export function KindIcon({
   size?: number;
 }) {
   const { colorScheme } = useThemeMode();
-  const { icon, ramp } = ANNIVERSARY_STYLE[kind];
+  const { icon, ramp, filledInDark } = ANNIVERSARY_STYLE[kind];
   const tint = ramp[colorScheme];
   return (
     <View
       className="items-center justify-center rounded-full"
       style={{ width: size, height: size, backgroundColor: tint.bg }}
     >
-      <Icon as={icon} size={Math.round(size * 0.48)} color={tint.fg} />
+      <Icon
+        as={icon}
+        size={Math.round(size * 0.48)}
+        color={tint.fg}
+        fill={filledInDark && colorScheme === 'dark' ? tint.fg : 'none'}
+      />
     </View>
   );
 }

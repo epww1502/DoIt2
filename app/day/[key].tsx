@@ -104,6 +104,7 @@ export default function SpecialDayScreen() {
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title={special.title} />
       <FlatList
+        showsVerticalScrollIndicator={false}
         data={todo}
         keyExtractor={(it) => it.id}
         contentContainerClassName="gap-3 px-5 pt-2"

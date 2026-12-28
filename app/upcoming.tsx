@@ -193,6 +193,7 @@ function UpcomingList({
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="다가오는 일정" />
       <ScrollView
+        showsVerticalScrollIndicator={false}
         contentContainerClassName="gap-6 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         scrollEventThrottle={100}

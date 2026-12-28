@@ -162,7 +162,11 @@ function NearbyPicker({ start }: { start: BucketItem }) {
             {walk}
           </Text>
         )}
-        <ScrollView className="mt-2" contentContainerClassName="pb-3">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          className="mt-2"
+          contentContainerClassName="pb-3"
+        >
           {[...order, ...rest].map((it, i) => (
             <PlaceRow
               key={it.id}

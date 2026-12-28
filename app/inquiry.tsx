@@ -60,6 +60,7 @@ export default function InquiryScreen() {
       <NavBar title="문의하기" />
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
+          showsVerticalScrollIndicator={false}
           contentContainerClassName="gap-6 px-5 pb-8 pt-2"
           keyboardShouldPersistTaps="handled"
         >

@@ -22,12 +22,30 @@ const APRICOT: Ramp = {
   dark: { bg: '#3A2A20', border: '#7A5238', fg: '#FFB98A' },
 };
 
+/** 사귄 날의 D-day 칸: 줄보다 한 단계 진한 살구색 */
+const APRICOT_CHIP = {
+  light: { bg: '#FFD2AE', fg: '#8A3A0B' },
+  dark: { bg: '#5C3C28', fg: '#FFD0AE' },
+};
+
 /** 기념일 종류마다 아이콘과 은은한 색 */
 export const ANNIVERSARY_STYLE: Record<
   AnniversaryKind,
-  { icon: LucideIcon; ramp: Ramp }
+  {
+    icon: LucideIcon;
+    ramp: Ramp;
+    /** 다크 모드에서만 아이콘 속을 채운다 */
+    filledInDark?: boolean;
+    /** D-day 칸의 색. 없으면 화면 바탕색 */
+    chip?: typeof APRICOT_CHIP;
+  }
 > = {
-  couple: { icon: Heart, ramp: APRICOT },
+  couple: {
+    icon: Heart,
+    ramp: APRICOT,
+    filledInDark: true,
+    chip: APRICOT_CHIP,
+  },
   wedding: { icon: Gem, ramp: PURPLE },
   birthday: { icon: Cake, ramp: AMBER },
   trip: { icon: Plane, ramp: BLUE },

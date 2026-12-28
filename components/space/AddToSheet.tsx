@@ -39,7 +39,10 @@ export function AddToSheet({
             <Text weight="700" size={18} className="px-5">
               어디에 담을까요?
             </Text>
-            <ScrollView contentContainerClassName="gap-1 px-3">
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerClassName="gap-1 px-3"
+            >
               {spaces.map((s) => (
                 <SpaceRow
                   key={s.id}

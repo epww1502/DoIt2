@@ -112,6 +112,7 @@ export function GuidedAdd({ together, onDone, onCancel }: GuidedAddProps) {
   return (
     <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
       <ScrollView
+        showsVerticalScrollIndicator={false}
         ref={scrollRef}
         contentContainerClassName="gap-7 px-5 pb-8 pt-8"
         keyboardShouldPersistTaps="handled"

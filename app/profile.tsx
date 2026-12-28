@@ -128,6 +128,7 @@ function ProfileForm() {
       <NavBar title="내 프로필" />
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
+          showsVerticalScrollIndicator={false}
           contentContainerClassName="gap-6 px-5 pb-8 pt-4"
           keyboardShouldPersistTaps="handled"
         >

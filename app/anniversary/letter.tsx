@@ -471,6 +471,7 @@ function PaperPage({
     <View style={{ width, height }}>
       <PaperBackground paper={paper} />
       <ScrollView
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingTop: barHeight + 8,
           paddingHorizontal: 26,

@@ -350,6 +350,7 @@ export default function AiAddScreen() {
         {state.status === 'idle' ? (
           <>
             <ScrollView
+              showsVerticalScrollIndicator={false}
               contentContainerClassName="gap-3 px-5 pb-8 pt-2"
               keyboardShouldPersistTaps="handled"
             >
@@ -376,7 +377,10 @@ export default function AiAddScreen() {
           </>
         ) : state.status === 'loading' ? (
           suggest ? (
-            <ScrollView contentContainerClassName="gap-2 px-5 pb-8 pt-1">
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerClassName="gap-2 px-5 pb-8 pt-1"
+            >
               {askBubbles}
               <SuggestSteps progress={state.progress} asked={asks.length > 0} />
               {(state.progress?.done ?? []).map((draft) => (
@@ -423,6 +427,7 @@ export default function AiAddScreen() {
         ) : (
           <>
             <ScrollView
+              showsVerticalScrollIndicator={false}
               contentContainerClassName="gap-2 px-5 pb-4 pt-1"
               keyboardShouldPersistTaps="handled"
             >

@@ -140,7 +140,10 @@ function SheetBody({
           <Text weight="700" size={18} className="px-5 pb-2">
             뽑기 조건
           </Text>
-          <ScrollView contentContainerClassName="gap-6 px-5 pb-4 pt-2">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerClassName="gap-6 px-5 pb-4 pt-2"
+          >
             <View className="gap-3">
               <Text weight="600" size={14} className="text-muted-foreground">
                 실내 · 실외

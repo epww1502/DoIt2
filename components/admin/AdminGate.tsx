@@ -344,6 +344,7 @@ export function AdminGate({
       ) : (
         <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
           <ScrollView
+            showsVerticalScrollIndicator={false}
             contentContainerClassName="px-5 pb-8 pt-4"
             keyboardShouldPersistTaps="handled"
           >

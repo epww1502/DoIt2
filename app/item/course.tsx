@@ -82,6 +82,7 @@ export default function CourseScreen() {
           style={{ paddingBottom: insets.bottom + 12 }}
         >
           <ScrollView
+            showsVerticalScrollIndicator={false}
             style={{ maxHeight: LIST_HEIGHT - 40 }}
             contentContainerClassName="gap-1"
           >

@@ -58,7 +58,10 @@ function InquiryList({ onRetry }: { onRetry: () => void }) {
           description="도움말의 문의하기로 누가 보내면 여기에 모여요."
         />
       ) : (
-        <ScrollView contentContainerClassName="gap-3 px-5 pb-10 pt-2">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="gap-3 px-5 pb-10 pt-2"
+        >
           <Text size={12} className="text-muted-foreground">
             {`${state.data.length}건 · 연락처를 누르면 복사돼요`}
           </Text>

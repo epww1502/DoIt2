@@ -134,7 +134,10 @@ function AdminHome({ controls }: { controls: AdminControls }) {
         // 열어 둔 15분이 지났으면 서버가 거절한다. 다시 확인해서 PIN을 묻는다
         <ErrorState title="불러오지 못했어요" onRetry={controls.recheck} />
       ) : (
-        <ScrollView contentContainerClassName="gap-5 px-5 pb-10 pt-2">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="gap-5 px-5 pb-10 pt-2"
+        >
           <View className="flex-row flex-wrap gap-2">
             <Stat
               label="사용자"
