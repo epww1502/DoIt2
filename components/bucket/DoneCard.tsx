@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Text } from '@/components/atoms';
-import { TodoPills } from '@/components/bucket/TodoPills';
+import { FoldedTodos } from '@/components/bucket/FoldedTodos';
 import {
   itemTodos,
   recordPhotos,
@@ -68,10 +68,11 @@ export function DoneCard({
             “{done.review}”
           </Text>
         ) : null}
-        {/* 그날 체크한 할 것 */}
-        <TodoPills
+        {/* 그날 체크한 할 것 (접어 두고, 누르면 펼친다) */}
+        <FoldedTodos
           todos={itemTodos(item).filter((t) => t.done)}
-          className="mt-1"
+          disabled={selection.selecting}
+          onLongPress={selection.onLongPress}
         />
       </View>
     </Selectable>

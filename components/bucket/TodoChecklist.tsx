@@ -1,5 +1,13 @@
 import { router } from 'expo-router';
-import { Check, MapPin, Plus, Route, UserPlus } from 'lucide-react-native';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  MapPin,
+  Plus,
+  Route,
+  UserPlus,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
@@ -32,6 +40,7 @@ type TodoChecklistProps = {
 
 /**
  * 상세 화면의 '할 것' 카드: 눌러서 하나씩 체크하고, 아래 '+ 할 것 추가'로 바로 더 적는다.
+ * 기록을 남긴 항목이면 한 줄로 접어 두고, 누르면 펼친다.
  * 할 것이 없으면 '+ 할 것 추가' 줄만 보인다. 위치를 붙인 할 것은 오른쪽 장소 이름을 누르면 지도 앱으로 연다.
  */
 export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
@@ -46,6 +55,9 @@ export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
   const assignTodo = useBucketStore((s) => s.assignTodo);
   const people = useSpacePeople(spaceId);
   const [assigning, setAssigning] = useState<string | null>(null);
+  const foldable = !!item.done;
+  const [unfolded, setUnfolded] = useState(false);
+  const open = !foldable || unfolded;
 
   const toggle = (id: string) => {
     const next = todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
@@ -80,41 +92,66 @@ export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
     setDraft('');
   };
 
+  // 위치를 정한 할 것이 둘 이상이면 순서대로 이은 코스 지도
+  const course =
+    todos.filter((t) => t.place).length >= 2 ? (
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={6}
+        onPress={() =>
+          router.push({ pathname: '/item/course', params: { id: item.id } })
+        }
+        className="flex-row items-center gap-1 self-start rounded-full px-2.5 py-1 bg-accent active:opacity-60"
+      >
+        <Icon as={Route} size={13} className="text-primary" />
+        <Text weight="600" size={12} className="text-primary">
+          코스 보기
+        </Text>
+      </Pressable>
+    ) : null;
+
   return (
     <View className="gap-1 rounded-2xl border border-border bg-card p-4">
-      <View className="mb-1 flex-row items-center justify-between">
+      <Pressable
+        accessible={foldable}
+        accessibilityRole={foldable ? 'button' : undefined}
+        accessibilityState={foldable ? { expanded: open } : undefined}
+        accessibilityLabel={
+          foldable
+            ? `할 것 ${todos.length}개, ${open ? '접기' : '펼치기'}`
+            : undefined
+        }
+        disabled={!foldable}
+        hitSlop={12}
+        onPress={() => setUnfolded(!unfolded)}
+        className={cn(
+          'flex-row items-center justify-between',
+          open && 'mb-1',
+          foldable && 'active:opacity-60'
+        )}
+      >
         <Text weight="600" size={13} className="text-muted-foreground">
           할 것
         </Text>
         <View className="flex-row items-center gap-3">
-          {/* 위치를 정한 할 것이 둘 이상이면 순서대로 이은 코스 지도 */}
-          {todos.filter((t) => t.place).length >= 2 ? (
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={6}
-              onPress={() =>
-                router.push({
-                  pathname: '/item/course',
-                  params: { id: item.id },
-                })
-              }
-              className="flex-row items-center gap-1 rounded-full px-2.5 py-1 bg-accent active:opacity-60"
-            >
-              <Icon as={Route} size={13} className="text-primary" />
-              <Text weight="600" size={12} className="text-primary">
-                코스 보기
-              </Text>
-            </Pressable>
-          ) : null}
+          {foldable ? null : course}
           {todos.length > 0 ? (
             <Text weight="700" size={13} className="text-primary">
               {doneCount}/{todos.length}
             </Text>
           ) : null}
+          {foldable ? (
+            <Icon
+              as={open ? ChevronUp : ChevronDown}
+              size={18}
+              className="text-muted-foreground"
+            />
+          ) : null}
         </View>
-      </View>
+      </Pressable>
 
-      {todos.map((todo) => (
+      {foldable && open ? course : null}
+      {(open ? todos : []).map((todo) => (
         <Pressable
           key={todo.id}
           accessibilityRole="checkbox"
@@ -175,7 +212,7 @@ export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
         </Pressable>
       ))}
 
-      {adding ? (
+      {!open ? null : adding ? (
         <View className="flex-row items-center gap-3 py-1.5">
           <View className="h-5 w-5 rounded-md border-[1.5px] border-dashed border-primary/50" />
           <TextInput
