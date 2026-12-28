@@ -135,7 +135,10 @@ export default function ShareCardScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="공유 카드" />
-      <ScrollView contentContainerClassName="items-center gap-4 px-5 pb-8 pt-4">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="items-center gap-4 px-5 pb-8 pt-4"
+      >
         {/* 이 View가 그대로 이미지가 된다 */}
         <View
           ref={cardRef}

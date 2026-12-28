@@ -90,6 +90,7 @@ export default function JoinSpaceScreen() {
       <NavBar title="초대 코드로 들어가기" onBack={leave} />
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
+          showsVerticalScrollIndicator={false}
           contentContainerClassName="gap-4 px-5 pb-8 pt-6"
           keyboardShouldPersistTaps="handled"
         >

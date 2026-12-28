@@ -169,7 +169,10 @@ export default function ShareWebScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="웹 링크로 공유" />
-      <ScrollView contentContainerClassName="gap-6 pb-8 pt-2">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-6 pb-8 pt-2"
+      >
         <View className="mx-5 gap-2 rounded-2xl p-4 bg-accent">
           <Text weight="700" size={15}>
             {`${year}년 돌아보기를 웹 페이지로 만들어요`}

@@ -231,6 +231,7 @@ export default function BucketDetailScreen() {
       />
 
       <ScrollView
+        showsVerticalScrollIndicator={false}
         ref={scrollRef}
         scrollEnabled={!scrollLocked}
         refreshControl={refreshControl}

@@ -121,6 +121,7 @@ export default function RestoreAccountScreen() {
       />
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
+          showsVerticalScrollIndicator={false}
           contentContainerClassName="gap-4 px-5 pb-8 pt-6"
           keyboardShouldPersistTaps="handled"
         >

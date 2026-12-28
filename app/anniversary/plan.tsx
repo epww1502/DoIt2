@@ -249,6 +249,7 @@ export default function PlanAnniversaryScreen() {
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="이날 뭐 할까요?" />
       <FlatList
+        showsVerticalScrollIndicator={false}
         data={todo}
         keyExtractor={(it) => it.id}
         contentContainerClassName="grow gap-3 px-5 pt-2"

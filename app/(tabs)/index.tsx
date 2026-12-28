@@ -735,6 +735,7 @@ function SpaceList() {
         // 작은 화면에서도 맨 아래 버튼이 떠 있는 탭바에 가리지 않게 스크롤되게 하고 탭바만큼 띄운다
         <>
           <ScrollView
+            showsVerticalScrollIndicator={false}
             {...tabBarScroll}
             contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace }}
           >
@@ -956,6 +957,7 @@ function SpaceList() {
             </View>
           ) : bucketView === 'category' ? (
             <SectionList
+              showsVerticalScrollIndicator={false}
               {...tabBarScroll}
               refreshControl={refreshControl}
               sections={sections}
@@ -997,6 +999,7 @@ function SpaceList() {
             />
           ) : (
             <FlatList
+              showsVerticalScrollIndicator={false}
               {...tabBarScroll}
               refreshControl={refreshControl}
               data={listItems}

@@ -107,7 +107,10 @@ export function SpaceMemberList({
     );
   }
   return (
-    <ScrollView contentContainerClassName="gap-3 px-5 pb-2">
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerClassName="gap-3 px-5 pb-2"
+    >
       {members.map((m) => (
         <View key={m.user_id} className="flex-row items-center gap-3">
           <PersonAvatar

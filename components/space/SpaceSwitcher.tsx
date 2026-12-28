@@ -178,7 +178,10 @@ function SpaceSheet({
                 공간은 같이 쓰는 사람들과의 버킷리스트예요. 연인, 친구, 가족마다
                 따로 만들 수 있어요.
               </Text>
-              <ScrollView contentContainerClassName="gap-1 px-3">
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerClassName="gap-1 px-3"
+              >
                 {spaces.length > 0 ? (
                   <SpaceRow
                     icon={Layers}

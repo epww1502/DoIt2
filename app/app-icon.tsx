@@ -125,7 +125,10 @@ export default function AppIconScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="앱 아이콘" />
-      <ScrollView contentContainerClassName="gap-7 px-5 pb-8 pt-2">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-7 px-5 pb-8 pt-2"
+      >
         <View className="items-center gap-3 py-2">
           <Image
             source={ICON_PREVIEWS[name ?? 'default']}

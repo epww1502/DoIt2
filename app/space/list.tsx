@@ -79,6 +79,7 @@ export default function SpaceListScreen() {
         />
       ) : (
         <ScrollView
+          showsVerticalScrollIndicator={false}
           contentContainerClassName={cn(
             'gap-2 px-5 pt-2',
             selection.selecting ? 'pb-28' : 'pb-8'

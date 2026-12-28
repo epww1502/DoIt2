@@ -120,6 +120,7 @@ export default function RedoScreen() {
             {`고른 것들이 버킷리스트에 새로 담겨요. ${together ? '함께한 ' : ''}기록은 그대로 남아요.`}
           </Text>
           <FlatList
+            showsVerticalScrollIndicator={false}
             data={done}
             keyExtractor={(it) => it.id}
             extraData={selected}

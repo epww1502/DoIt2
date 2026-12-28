@@ -246,6 +246,7 @@ export default function SearchPlaceScreen() {
         )
       ) : (
         <FlatList
+          showsVerticalScrollIndicator={false}
           data={results}
           keyExtractor={(item) =>
             item.kakaoId ?? `${item.latitude},${item.longitude}`

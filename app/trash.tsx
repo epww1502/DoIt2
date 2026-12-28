@@ -151,6 +151,7 @@ export default function TrashScreen() {
         )
       ) : (
         <FlatList
+          showsVerticalScrollIndicator={false}
           data={entries}
           keyExtractor={(e) => e.id}
           refreshControl={

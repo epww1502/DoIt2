@@ -80,7 +80,11 @@ function AssignPanel({
                 : '여러 명 고를 수 있어요'}
             </Text>
           </View>
-          <ScrollView className="shrink" contentContainerClassName="gap-1.5">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            className="shrink"
+            contentContainerClassName="gap-1.5"
+          >
             {people.map((p) => {
               const on = picked.includes(p.id);
               const count = assignedCount(todos, p.id);

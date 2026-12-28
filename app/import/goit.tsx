@@ -126,6 +126,7 @@ export default function GoitImportScreen() {
       <NavBar title="고잇투 일정 가져오기" onBack={leave} />
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
+          showsVerticalScrollIndicator={false}
           contentContainerClassName="gap-4 px-5 pb-8 pt-6"
           keyboardShouldPersistTaps="handled"
         >
@@ -342,7 +343,10 @@ function SaveTrip({
           </Pressable>
         }
       />
-      <ScrollView contentContainerClassName="gap-6 px-5 pb-8 pt-2">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-6 px-5 pb-8 pt-2"
+      >
         <View className="gap-1 rounded-3xl p-5 bg-accent">
           <Text weight="700" size={18}>
             {trip.title}

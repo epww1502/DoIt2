@@ -42,7 +42,10 @@ export function ReactionPickerSheet({
             <Text weight="700" size={17} className="px-2 pb-2">
               반응 고르기
             </Text>
-            <ScrollView contentContainerClassName="flex-row flex-wrap pb-2">
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerClassName="flex-row flex-wrap pb-2"
+            >
               {REACTION_EMOJIS.map((emoji) => {
                 const mine = isMine(emoji);
                 return (

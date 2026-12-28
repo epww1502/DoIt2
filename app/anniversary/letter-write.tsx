@@ -297,7 +297,10 @@ function LetterForm({ anniversary, spaceId, me, before, target }: Start) {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar title="편지지 고르기" />
-        <ScrollView contentContainerClassName="gap-7 px-5 pb-8 pt-2">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="gap-7 px-5 pb-8 pt-2"
+        >
           {/* 봉투가 편지지 모서리에 걸쳐 있게 아래를 조금 비운다 */}
           <View className="pb-4">
             <View className="h-64 overflow-hidden rounded-3xl border border-border px-5 pt-5">
@@ -340,6 +343,7 @@ function LetterForm({ anniversary, spaceId, me, before, target }: Start) {
       <NavBar title={before ? '편지 고치기' : '편지 쓰기'} />
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
+          showsVerticalScrollIndicator={false}
           ref={scrollRef}
           onScroll={onScroll}
           scrollEventThrottle={16}

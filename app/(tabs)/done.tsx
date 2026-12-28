@@ -435,6 +435,7 @@ export default function DoneScreen() {
           {/* 달력은 한 달씩만 보여서, 찾을 때는 목록으로 보여준다 */}
           {doneView === 'calendar' && !searching ? (
             <ScrollView
+              showsVerticalScrollIndicator={false}
               {...tabBarScroll}
               refreshControl={refreshControl}
               contentContainerClassName="px-5"
@@ -455,6 +456,7 @@ export default function DoneScreen() {
             </ScrollView>
           ) : (
             <FlatList
+              showsVerticalScrollIndicator={false}
               {...tabBarScroll}
               refreshControl={refreshControl}
               data={shown}

@@ -88,7 +88,10 @@ export default function MemberProfileScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="프로필" />
-      <ScrollView contentContainerClassName="gap-4 px-5 pb-10 pt-2">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-4 px-5 pb-10 pt-2"
+      >
         {/* 사진·이름 */}
         <View className="items-center gap-2 rounded-3xl px-5 py-6 bg-accent">
           <PersonAvatar

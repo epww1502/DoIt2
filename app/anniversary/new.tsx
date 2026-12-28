@@ -20,7 +20,10 @@ export default function NewAnniversaryScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="기념일 추가" />
-      <ScrollView contentContainerClassName="gap-3 px-5 pb-8 pt-2">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-3 px-5 pb-8 pt-2"
+      >
         <Text variant="muted" size={15}>
           어떤 날인가요?
         </Text>

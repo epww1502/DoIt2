@@ -138,7 +138,10 @@ export default function DoneStatsScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title="추억 모아보기" />
-      <ScrollView contentContainerClassName="gap-4 px-5 pb-10 pt-2">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerClassName="gap-4 px-5 pb-10 pt-2"
+      >
         {/* 한 줄 요약 */}
         <View className="gap-1 rounded-3xl p-5 bg-accent">
           <Text variant="muted" size={13}>

@@ -46,7 +46,10 @@ export default function ImportScreen() {
           description="내가 공간장인 다른 공간에서만 가져올 수 있어요."
         />
       ) : (
-        <ScrollView contentContainerClassName="gap-2 px-5 pb-8 pt-2">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="gap-2 px-5 pb-8 pt-2"
+        >
           <Text variant="muted" size={13} className="pb-2">
             내가 공간장인 공간에서만 가져올 수 있어요. 원래 공간의 항목은 그대로
             남고, 지금 공간에 복사돼요.
@@ -220,6 +223,7 @@ function PickItems({
       ) : (
         <>
           <FlatList
+            showsVerticalScrollIndicator={false}
             data={items}
             keyExtractor={(it) => it.id}
             extraData={selected}

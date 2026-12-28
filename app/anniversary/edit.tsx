@@ -291,6 +291,7 @@ function AnniversaryForm({
       <NavBar title={editing ? `${meta.label} 수정` : meta.label} />
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
+          showsVerticalScrollIndicator={false}
           ref={scrollRef}
           onScroll={onScroll}
           scrollEventThrottle={16}

@@ -277,7 +277,10 @@ export default function WelcomeScreen() {
       <StepDots steps={steps} current={step === 'try' ? 'pick' : step} />
 
       {step === 'who' ? (
-        <ScrollView contentContainerClassName="gap-6 px-5 pb-10 pt-8">
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="gap-6 px-5 pb-10 pt-8"
+        >
           <Heading
             title="누구와 같이 쓸까요?"
             detail={
@@ -345,6 +348,7 @@ export default function WelcomeScreen() {
       {step === 'joined' ? (
         <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
           <ScrollView
+            showsVerticalScrollIndicator={false}
             contentContainerClassName="items-center gap-5 px-5 pb-8 pt-12"
             keyboardShouldPersistTaps="handled"
           >
@@ -384,7 +388,10 @@ export default function WelcomeScreen() {
 
       {step === 'pick' && (who || joinedMode) ? (
         <View className="flex-1">
-          <ScrollView contentContainerClassName="gap-6 px-5 pb-8 pt-8">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerClassName="gap-6 px-5 pb-8 pt-8"
+          >
             <Heading
               title="해보고 싶은 걸 골라보세요"
               detail="누르면 버킷리스트에 담겨요. 직접 하나 만들어 봐도 좋아요."
@@ -460,6 +467,7 @@ export default function WelcomeScreen() {
       {step === 'invite' ? (
         <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
           <ScrollView
+            showsVerticalScrollIndicator={false}
             contentContainerClassName="items-center gap-5 px-5 pb-8 pt-12"
             keyboardShouldPersistTaps="handled"
           >

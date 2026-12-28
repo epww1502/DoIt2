@@ -376,6 +376,7 @@ export default function RecordFormScreen() {
       {/* 키보드 높이만큼 아래를 비워서 입력칸과 버튼을 키보드 위로 올린다 */}
       <View className="flex-1" style={{ paddingBottom: keyboardHeight }}>
         <ScrollView
+          showsVerticalScrollIndicator={false}
           ref={scrollRef}
           onScroll={onScroll}
           scrollEventThrottle={16}

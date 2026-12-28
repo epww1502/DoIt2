@@ -114,7 +114,10 @@ function SheetBody({ items, value, onApply, onClose }: DoneFilterSheetProps) {
           <Text weight="700" size={18} className="px-5 pb-2">
             필터
           </Text>
-          <ScrollView contentContainerClassName="gap-6 px-5 pb-4 pt-2">
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerClassName="gap-6 px-5 pb-4 pt-2"
+          >
             <FilterSection title="언제">
               <View className="flex-row flex-wrap gap-2">
                 <Chip
