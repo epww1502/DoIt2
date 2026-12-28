@@ -101,7 +101,7 @@ export function DoneRow({
     >
       <View className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-accent">
         {photo ? (
-          <PhotoImage photo={photo} style={{ width: 56, height: 56 }} />
+          <PhotoImage photo={photo} style={{ width: 56, height: 56 }} small />
         ) : (
           <CategoryIcon category={item.category} size={24} />
         )}

@@ -217,6 +217,7 @@ export default function CelebrateScreen() {
                     <View className="flex-1 overflow-hidden bg-muted">
                       <PhotoImage
                         photo={p}
+                        small
                         style={{
                           width: '100%',
                           height: '100%',

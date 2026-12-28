@@ -1,6 +1,6 @@
 import { Image, type ImageStyle } from 'expo-image';
 import { ImageOff } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { Icon, Text } from '@/components/atoms';
+import { shownLocalUri } from '@/lib/bucket/localPhoto';
 import {
   recordPhotos,
   type DoneRecord,
@@ -43,9 +44,18 @@ export function usePhotoState(
   );
   const [failedPath, setFailedPath] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // 다시 시도한 사진은 폰 파일이 깨졌을 수 있어서 서버 사진으로 받는다
+  const [skipped, setSkipped] = useState<string | null>(null);
+  const localUri = useMemo(
+    () =>
+      photoPath && skipped === photoPath
+        ? null
+        : shownLocalUri(photoUri, photoPath),
+    [photoUri, photoPath, skipped]
+  );
 
   useEffect(() => {
-    if (photoUri || !photoPath) return;
+    if (localUri || !photoPath) return;
     let cancelled = false;
     loadPhotoUrl(photoPath)
       .then((url) => {
@@ -60,16 +70,17 @@ export function usePhotoState(
     return () => {
       cancelled = true;
     };
-  }, [photoUri, photoPath, attempt]);
+  }, [localUri, photoPath, attempt]);
 
   const retry = () => {
     // 폰에 저장해 둔 파일이 그사이 지워졌을 수 있어서 서버에서 새로 받는다
     forgetPhotoUrl(photoPath);
+    setSkipped(photoPath ?? null);
     setFailedPath(null);
     setAttempt((n) => n + 1);
   };
 
-  if (photoUri) return { uri: photoUri, failed: false, retry };
+  if (localUri) return { uri: localUri, failed: false, retry };
   return {
     uri: remote && remote.path === photoPath ? remote.url : null,
     failed: Boolean(photoPath) && failedPath === photoPath,
@@ -214,9 +225,12 @@ function ZoomTap({
 export function PhotoImage({
   photo,
   style,
+  small = false,
 }: {
   photo: RecordPhoto;
   style?: StyleProp<ImageStyle>;
+  /** 작은 사진 칸. 못 불러왔을 때 글 없이 그림만 보여준다 (글이 잘려서) */
+  small?: boolean;
 }) {
   const { uri, failed, retry } = usePhotoState(photo.uri, photo.path);
   // 링크는 받았는데 사진 파일을 못 내려받은 경우
@@ -235,9 +249,11 @@ export function PhotoImage({
         style={[{ width: '100%', aspectRatio: 4 / 3 }, style as object]}
       >
         <Icon as={ImageOff} size={24} className="text-muted-foreground" />
-        <Text size={12} className="text-muted-foreground">
-          사진을 불러오지 못했어요 · 눌러서 다시 시도
-        </Text>
+        {small ? null : (
+          <Text size={12} className="text-muted-foreground">
+            사진을 불러오지 못했어요 · 눌러서 다시 시도
+          </Text>
+        )}
       </Pressable>
     );
   }

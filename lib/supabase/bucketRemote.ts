@@ -2,6 +2,7 @@
  * 버킷리스트 항목·사진을 Supabase와 주고받는 함수들.
  * 화면이나 스토어는 이 파일을 통해서만 서버에 접근한다.
  */
+import { localPhotoUri } from '@/lib/bucket/localPhoto';
 import { randomUUID } from '@/lib/uuid';
 import { File } from 'expo-file-system';
 
@@ -375,7 +376,7 @@ export async function deleteItems(ids: string[]) {
 
 /** 휴대폰 사진을 서버에 올리고 저장소 경로를 돌려준다. folder는 공간 id (편지는 letters/{내 id}) */
 export async function uploadPhoto(localUri: string, folder: string) {
-  const file = new File(localUri);
+  const file = new File(localPhotoUri(localUri));
   const ext = (file.extension || '.jpg').replace('.', '').toLowerCase();
   const contentType =
     ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';

@@ -12,6 +12,7 @@ import {
   memoryTitle,
   type MemoryPayload,
 } from '@/lib/bucket/memoryShare';
+import { shownLocalUri } from '@/lib/bucket/localPhoto';
 import type { RecordPhoto } from '@/lib/bucket/types';
 import { loadPhotoUrl } from '@/lib/photoCache';
 
@@ -34,7 +35,8 @@ export type MemoryShare = {
 
 /** 사진을 이 폰의 파일로 (상대가 올린 사진은 내려받는다) */
 async function localPhotoFile(photo: RecordPhoto, index: number) {
-  if (photo.uri) return photo.uri;
+  const local = shownLocalUri(photo.uri, photo.path);
+  if (local) return local;
   if (!photo.path) throw new Error('no photo');
   const url = await loadPhotoUrl(photo.path);
   if (url.startsWith('file:')) return url;
