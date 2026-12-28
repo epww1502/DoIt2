@@ -33,6 +33,7 @@ import { SeasonNotice } from '@/components/sync/SeasonNotice';
 import { AnniversaryCelebration } from '@/components/sync/AnniversaryCelebration';
 import { StoreUpdateNotice } from '@/components/sync/StoreUpdateNotice';
 import { PolicyNotice } from '@/components/sync/PolicyNotice';
+import { WelcomeBackNotice } from '@/components/sync/WelcomeBackNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
 import { hexToRgbTriple } from '@/constants/palettes';
 import { NAV_THEME } from '@/constants/theme';
@@ -252,6 +253,8 @@ function RootLayoutInner() {
         <UpdateReadyBanner />
         {/* 스토어에 새 버전이 나왔으면 홈 아래에 띠로 권한다 (막지는 않는다) */}
         <StoreUpdateNotice />
+        {/* 오랜만에 돌아왔으면 버킷리스트가 그대로 있다고 한 번 */}
+        <WelcomeBackNotice />
         {/* '하고 싶어요'를 누른 뒤 날짜를 정해 볼지 묻는 토스트와 날 고르는 창 */}
         <WantAskHost />
         {/* 매년 하기를 해냈을 때: 다음 해 기념일에도 넣을지 */}

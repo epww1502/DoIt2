@@ -144,6 +144,12 @@ export const FAQ_GROUPS: FaqGroup[] = [
         ],
       },
       {
+        id: 'unused_account',
+        question: '오래 안 쓰면 기록이 지워지나요?',
+        answer:
+          '6개월 동안 앱을 한 번도 열지 않으면 계정을 지워요. 지우기 30일 전에 알림을 보내고, 그 전에 한 번만 열면 그대로 남아요. 알림을 꺼 두면 받을 수 없어요. 다른 사람과 함께 쓰는 공간이 있으면 지우지 않아요.',
+      },
+      {
         id: 'delete_account',
         question: '계정과 기록을 지우고 싶어요',
         answer:

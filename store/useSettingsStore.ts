@@ -84,6 +84,9 @@ type SettingsState = {
   /** 마지막으로 본 개인정보처리방침 공지의 시행일 (YYYY-MM-DD). 본 적 없으면 null */
   policyNoticeSeen: string | null;
   setPolicyNoticeSeen: (value: string) => void;
+  /** 마지막으로 앱을 연 때와 그때의 계정 (오랜만에 돌아왔는지 본다) */
+  lastOpened: { at: string; userId: string } | null;
+  setLastOpened: (value: { at: string; userId: string }) => void;
   /** 처음 켰을 때의 시작 화면(app/welcome.tsx)을 봤는지. 전부터 쓰던 사람은 WelcomeGate가 켜 준다 */
   welcomed: boolean;
   setWelcomed: (value: boolean) => void;
@@ -168,6 +171,8 @@ export const useSettingsStore = create<SettingsState>()(
       setAiConsent: (aiConsent) => set({ aiConsent }),
       policyNoticeSeen: null,
       setPolicyNoticeSeen: (policyNoticeSeen) => set({ policyNoticeSeen }),
+      lastOpened: null,
+      setLastOpened: (lastOpened) => set({ lastOpened }),
       welcomed: false,
       setWelcomed: (welcomed) => set({ welcomed }),
       spaceTipPending: false,
@@ -244,6 +249,7 @@ export const useSettingsStore = create<SettingsState>()(
         backupNudgeDismissed: state.backupNudgeDismissed,
         aiConsent: state.aiConsent,
         policyNoticeSeen: state.policyNoticeSeen,
+        lastOpened: state.lastOpened,
         // 한 번 보거나 닫은 것은 앱을 다시 켜도 그대로여야 한다
         welcomed: state.welcomed,
         inviteCardHidden: state.inviteCardHidden,
