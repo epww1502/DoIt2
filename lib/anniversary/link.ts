@@ -4,10 +4,15 @@
  */
 import dayjs from 'dayjs';
 
-import type { AnniversaryLink, BucketItem, GoalInfo } from '@/lib/bucket/types';
+import type {
+  AnniversaryLink,
+  BucketItem,
+  GoalInfo,
+  RepeatInfo,
+} from '@/lib/bucket/types';
 import { DATE_FORMAT } from '@/lib/date';
 
-import { upcomingDates } from './dates';
+import { rulesOn, upcomingDates, type Occurrence } from './dates';
 import type { Anniversary } from './types';
 
 /** 옮길 날을 찾을 때 내다볼 날 수의 한도 (매주 모임도 몇 년은 본다) */
@@ -41,10 +46,46 @@ export function removableWith(items: BucketItem[], anniversaryId: string) {
   return openLinked(items, anniversaryId).filter((it) => it.anniversary?.added);
 }
 
+/** 목록에 다시 올라오는 때: 그날의 30일 전 */
+const COME_BACK_DAYS = 30;
+
+/** 다음 해 그날의 30일 전 (그때까지는 목록에서 쉰다) */
+export function restUntilFor(date: string) {
+  return dayjs(date).subtract(COME_BACK_DAYS, 'day').format(DATE_FORMAT);
+}
+
+/**
+ * '매년 하기'를 해냈을 때: 이 연결이 매년 오는 날(생일, 1주년)이면 그다음 번. 아니면 null.
+ * 음력 생일은 해마다 날짜가 달라서 1년을 더하지 않고 반복에서 찾는다.
+ */
+export function nextYearOf(
+  anniversary: Pick<Anniversary, 'kind' | 'title' | 'date' | 'rules'>,
+  linkDate: string,
+  today: string
+): Occurrence | null {
+  const yearly = rulesOn(anniversary, linkDate).find(
+    ({ rule }) => rule.type === 'year' || rule.type === 'lunar'
+  );
+  if (!yearly) return null;
+  // 미리 해냈어도 이번 그날이 아니라 다음 해로
+  const after = linkDate > today ? linkDate : today;
+  const from = dayjs(after).add(1, 'day').format(DATE_FORMAT);
+  const next = upcomingDates(
+    { ...anniversary, rules: [yearly.rule] },
+    from,
+    1
+  )[0];
+  if (!next) return null;
+  // 같은 날 다른 이름도 있으면 같이 ('1000일 · 3주년')
+  return upcomingDates(anniversary, next.date, 1)[0] ?? next;
+}
+
 export type LinkMove = {
   id: string;
   anniversary: AnniversaryLink;
   goal: GoalInfo | null;
+  /** 쉬는 중이면 다시 올라올 날도 같이 옮긴다 */
+  repeat?: RepeatInfo;
 };
 
 /** '1000일 · 3주년'처럼 겹친 날은 하나라도 같으면 같은 날로 본다 */
@@ -103,6 +144,11 @@ export function followAnniversary(
                   : {}),
               }
             : goal,
+        ...(item.repeat?.restUntil && goal?.date === link.date
+          ? {
+              repeat: { ...item.repeat, restUntil: restUntilFor(next.date) },
+            }
+          : {}),
       },
     ];
   });

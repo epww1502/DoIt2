@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Mail } from 'lucide-react-native';
+import { ChevronRight, Mail } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -20,12 +20,17 @@ import { SHARE_COLOR } from '@/components/anniversary/ShareCards';
 import { PhotoImage } from '@/components/bucket/DonePhoto';
 import { Motion, useCountUp } from '@/components/bucket/report/Motion';
 import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
-import { enterSpaceOf } from '@/hooks/useAllSpaces';
+import { CategoryIcon } from '@/components/bucket/CategoryIcon';
+import { categoryTint } from '@/constants/categoryTint';
+import { enterSpaceOf, openPlaced } from '@/hooks/useAllSpaces';
 import { useLetters } from '@/hooks/useLetters';
 import { celebrationText } from '@/lib/anniversary/celebrate';
+import { isPlannedFor } from '@/lib/anniversary/link';
 import { isOpen } from '@/lib/anniversary/letter';
 import { sharePhotos } from '@/lib/anniversary/shareCard';
+import { getCategory, KIND_META, type BucketItem } from '@/lib/bucket/types';
 import { todayKey } from '@/lib/date';
+import type { Anniversary } from '@/lib/anniversary/types';
 import { trackStep } from '@/lib/steps';
 import {
   anniversaryKey,
@@ -59,6 +64,14 @@ const CONFETTI = [
 ];
 const FALL_MS = 2600;
 
+/** 오늘 하기로 한 것을 이만큼만 펼친다 (나머지는 '외 N개') */
+const MAX_PLANNED = 2;
+const PHOTO_HEIGHT = 210;
+/** 이보다 낮게 줄여야 하면 사진을 아예 뺀다 */
+const MIN_PHOTO_HEIGHT = 90;
+const NO_ITEMS: BucketItem[] = [];
+const NO_ANNIVERSARIES: Anniversary[] = [];
+
 /** 그날 처음 앱을 열었을 때 한 번 뜨는 축하 화면 (AnniversaryCelebration이 연다) */
 export default function CelebrateScreen() {
   const params = useLocalSearchParams<{ id?: string; space?: string }>();
@@ -77,7 +90,18 @@ export default function CelebrateScreen() {
   const today = todayKey();
   const [openedAt] = useState(() => Date.now());
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+
+  // 오늘 이 기념일에 하기로 한 것
+  const siblings = useAnniversaryStore(
+    (s) => s.bySpace[anniversaryKey(spaceId)] ?? NO_ANNIVERSARIES
+  );
+  const planned = useMemo(() => {
+    const alive = new Set(siblings.map((a) => a.id));
+    return (items ?? NO_ITEMS).filter((it) =>
+      isPlannedFor(it, params.id ?? '', today, alive)
+    );
+  }, [items, siblings, params.id, today]);
 
   const text = useMemo(
     () =>
@@ -118,6 +142,18 @@ export default function CelebrateScreen() {
 
   const color = SHARE_COLOR[anniversary.kind];
   const { icon } = ANNIVERSARY_STYLE[anniversary.kind];
+  const rows = planned.slice(0, MAX_PLANNED);
+  const more = planned.length - rows.length;
+  // 하기로 한 것까지 보이면 자리가 모자라서, 작은 폰에서는 사진부터 줄인다
+  const needed =
+    insets.top +
+    insets.bottom +
+    (arrived ? 204 : 136) +
+    (planned.length > 0 ? 200 + rows.length * 56 + (more > 0 ? 36 : 0) : 200);
+  const photoHeight = Math.min(PHOTO_HEIGHT, height - needed);
+  const showPhotos = photoHeight >= MIN_PHOTO_HEIGHT;
+  const scale = photoHeight / PHOTO_HEIGHT;
+  const quiet = !!arrived || planned.length > 0;
   const go = (pathname: '/anniversary/plan' | '/anniversary/share') => {
     // 고르는 화면·자랑 카드는 그 공간의 목록을 쓴다
     enterSpaceOf(spaceId);
@@ -137,8 +173,8 @@ export default function CelebrateScreen() {
       <SafeAreaView edges={['top']} className="flex-1">
         {/* 사진과 글은 버튼 위 남은 자리의 가운데에 */}
         <View className="flex-1 justify-center pb-6">
-          <View style={{ height: 210 }}>
-            {photos.length ? (
+          <View style={{ height: showPhotos ? photoHeight : 0 }}>
+            {!showPhotos ? null : photos.length ? (
               photos.map((p, i) => {
                 const at = PHOTOS[i];
                 return (
@@ -151,9 +187,9 @@ export default function CelebrateScreen() {
                     style={{
                       position: 'absolute',
                       left: at.x * width,
-                      top: at.top,
-                      width: at.size,
-                      height: at.size + 14,
+                      top: at.top * scale,
+                      width: at.size * scale,
+                      height: at.size * scale + 14,
                       backgroundColor: '#FFFFFF',
                       padding: 5,
                       paddingBottom: 19,
@@ -184,15 +220,20 @@ export default function CelebrateScreen() {
                   active
                   delay={200}
                   style={{
-                    width: 120,
-                    height: 120,
+                    width: 120 * scale,
+                    height: 120 * scale,
                     borderRadius: 60,
                     backgroundColor: 'rgba(255,255,255,0.18)',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Icon as={icon} size={56} color="#FFFFFF" strokeWidth={2} />
+                  <Icon
+                    as={icon}
+                    size={56 * scale}
+                    color="#FFFFFF"
+                    strokeWidth={2}
+                  />
                 </Motion>
               </View>
             )}
@@ -233,10 +274,39 @@ export default function CelebrateScreen() {
                 {text.line}
               </T>
             </Motion>
-            <Motion kind="rise" active delay={1400}>
-              <Note note={text.note} />
-            </Motion>
+            {planned.length === 0 ? (
+              <Motion kind="rise" active delay={1400}>
+                <Note note={text.note} />
+              </Motion>
+            ) : null}
           </View>
+          {planned.length > 0 ? (
+            <Motion
+              kind="rise"
+              active
+              delay={1400}
+              style={{ paddingHorizontal: 24, paddingTop: 20 }}
+            >
+              <PlannedCard
+                rows={rows}
+                total={planned.length}
+                ink={color.ink}
+                onOpen={(item) => {
+                  trackStep('anniversary_celebrate', 'item');
+                  openPlaced({ spaceId, item });
+                }}
+                onMore={() =>
+                  router.push({
+                    pathname: '/anniversary/edit',
+                    params: {
+                      id: anniversary.id,
+                      space: spaceId ?? LOCAL_KEY,
+                    },
+                  })
+                }
+              />
+            </Motion>
+          ) : null}
         </View>
 
         <View
@@ -269,17 +339,17 @@ export default function CelebrateScreen() {
               go('/anniversary/plan');
             }}
             className="h-14 items-center justify-center rounded-full active:opacity-80"
-            // 편지가 왔으면 그 버튼이 먼저 보이게 한 단계 물러난다
+            // 편지가 왔거나 하기로 한 것이 있으면 그쪽이 먼저 보이게 한 단계 물러난다
             style={{
-              backgroundColor: arrived ? 'rgba(0,0,0,0.18)' : '#FFFFFF',
+              backgroundColor: quiet ? 'rgba(0,0,0,0.18)' : '#FFFFFF',
             }}
           >
             <Text
               weight="700"
               size={16}
-              style={{ color: arrived ? '#FFFFFF' : color.ink }}
+              style={{ color: quiet ? '#FFFFFF' : color.ink }}
             >
-              이날 뭐 할까요?
+              {planned.length > 0 ? '더 고르기' : '이날 뭐 할까요?'}
             </Text>
           </Pressable>
           <View className="flex-row">
@@ -311,6 +381,94 @@ export default function CelebrateScreen() {
           </View>
         </View>
       </SafeAreaView>
+    </View>
+  );
+}
+
+/** 오늘 하기로 한 것. 흰 카드라 어두운 화면에서도 밝은 색을 쓴다 */
+function PlannedCard({
+  rows,
+  total,
+  ink,
+  onOpen,
+  onMore,
+}: {
+  rows: BucketItem[];
+  total: number;
+  ink: string;
+  onOpen: (item: BucketItem) => void;
+  onMore: () => void;
+}) {
+  return (
+    <View
+      className="rounded-3xl px-4 pb-2 pt-3.5"
+      style={{ backgroundColor: '#FFFFFF' }}
+    >
+      <Text
+        weight="700"
+        size={14}
+        allowFontScaling={false}
+        style={{ color: ink }}
+      >
+        오늘 하기로 한 것 {total}
+      </Text>
+      {rows.map((item) => (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          onPress={() => onOpen(item)}
+          className="h-14 flex-row items-center gap-3 active:opacity-60"
+        >
+          <View
+            className="h-9 w-9 items-center justify-center rounded-full"
+            style={{
+              backgroundColor: categoryTint(item.category, 'light').bg,
+            }}
+          >
+            <CategoryIcon
+              category={item.category}
+              size={18}
+              color={categoryTint(item.category, 'light').fg}
+            />
+          </View>
+          <View className="flex-1">
+            <Text
+              weight="600"
+              size={15}
+              numberOfLines={1}
+              allowFontScaling={false}
+              style={{ color: '#191F28' }}
+            >
+              {item.title}
+            </Text>
+            <Text
+              size={12}
+              numberOfLines={1}
+              allowFontScaling={false}
+              style={{ color: '#6B7684' }}
+            >
+              {KIND_META[item.kind].label} · {getCategory(item.category).label}
+            </Text>
+          </View>
+          <Icon as={ChevronRight} size={16} color="#8B95A1" />
+        </Pressable>
+      ))}
+      {total > rows.length ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onMore}
+          className="h-9 items-center justify-center active:opacity-60"
+        >
+          <Text
+            weight="600"
+            size={13}
+            allowFontScaling={false}
+            style={{ color: ink }}
+          >
+            외 {total - rows.length}개 더 보기
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

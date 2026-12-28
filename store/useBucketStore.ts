@@ -22,7 +22,7 @@ import {
   newTodoId,
   nextRestUntil,
   type TodoOp,
-} from '@/lib/bucket/types';
+ AnniversaryLink, GoalRemind } from '@/lib/bucket/types';
 import {
   isNetworkError,
   isServerRejection,
@@ -32,7 +32,7 @@ import {
 import { celebrateChristmas } from '@/lib/christmas';
 import { notifySpace } from '@/lib/push';
 import * as remote from '@/lib/supabase/bucketRemote';
-import type { LinkMove } from '@/lib/anniversary/link';
+import { restUntilFor, type LinkMove } from '@/lib/anniversary/link';
 import { trashItems } from '@/lib/trash';
 import { myReview, reviewPhotos } from '@/lib/bucket/reviews';
 import type {
@@ -83,6 +83,12 @@ type BucketState = {
   addItemsTo: (target: string | null, inputs: BucketInput[]) => Promise<void>;
   /** 바꿀 칸만 넘겨도 된다 */
   updateItem: (id: string, input: Partial<BucketInput>) => void;
+  /** '매년 하기'로 다음 해 것이 된 항목을 다음 해 기념일에 잇는다 (한 달 전까지는 목록에서 쉰다) */
+  planNextYear: (
+    id: string,
+    anniversary: AnniversaryLink,
+    remind: GoalRemind[]
+  ) => void;
   /** 기념일 날짜를 바꿔서 연결된 것을 함께 옮긴다 (하나하나 알리지 않는다) */
   followAnniversary: (moves: LinkMove[]) => void;
   /**
@@ -102,12 +108,13 @@ type BucketState = {
   /**
    * 사진이 새로 바뀌었으면 서버에 올린 뒤 저장한다.
    * 공간: record의 사진은 기록에 함께 붙은 예전 사진, myPhotos는 내가 올린 사진 (내 평가에 붙는다)
+   * '매년 하기'라서 다음 해 것을 새로 담았으면 그 항목의 id를 돌려준다
    */
   recordDone: (
     id: string,
     record: DoneRecord,
     myPhotos?: RecordPhoto[]
-  ) => Promise<void>;
+  ) => Promise<string | null>;
   /**
    * 공간: 내 평가만 따로 남기거나 건너뛴다 (rating null이면 건너뜀).
    * 다른 사람이 먼저 기록한 항목에서 쓴다. 날짜·사진은 그대로 둔다
@@ -654,6 +661,25 @@ export const useBucketStore = create<BucketState>()(
           return created.map((it) => it.id);
         },
 
+        planNextYear: (id, anniversary, remind) => {
+          const prev = findItem(id);
+          if (!prev) return;
+          const { date } = anniversary;
+          const next: BucketItem = {
+            ...prev,
+            anniversary,
+            goal: { date, remind, until: null },
+            repeat: { every: 'year', restUntil: restUntilFor(date) },
+          };
+          replaceItem(id, next);
+          // 한 해 뒤의 일이라 상대에게 '날짜를 정했어요'를 보내지 않는다
+          pushItems([next], undefined, false, [
+            'anniversary',
+            'goal',
+            'repeat',
+          ]);
+        },
+
         updateItem: (id, input) => {
           const prev = findItem(id);
           if (!prev) return;
@@ -694,14 +720,23 @@ export const useBucketStore = create<BucketState>()(
 
         followAnniversary: (moves) => {
           const changed: BucketItem[] = [];
-          for (const { id, goal, anniversary } of moves) {
+          for (const { id, goal, anniversary, repeat } of moves) {
             const prev = findItem(id);
             if (!prev) continue;
-            const next = { ...prev, goal, anniversary };
+            const next = {
+              ...prev,
+              goal,
+              anniversary,
+              repeat: repeat ?? prev.repeat,
+            };
             replaceItem(id, next);
             changed.push(next);
           }
-          pushItems(changed, undefined, false, ['goal', 'anniversary']);
+          pushItems(changed, undefined, false, [
+            'goal',
+            'anniversary',
+            'repeat',
+          ]);
         },
 
         checkTodo: (itemId, todoId, done) => {
@@ -789,9 +824,10 @@ export const useBucketStore = create<BucketState>()(
 
         recordDone: async (id, record, myPhotos) => {
           const target = findItem(id);
-          if (!target) return;
+          if (!target) return null;
           const prev = target.done;
           const { spaceId } = get();
+          let renewed: string | null = null;
 
           // 공간이면 새로 고른 사진(서버 경로가 아직 없음)을 먼저 올려본다.
           // 오프라인이라 못 올린 사진은 폰 파일로 남겨두고, 다시 연결되면 대기열이 올린다
@@ -869,6 +905,7 @@ export const useBucketStore = create<BucketState>()(
             };
             set({ items: [copy, ...get().items] });
             pushItems([copy], undefined, true);
+            renewed = copy.id;
           }
           if (spaceId) {
             // 별점·소감은 내 평가로. 처음 남긴 기록이면 'done', 남이 남긴 기록에 더하면 'reviewed' 알림
@@ -885,6 +922,7 @@ export const useBucketStore = create<BucketState>()(
               !prev ? 'done' : hadMine ? undefined : 'reviewed'
             );
           }
+          return renewed;
         },
 
         saveMyReview: (id, review) => {

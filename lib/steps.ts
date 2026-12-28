@@ -67,10 +67,14 @@ export type AppStep =
   | 'anniversary_share'
   /** 기념일 편지 (detail: sent·draft·opened·reply·save_image·save_pdf). 내용은 남기지 않는다 */
   | 'anniversary_letter'
-  /** 그날 축하 화면 (detail: shown·letter·plan·share·close) */
+  /** 그날 축하 화면 (detail: shown·letter·item·plan·share·close) */
   | 'anniversary_celebrate'
-  /** 스토어 새 버전 알림 (detail: shown·open·later) */
-  | 'store_update_notice'
+  /** 매년 하기를 해낸 뒤 다음 해 기념일에도 넣을지 답했다 (detail: linked·plain) */
+  | 'next_year'
+  /** 근처에 담아 둔 곳을 하루에 묶었다 (detail: 묶은 수) */
+  | 'nearby_day'
+  /** 할 것을 맡을 사람을 정했다 (detail: 맡은 사람 수) */
+  | 'todo_assigned'
   /** 특별한 날(설날·어버이날)에 하기 좋은 것을 담았다 (detail: 날 이름 seollal·parents) */
   | 'special_day_added'
   /** 스토어 새 버전 알림 (detail: shown·open·later, 앱 안에서 다 받아 설치하면 install) */

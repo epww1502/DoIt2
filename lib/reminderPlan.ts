@@ -4,6 +4,7 @@
 import dayjs from 'dayjs';
 
 import { upcomingDates, withIeyo } from '@/lib/anniversary/dates';
+import { isPlannedFor } from '@/lib/anniversary/link';
 import type { Anniversary } from '@/lib/anniversary/types';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
 import {
@@ -52,6 +53,14 @@ function anniversaryMessage(remind: GoalRemind, label: string) {
   return `오늘은 ${withIeyo(label)}! 🎉`;
 }
 
+/** 그날 하기로 한 것. '성수동 파스타집' 외 1개를 하기로 했어요 */
+function plannedMessage(planned: BucketItem[]) {
+  const first = `'${shortTitle(planned[0].title)}'`;
+  return planned.length === 1
+    ? `${first}도 하기로 했어요`
+    : `${first} 외 ${planned.length - 1}개를 하기로 했어요`;
+}
+
 /** 날짜로 정해지는 숫자 (같은 금요일엔 같은 추천이 나오게) */
 function seedOf(key: string) {
   let h = 0;
@@ -71,6 +80,9 @@ export function planReminders(
   const today = dayjs(now).format('YYYY-MM-DD');
 
   for (const source of sources) {
+    const alive = new Set((source.anniversaries ?? []).map((a) => a.id));
+    // 기념일 알림에 합친 목표 알림 ('항목:시점'). 같은 때에 두 번 울리지 않게 아래에서 건너뛴다
+    const merged = new Set<string>();
     for (const ann of source.anniversaries ?? []) {
       if (ann.remind.length === 0) continue;
       for (const day of upcomingDates(ann, today, ANNIVERSARY_DATES)) {
@@ -83,15 +95,28 @@ export function planReminders(
             .second(0)
             .valueOf();
           if (at <= now || at > horizon) continue;
+          const planned = source.items.filter(
+            (it) =>
+              it.goal?.date === day.date &&
+              it.goal.remind.includes(remind) &&
+              isPlannedFor(it, ann.id, day.date, alive) &&
+              !merged.has(`${it.id}:${remind}`)
+          );
+          for (const it of planned) merged.add(`${it.id}:${remind}`);
           plan.push({
             // 돌아오는 날마다 다른 id라야 지난번 것과 '읽음'이 섞이지 않는다
             id: `ann:${ann.id}:${day.date}:${remind}`,
             kind: 'anniversary',
             at,
             title: source.title,
-            body: anniversaryMessage(remind, day.label),
+            body: [
+              anniversaryMessage(remind, day.label),
+              ...(planned.length > 0 ? [plannedMessage(planned)] : []),
+            ].join('\n'),
             spaceId: source.spaceId,
-            itemId: null,
+            // 하나면 그 항목으로, 여럿이면 '하기로 한 것'이 모여 있는 기념일 화면으로
+            itemId: planned.length === 1 ? planned[0].id : null,
+            ...(planned.length > 1 ? { anniversaryId: ann.id } : {}),
           });
         }
       }
@@ -99,6 +124,7 @@ export function planReminders(
     for (const item of source.items) {
       if (!item.goal || item.done) continue;
       for (const remind of item.goal.remind) {
+        if (merged.has(`${item.id}:${remind}`)) continue;
         const meta = GOAL_REMIND_META[remind];
         const at = dayjs(item.goal.date)
           .subtract(meta.daysBefore, 'day')

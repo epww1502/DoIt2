@@ -149,6 +149,8 @@ export type PushData = {
   letterId?: string | null;
   /** 'anniversary'면 기념일 모아보기로 간다 */
   kind?: string | null;
+  /** 그날 하기로 한 것이 여럿인 기념일 알림: 그것들이 모여 있는 기념일 화면으로 */
+  anniversaryId?: string | null;
   /** 특별한 날 알림: 그날 뭐 할지 고르는 화면으로 (specialDays.ts의 key) */
   specialDay?: string | null;
 };

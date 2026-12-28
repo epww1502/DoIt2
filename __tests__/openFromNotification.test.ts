@@ -18,7 +18,7 @@ jest.mock('@/store/useSpaceStore', () => {
 });
 jest.mock('@/store/useBucketStore', () => {
   const { create } = jest.requireActual('zustand');
-  return { useBucketStore: create(() => ({})) };
+  return { LOCAL_KEY: 'local', useBucketStore: create(() => ({})) };
 });
 
 /** 끝나지 않는 서버 요청: 이것을 기다리면 화면이 열리지 않는다 */
