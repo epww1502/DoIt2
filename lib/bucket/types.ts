@@ -326,6 +326,8 @@ export type ItemTodo = {
   done: boolean;
   /** 할 것마다 고른 장소 (나중에 쓰려고 자리만 둔다) */
   place?: PlaceInfo | null;
+  /** 맡은 사람들의 user id (함께 쓰는 공간에서만). 아무도 없으면 없다 */
+  assignees?: string[] | null;
 };
 
 /** 할 것 목록 (예전 데이터·이상한 값은 걸러낸다) */
@@ -337,14 +339,26 @@ export function itemTodos(
   );
 }
 
-/** 새 할 것 id (항목 안에서만 겹치지 않으면 된다) */
+/** 다른 항목으로 베낄 할 것: 체크를 풀고, 맡은 사람은 빼고, 새 id로 */
+export function copiedTodos(
+  item: Pick<BucketItem, 'todos'> | null | undefined
+): ItemTodo[] {
+  return itemTodos(item).map(({ assignees: _, ...t }) => ({
+    ...t,
+    id: newTodoId(),
+    done: false,
+  }));
+}
+
 /**
  * 할 것 하나만 바꾸는 변경 (공간에서 서버에 이것만 보낸다).
  * 목록 전체를 덮어쓰지 않아서 두 사람이 동시에 체크해도 서로 지우지 않는다.
  */
 export type TodoOp =
   | { type: 'check'; todoId: string; done: boolean }
-  | { type: 'add'; todo: ItemTodo };
+  | { type: 'add'; todo: ItemTodo }
+  /** 맡은 사람을 이 목록으로 바꾼다 (빈 목록이면 아무도 안 맡음) */
+  | { type: 'assign'; todoId: string; assignees: string[] };
 
 /** 할 것 목록에 변경을 차례로 반영한다 (서버 apply_item_todo_ops와 같은 규칙) */
 export function applyTodoOps(todos: ItemTodo[], ops: TodoOp[]): ItemTodo[] {
@@ -354,6 +368,14 @@ export function applyTodoOps(todos: ItemTodo[], ops: TodoOp[]): ItemTodo[] {
       next = next.map((t) =>
         t.id === op.todoId ? { ...t, done: op.done } : t
       );
+    } else if (op.type === 'assign') {
+      next = next.map((t) => {
+        if (t.id !== op.todoId) return t;
+        const { assignees: _, ...rest } = t;
+        return op.assignees.length > 0
+          ? { ...rest, assignees: op.assignees }
+          : rest;
+      });
     } else if (!next.some((t) => t.id === op.todo.id) && next.length < 30) {
       next = [...next, op.todo];
     }
@@ -361,6 +383,7 @@ export function applyTodoOps(todos: ItemTodo[], ops: TodoOp[]): ItemTodo[] {
   return next;
 }
 
+/** 새 할 것 id (항목 안에서만 겹치지 않으면 된다) */
 export function newTodoId() {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }

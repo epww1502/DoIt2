@@ -18,6 +18,7 @@ import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
+import { MyTodosCard } from '@/components/bucket/MyTodosCard';
 import { goalDday } from '@/components/bucket/goalDday';
 import { SpecialDaysToggle } from '@/components/bucket/SpecialDaysToggle';
 import { SyncEmpty, useListSync } from '@/components/bucket/SyncNotice';
@@ -161,6 +162,7 @@ function UpcomingList({
         <NavBar title="다가오는 일정" />
         {/* 꺼 둔 사람도 여기서 다시 켤 수 있게 */}
         <View className="gap-6 px-5 pt-2">
+          <MyTodosCard placed={placed} />
           <SpecialDaysToggle />
           {guide}
         </View>
@@ -184,6 +186,7 @@ function UpcomingList({
         contentContainerClassName="gap-6 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       >
+        <MyTodosCard placed={placed} />
         <SpecialDaysToggle />
         {clashes.length > 0 ? (
           <View className="gap-1 rounded-2xl px-4 py-3 bg-accent">

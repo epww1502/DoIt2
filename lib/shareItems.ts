@@ -1,6 +1,6 @@
 import { Share } from 'react-native';
 
-import { itemTodos, type BucketItem } from '@/lib/bucket/types';
+import { copiedTodos, type BucketItem } from '@/lib/bucket/types';
 import { createSharedList } from '@/lib/supabase/share';
 
 /**
@@ -20,7 +20,7 @@ export async function shareBucketItems(items: BucketItem[], title: string) {
       place: it.place ?? null,
       memo: it.memo,
       links: it.links ?? [],
-      todos: itemTodos(it).map((t) => ({ ...t, done: false })),
+      todos: copiedTodos(it),
     }))
   );
   const preview = items

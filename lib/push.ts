@@ -115,11 +115,14 @@ export function notifySpace(
     | 'liked'
     | 'wanted'
     | 'dates'
-    | 'goal',
+    | 'goal'
+    | 'assigned',
   itemIds: string[],
   extra?: {
-    /** event 'todo': 체크한 할 것 id들 */
+    /** event 'todo': 체크한 할 것 id들. event 'assigned': 맡은 할 것 id들 */
     todoIds?: string[];
+    /** event 'assigned': 새로 맡은 사람들. 이 사람들에게만 알린다 */
+    userIds?: string[];
     /** event 'photos': 새로 올린 사진 수 */
     photoCount?: number;
     /** event 'liked': 하트를 누른 사진 경로 */

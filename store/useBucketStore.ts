@@ -18,6 +18,7 @@ import {
   type ItemReview,
   type RecordPhoto,
   applyTodoOps,
+  copiedTodos,
   itemTodos,
   newTodoId,
   nextRestUntil,
@@ -33,6 +34,7 @@ import {
   useConnectionStore,
 } from '@/lib/connection';
 import { celebrateChristmas } from '@/lib/christmas';
+import { groupByTodos } from '@/lib/bucket/assignees';
 import { notifySpace } from '@/lib/push';
 import * as remote from '@/lib/supabase/bucketRemote';
 import { restUntilFor, type LinkMove } from '@/lib/anniversary/link';
@@ -100,7 +102,15 @@ type BucketState = {
    * 할 것 하나를 체크하거나 푼다 / 할 것을 하나 더한다.
    * 공간에서는 목록 전체 대신 이 변경만 서버에 보내서, 동시에 체크해도 서로 지우지 않는다
    */
-  checkTodo: (itemId: string, todoId: string, done: boolean) => void;
+  checkTodo: (
+    itemId: string,
+    todoId: string,
+    done: boolean,
+    /** 지금 보는 곳이 아닌 공간의 항목이면 그 공간 (전체 보기) */
+    spaceId?: string
+  ) => void;
+  /** 할 것을 맡을 사람을 정한다 (빈 목록이면 없앤다). 새로 맡은 사람에게만 알린다 */
+  assignTodo: (itemId: string, todoId: string, userIds: string[]) => void;
   addTodo: (itemId: string, text: string) => void;
   /** 여러 개를 한 번에 휴지통으로 옮긴다 (사진은 휴지통에서 사라질 때 지운다) */
   removeItems: (ids: string[]) => void;
@@ -287,6 +297,35 @@ function scheduleTodoNotify(spaceId: string, itemId: string, todoId: string) {
   todoNotify.set(key, { spaceId, todoIds, timer });
 }
 
+/** 맡을 사람을 정하면 잠깐 모았다가, 새로 맡은 사람에게 한 번에 알린다 (다시 뺐으면 서버가 거른다) */
+const assignNotify = new Map<
+  string,
+  {
+    assigned: Map<string, Set<string>>;
+    timer: ReturnType<typeof setTimeout>;
+  }
+>();
+function scheduleAssignNotify(
+  spaceId: string,
+  itemId: string,
+  todoId: string,
+  userIds: string[]
+) {
+  const key = `${spaceId}:${itemId}`;
+  const prev = assignNotify.get(key);
+  if (!prev && userIds.length === 0) return;
+  if (prev) clearTimeout(prev.timer);
+  const assigned = prev?.assigned ?? new Map<string, Set<string>>();
+  assigned.set(todoId, new Set([...(assigned.get(todoId) ?? []), ...userIds]));
+  const timer = setTimeout(() => {
+    assignNotify.delete(key);
+    for (const { todoIds, userIds: to } of groupByTodos(assigned)) {
+      notifySpace(spaceId, 'assigned', [itemId], { todoIds, userIds: to });
+    }
+  }, TODO_NOTIFY_DELAY_MS);
+  assignNotify.set(key, { assigned, timer });
+}
+
 /** 서버에서 받은 항목에 아직 안 올라간 내 할 것 변경을 다시 얹는다 */
 function withPendingTodos(item: BucketItem, ops: TodoOp[] | undefined) {
   if (!ops || ops.length === 0) return item;
@@ -371,15 +410,19 @@ export const useBucketStore = create<BucketState>()(
       };
 
       /** 할 것 변경을 폰에 바로 반영하고, 공간이면 이 변경만 서버에 보낸다 */
-      const changeTodos = (itemId: string, ops: TodoOp[]) => {
-        const prev = findItem(itemId);
+      const changeTodos = (
+        itemId: string,
+        ops: TodoOp[],
+        spaceId = get().spaceId
+      ) => {
+        const prev = spaceId ? findIn(spaceId, itemId) : findItem(itemId);
         if (!prev) return;
-        replaceItem(itemId, {
-          ...prev,
-          todos: applyTodoOps(itemTodos(prev), ops),
-        });
-        const { spaceId } = get();
-        if (!spaceId) return;
+        const next = { ...prev, todos: applyTodoOps(itemTodos(prev), ops) };
+        if (!spaceId) {
+          replaceItem(itemId, next);
+          return;
+        }
+        patchIn(spaceId, next);
         useOutboxStore.getState().queueTodoOps(spaceId, itemId, ops);
         flushSoon();
       };
@@ -769,11 +812,26 @@ export const useBucketStore = create<BucketState>()(
           ]);
         },
 
-        checkTodo: (itemId, todoId, done) => {
-          changeTodos(itemId, [{ type: 'check', todoId, done }]);
+        checkTodo: (itemId, todoId, done, inSpace) => {
+          const spaceId = inSpace ?? get().spaceId;
+          changeTodos(itemId, [{ type: 'check', todoId, done }], spaceId);
           // 체크했을 때만 같은 공간 사람들에게 알린다 (잠깐 모았다가)
-          const { spaceId } = get();
           if (done && spaceId) scheduleTodoNotify(spaceId, itemId, todoId);
+        },
+
+        assignTodo: (itemId, todoId, userIds) => {
+          const { spaceId } = get();
+          const todo = itemTodos(findItem(itemId)).find((t) => t.id === todoId);
+          if (!spaceId || !todo) return;
+          const before = todo.assignees ?? [];
+          changeTodos(itemId, [{ type: 'assign', todoId, assignees: userIds }]);
+          const me = useSpaceStore.getState().userId;
+          scheduleAssignNotify(
+            spaceId,
+            itemId,
+            todoId,
+            userIds.filter((id) => id !== me && !before.includes(id))
+          );
         },
 
         addTodo: (itemId, text) =>
@@ -917,12 +975,8 @@ export const useBucketStore = create<BucketState>()(
               place: renew.place ?? null,
               memo: renew.memo,
               links: renew.links ?? [],
-              // 할 것은 체크를 풀어서
-              todos: itemTodos(renew).map((t) => ({
-                ...t,
-                id: newTodoId(),
-                done: false,
-              })),
+              // 할 것은 체크를 풀고, 맡은 사람은 다시 정하게
+              todos: copiedTodos(renew),
               createdAt: new Date().toISOString(),
               done: null,
               repeat: {
