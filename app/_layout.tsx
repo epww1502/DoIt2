@@ -26,6 +26,7 @@ import { PushSync } from '@/components/sync/PushSync';
 import { AnniversarySync } from '@/components/sync/AnniversarySync';
 import { ReminderSync } from '@/components/sync/ReminderSync';
 import { SpaceSync } from '@/components/sync/SpaceSync';
+import { LocalUpload } from '@/components/sync/LocalUpload';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
 import { SeasonNotice } from '@/components/sync/SeasonNotice';
 import { AnniversaryCelebration } from '@/components/sync/AnniversaryCelebration';
@@ -140,6 +141,8 @@ function RootLayoutInner() {
       <QuickActionsSync />
       {/* 개인정보처리방침이 바뀐 것을 한 번 알린다 */}
       <PolicyNotice />
+      {/* '나만 보기'에 담은 것을 서버의 개인 공간으로 저절로 옮긴다 (화면 없음) */}
+      <LocalUpload />
       {/* 옛 버전에서 앱 아이콘이 여러 개로 늘어난 사람에게 한 번 알린다 (안드로이드, 새 빌드부터) */}
       <IconCleanupNotice />
       {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
