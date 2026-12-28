@@ -16,10 +16,10 @@ const GRAY: Ramp = {
   dark: { bg: '#2B3139', border: '#4B5563', fg: '#C9D1DB' },
 };
 
-/** 사귄 날. 결혼기념일의 보라보다 밝은 연보라 */
-const LAVENDER: Ramp = {
-  light: { bg: '#F3F0FF', border: '#C5B3FF', fg: '#6741D9' },
-  dark: { bg: '#2B2840', border: '#5B4E8C', fg: '#C5B3FF' },
+/** 사귄 날. 빨강·분홍 대신 따뜻한 살구색 */
+const APRICOT: Ramp = {
+  light: { bg: '#FFEEE0', border: '#F5B48A', fg: '#A8480F' },
+  dark: { bg: '#3A2A20', border: '#7A5238', fg: '#FFB98A' },
 };
 
 /** 기념일 종류마다 아이콘과 은은한 색 */
@@ -27,7 +27,7 @@ export const ANNIVERSARY_STYLE: Record<
   AnniversaryKind,
   { icon: LucideIcon; ramp: Ramp }
 > = {
-  couple: { icon: Heart, ramp: LAVENDER },
+  couple: { icon: Heart, ramp: APRICOT },
   wedding: { icon: Gem, ramp: PURPLE },
   birthday: { icon: Cake, ramp: AMBER },
   trip: { icon: Plane, ramp: BLUE },
