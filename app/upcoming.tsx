@@ -2,11 +2,13 @@ import dayjs from 'dayjs';
 import { router } from 'expo-router';
 import {
   CalendarDays,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   CornerDownRight,
   Route,
 } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
   SafeAreaView,
@@ -37,7 +39,7 @@ import { walkBetween } from '@/lib/bucket/nearby';
 import type { BucketItem } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
-import { type SpecialDate, upcomingSpecialDates } from '@/lib/specialDays';
+import type { SpecialDate } from '@/lib/specialDays';
 import { specialDayIcon } from '@/constants/specialDayIcon';
 import { weatherIcon } from '@/constants/weatherIcon';
 import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
@@ -47,13 +49,18 @@ import { dday } from '@/lib/anniversary/dates';
 import { lunarLabel, toLunar } from '@/lib/anniversary/lunar';
 import type { Anniversary } from '@/lib/anniversary/types';
 import {
-  mixUpcoming,
   upcomingAnniversaries,
   type UpcomingAnniversary,
 } from '@/lib/anniversary/upcoming';
+import { upcomingPage } from '@/lib/anniversary/upcomingPage';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { cn } from '@/lib/utils';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
+
+/** 한 번에 보여주는 줄 수. 끝에 가까워지면 이만큼 더 보여준다 */
+const PAGE_ROWS = 20;
+/** 끝에서 이만큼(px) 남으면 미리 이어 붙인다 */
+const NEAR_END = 600;
 
 /** 목표 날짜는 먼 미래까지 고를 수 있다 */
 const MAX_GOAL_DATE = '2099-12-31';
@@ -127,36 +134,39 @@ function UpcomingList({
     [placed, today]
   );
   const showSpecial = useSettingsStore((s) => s.specialDays);
-  const entries = useMemo(
-    () =>
-      upcomingAnniversaries(
-        anniversaries,
-        placed.map((p) => p.item),
-        today
-      ),
-    [anniversaries, placed, today]
-  );
   const placeOf = useMemo(
     () => new Map(placed.map((p) => [p.item, p])),
     [placed]
   );
-  const mixed = useMemo(
+  const [count, setCount] = useState(PAGE_ROWS);
+  const page = useMemo(
     () =>
-      mixUpcoming(
+      upcomingPage({
         upcoming,
-        entries,
+        anniversaries,
+        items: placed.map((p) => p.item),
         today,
-        showSpecial ? upcomingSpecialDates(today) : [],
-        (item) => placeOf.get(item)?.spaceId ?? null
-      ),
-    [upcoming, entries, showSpecial, today, placeOf]
+        specials: showSpecial,
+        spaceOf: (item) => placeOf.get(item)?.spaceId ?? null,
+        count,
+      }),
+    [upcoming, anniversaries, placed, today, showSpecial, placeOf, count]
   );
   // 다른 공간 일정과 겹치는 날 (한 공간만 볼 때는 겹칠 게 없다)
   const clashes = useMemo(() => clashDays(placed, today), [placed, today]);
+  // 내리다가 끝에 가까워지면 더 보여준다. 화면을 다 못 채웠을 때도 (내릴 수가 없어서)
+  const box = useRef({ height: 0, content: 0, y: 0 });
+  const showMore = (part: Partial<typeof box.current>) => {
+    Object.assign(box.current, part);
+    const { height, content, y } = box.current;
+    if (!height || !content || !page.more) return;
+    if (content - y - height < NEAR_END) setCount(count + PAGE_ROWS);
+  };
+  const [overdueOpen, setOverdueOpen] = useState(false);
   // 날짜를 다시 잡는 중인 (지난) 항목
   const [redating, setRedating] = useState<PlacedItem | null>(null);
 
-  if (mixed.total === 0 && mixed.groups.length === 0) {
+  if (page.groups.length === 0 && upcoming.overdue.length === 0) {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar title="다가오는 일정" />
@@ -185,6 +195,10 @@ function UpcomingList({
       <ScrollView
         contentContainerClassName="gap-6 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        scrollEventThrottle={100}
+        onLayout={(e) => showMore({ height: e.nativeEvent.layout.height })}
+        onContentSizeChange={(_, content) => showMore({ content })}
+        onScroll={(e) => showMore({ y: e.nativeEvent.contentOffset.y })}
       >
         <MyTodosCard placed={placed} />
         <SpecialDaysToggle />
@@ -198,18 +212,53 @@ function UpcomingList({
           </View>
         ) : null}
         {guide}
-        {mixed.groups.map((group) => (
+        {/* 목록이 계속 이어져서 맨 아래에 두면 닿기 어렵다. 위에 접어 둔다 */}
+        {upcoming.overdue.length > 0 ? (
+          <View className="gap-2">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: overdueOpen }}
+              onPress={() => setOverdueOpen(!overdueOpen)}
+              className="min-h-11 flex-row items-center justify-between active:opacity-60"
+            >
+              <Text weight="700" size={15}>
+                날짜가 지났어요 · {upcoming.overdue.length}
+              </Text>
+              <Icon
+                as={overdueOpen ? ChevronUp : ChevronDown}
+                size={18}
+                className="text-muted-foreground"
+              />
+            </Pressable>
+            {overdueOpen ? (
+              <>
+                <Text variant="muted" size={12}>
+                  다녀왔으면 기록을 남기고, 못 갔으면 날짜를 다시 잡아 봐요.
+                </Text>
+                {upcoming.overdue.map((item) => (
+                  <UpcomingRow
+                    key={item.id}
+                    placed={placeOf.get(item)!}
+                    tagged={all}
+                    overdue
+                    onRedate={() => setRedating(placeOf.get(item)!)}
+                  />
+                ))}
+              </>
+            ) : null}
+          </View>
+        ) : null}
+        {page.groups.map((group) => (
           <View key={group.key} className="gap-2">
             <Text weight="700" size={15}>
-              {group.label} ·{' '}
-              {group.rows.reduce(
-                (n, row) => n + (row.type === 'course' ? row.items.length : 1),
-                0
-              )}
+              {group.label} · {group.size}
             </Text>
             {group.rows.map((row) =>
               row.type === 'special' ? (
-                <SpecialDayRow key={row.special.key} special={row.special} />
+                <SpecialDayRow
+                  key={`${row.special.key}-${row.special.date}`}
+                  special={row.special}
+                />
               ) : row.type === 'course' ? (
                 <CourseCard
                   key={`c-${row.items[0].id}`}
@@ -226,7 +275,7 @@ function UpcomingList({
                 />
               ) : (
                 <AnniversaryRow
-                  key={`a-${row.entry.anniversary.id}`}
+                  key={`a-${row.entry.anniversary.id}-${row.entry.date}`}
                   entry={row.entry}
                   today={today}
                 />
@@ -234,26 +283,6 @@ function UpcomingList({
             )}
           </View>
         ))}
-
-        {upcoming.overdue.length > 0 ? (
-          <View className="gap-2">
-            <Text weight="700" size={15}>
-              날짜가 지났어요 · {upcoming.overdue.length}
-            </Text>
-            <Text variant="muted" size={12}>
-              다녀왔으면 기록을 남기고, 못 갔으면 날짜를 다시 잡아 봐요.
-            </Text>
-            {upcoming.overdue.map((item) => (
-              <UpcomingRow
-                key={item.id}
-                placed={placeOf.get(item)!}
-                tagged={all}
-                overdue
-                onRedate={() => setRedating(placeOf.get(item)!)}
-              />
-            ))}
-          </View>
-        ) : null}
       </ScrollView>
 
       <DatePickerSheet

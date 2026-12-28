@@ -1,5 +1,6 @@
 /**
- * 다가오는 일정에 기념일을 섞는다. 기념일마다 다음 한 번만, 가까운 것 몇 개만.
+ * 다가오는 일정에 기념일을 섞는다. 홈에서는 기념일마다 다음 한 번만, 가까운 것 몇 개만.
+ * 다가오는 일정 화면에서는 내릴수록 그 뒤의 날도 이어서 보여 준다 (upcomingPage).
  * 특별한 날(설날)도 함께 섞는다. 그날로 정해 둔 버킷리스트가 있으면 따로 보이지 않고 기념일 줄 밑에 붙는다.
  */
 import dayjs from 'dayjs';
@@ -68,6 +69,52 @@ export function upcomingAnniversaries(
   return [...big, ...(meet ? [meet] : [])].sort((x, y) =>
     x.date.localeCompare(y.date)
   );
+}
+
+/** 이보다 자주 오는 날은 목록을 가득 채워서 다음 한 번만 보여준다 */
+const OFTEN_DAYS = 28;
+
+/** 이 기념일이 며칠마다 오는지 (규칙이 여럿이면 가장 잦은 것) */
+function everyDays(a: Anniversary) {
+  const each = { week: 7, month: 28, year: 365, lunar: 354 };
+  return Math.min(
+    ...a.rules.map((r) => (r.type === 'days' ? r.n : each[r.type])),
+    365
+  );
+}
+
+/** until까지 오는 기념일 모두, 가까운 날부터 (100일, 200일, 1주년이 각각 나온다) */
+export function allUpcomingAnniversaries(
+  anniversaries: Anniversary[],
+  items: BucketItem[],
+  today: string,
+  until: string
+): UpcomingAnniversary[] {
+  const alive = new Set(anniversaries.map((a) => a.id));
+  const span = dayjs(until).diff(dayjs(today), 'day');
+  return anniversaries
+    .flatMap((anniversary) => {
+      const every = everyDays(anniversary);
+      const often = minor(anniversary) || every < OFTEN_DAYS;
+      // 규칙마다 이만큼씩 찾은 뒤 날짜로 거른다
+      const times =
+        (Math.ceil(span / every) + 1) * Math.max(1, anniversary.rules.length);
+      return upcomingDates(anniversary, today, often ? 1 : times)
+        .filter(({ date }) => date <= until)
+        .map(({ date, label }) => ({
+          anniversary,
+          date,
+          label,
+          planned: items.filter((it) =>
+            isPlannedFor(it, anniversary.id, date, alive)
+          ),
+        }));
+    })
+    .sort(
+      (x, y) =>
+        x.date.localeCompare(y.date) ||
+        Number(y.anniversary.pinned) - Number(x.anniversary.pinned)
+    );
 }
 
 export type UpcomingRowEntry =

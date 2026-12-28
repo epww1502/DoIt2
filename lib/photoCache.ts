@@ -9,6 +9,9 @@ const CACHE_MS = 50 * 60 * 1000;
 /** 임시 링크 → 저장소 경로. 사진 파일을 링크가 아니라 경로로 폰에 저장하려고 */
 const pathOfUrl = new Map<string, string>();
 
+/** 폰에 저장한 파일이 깨졌을 수 있는 사진. 다음에는 서버에서 새로 받는다 */
+const refetch = new Set<string>();
+
 /**
  * 서버 사진을 보여줄 주소.
  * 폰에 저장해 둔 사진이면 그 파일을(인터넷 없이 바로), 아니면 임시 링크를 받는다.
@@ -17,16 +20,20 @@ const pathOfUrl = new Map<string, string>();
 export async function loadPhotoUrl(path: string) {
   const cached = urlCache.get(path);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
-  const saved = await savedPhotoFile(path);
+  const fresh = refetch.has(path);
+  const saved = fresh ? null : await savedPhotoFile(path);
   const url = saved ?? (await requestSignedUrl(path));
-  if (!saved) pathOfUrl.set(url, path);
+  // 새로 받을 때는 저장 이름을 붙이지 않는다 (붙이면 깨진 파일을 또 읽는다)
+  if (!saved && !fresh) pathOfUrl.set(url, path);
   urlCache.set(path, { url, expiresAt: Date.now() + CACHE_MS });
   return url;
 }
 
 /** 받아 둔 주소를 잊는다 (못 불러왔을 때 다시 시도하면 서버에서 새로 받게) */
 export function forgetPhotoUrl(path: string | null | undefined) {
-  if (path) urlCache.delete(path);
+  if (!path) return;
+  urlCache.delete(path);
+  refetch.add(path);
 }
 
 /** 전에 본 사진이 폰에 저장돼 있으면 그 파일 주소 */
@@ -91,6 +98,7 @@ export function photoImageSource(
 export async function clearSavedPhotos() {
   urlCache.clear();
   pathOfUrl.clear();
+  refetch.clear();
   await Promise.all([
     Image.clearMemoryCache().catch(() => false),
     Image.clearDiskCache().catch(() => false),
