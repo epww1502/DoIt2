@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useScrollToTop } from 'expo-router';
+import { type RefObject, useEffect, useRef } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { makeMutable, withTiming } from 'react-native-reanimated';
 
@@ -21,9 +22,13 @@ export const expandTabBar = () => shrinkTabBar(false);
 
 /**
  * 탭 화면의 스크롤 목록에 {...useTabBarScroll()}로 넘긴다. 내리면 탭바가 작아지고 올리면 펼쳐진다.
+ * 보고 있는 탭을 한 번 더 누르면 맨 위로 올라간다.
  * view가 바뀌면 (목록 → 지도 등 다른 목록으로 갈아끼우면) 다시 펼친다
  */
 export function useTabBarScroll(view?: string) {
+  // 목록 종류(ScrollView, FlatList, SectionList)를 가리지 않고 붙일 수 있게 never로 둔다
+  const ref = useRef(null) as RefObject<never | null>;
+  useScrollToTop(ref);
   const state = useRef<ShrinkState>({ y: 0, shrunk: false });
 
   useEffect(() => {
@@ -43,5 +48,5 @@ export function useTabBarScroll(view?: string) {
     state.current = next;
   };
 
-  return { onScroll, scrollEventThrottle: 16 };
+  return { ref, onScroll, scrollEventThrottle: 16 };
 }
