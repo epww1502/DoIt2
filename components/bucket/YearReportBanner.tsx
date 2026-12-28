@@ -109,7 +109,7 @@ export function YearReportBanner({
               }}
             >
               <View style={{ flex: 1, overflow: 'hidden', borderRadius: 2 }}>
-                <PhotoImage photo={photo} style={FILL} />
+                <PhotoImage photo={photo} style={FILL} small />
               </View>
             </View>
           ))}

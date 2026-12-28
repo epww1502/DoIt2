@@ -14,7 +14,10 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useLinkedAnniversary } from '@/hooks/useLinkedAnniversary';
 import { useTogether } from '@/hooks/useTogether';
+import { nextYearOf } from '@/lib/anniversary/link';
+import { askNextYear } from '@/lib/anniversary/nextYear';
 import { Button, Icon, NavBar, Text, TextField } from '@/components/atoms';
 import { TextArea } from '@/components/atoms/TextArea';
 import { parseWon, wonInputText } from '@/lib/bucket/cost';
@@ -38,6 +41,7 @@ import {
   showPhotoLoadError,
 } from '@/lib/bucket/photo';
 import {
+  DEFAULT_GOAL_REMIND,
   dayCount,
   KIND_META,
   MAX_RECORD_PHOTOS,
@@ -69,6 +73,8 @@ import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { usePlacePickStore } from '@/store/usePlacePickStore';
 
+const NO_LINK = { anniversary: null };
+
 /** 함께한 기록 남기기 / 수정 */
 export default function RecordFormScreen() {
   const together = useTogether();
@@ -77,6 +83,7 @@ export default function RecordFormScreen() {
   const recordDone = useBucketStore((state) => state.recordDone);
   const saveMyReview = useBucketStore((state) => state.saveMyReview);
   const saved = item?.done;
+  const linked = useLinkedAnniversary(item ?? NO_LINK);
   const { keyboardHeight, scrollRef, onScroll, ensureFocusedVisible } =
     useKeyboardAwareForm();
   // 공간에서는 날짜·사진은 함께, 별점·소감은 내 것만 고친다
@@ -304,15 +311,22 @@ export default function RecordFormScreen() {
       };
       // 수정이 아니라 새 기록이면 첫 화면에 알린다 (첫 기록 세기, 별점 요청)
       if (!saved) noteNewRecord();
+      // 매년 하기로 해 둔 것이 해마다 오는 기념일의 것이면 다음 해에도 넣을지 묻는다
+      const link = item.anniversary;
+      const next =
+        !saved && item.repeat && link && linked
+          ? nextYearOf(linked.anniversary, link.date, todayKey())
+          : null;
+      let renewed: string | null;
       if (inSpace) {
         // 기록에는 예전에 함께 붙어 있던 사진만 남기고, 내 사진은 내 평가에
-        await recordDone(
+        renewed = await recordDone(
           item.id,
           withRecordPhotos(record, sharedRecordPhotos(item)),
           photos
         );
       } else {
-        await recordDone(item.id, withRecordPhotos(record, photos));
+        renewed = await recordDone(item.id, withRecordPhotos(record, photos));
       }
       if (!saved) {
         hapticSuccess();
@@ -321,6 +335,16 @@ export default function RecordFormScreen() {
         showToast(`해냈어요! ${all.length}개 중 ${count}개째예요`);
       }
       leave();
+      if (renewed && next && link && linked) {
+        askNextYear({
+          itemId: renewed,
+          anniversaryId: link.id,
+          kind: linked.anniversary.kind,
+          next,
+          remind: item.goal?.remind ?? DEFAULT_GOAL_REMIND,
+          added: link.added,
+        });
+      }
     } catch (e) {
       cancelNewRecord();
       showErrorAlert('저장하지 못했어요', e, save);

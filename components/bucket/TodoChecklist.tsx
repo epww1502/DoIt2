@@ -1,16 +1,26 @@
 import { router } from 'expo-router';
-import { Check, MapPin, Plus, Route } from 'lucide-react-native';
+import { Check, MapPin, Plus, Route, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Icon, Text } from '@/components/atoms';
+import { AssignSheet } from '@/components/bucket/AssignSheet';
+import { FaceStack, type FacePerson } from '@/components/space/Faces';
+import { useSpacePeople } from '@/hooks/useSpacePeople';
+import { assigneesOf } from '@/lib/bucket/assignees';
+import { trackStep } from '@/lib/steps';
 import { MAX_TODOS } from '@/components/bucket/TodoListField';
 import { colors } from '@/constants/colors';
 import { fontStyle } from '@/constants/fonts';
 import { showAlert } from '@/lib/dialog';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import { openPlace } from '@/lib/openPlace';
-import { itemTodos, KIND_META, type BucketItem } from '@/lib/bucket/types';
+import {
+  itemTodos,
+  KIND_META,
+  type BucketItem,
+  type ItemTodo,
+} from '@/lib/bucket/types';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
 
@@ -31,6 +41,11 @@ export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
   const doneCount = todos.filter((t) => t.done).length;
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
+  // 함께 쓰는 공간이면 할 것마다 맡을 사람을 정한다 (혼자면 빈 목록이라 보이지 않는다)
+  const spaceId = useBucketStore((s) => s.spaceId);
+  const assignTodo = useBucketStore((s) => s.assignTodo);
+  const people = useSpacePeople(spaceId);
+  const [assigning, setAssigning] = useState<string | null>(null);
 
   const toggle = (id: string) => {
     const next = todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t));
@@ -150,6 +165,13 @@ export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
               </Text>
             </Pressable>
           ) : null}
+          {people.length > 0 ? (
+            <Assignees
+              todo={todo}
+              people={people}
+              onPress={() => setAssigning(todo.id)}
+            />
+          ) : null}
         </Pressable>
       ))}
 
@@ -191,6 +213,54 @@ export function TodoChecklist({ item, onRecord }: TodoChecklistProps) {
           </Text>
         </Pressable>
       ) : null}
+
+      <AssignSheet
+        todo={todos.find((t) => t.id === assigning) ?? null}
+        todos={todos}
+        people={people}
+        onAssign={(todoId, userIds) => {
+          assignTodo(item.id, todoId, userIds);
+          trackStep('todo_assigned', String(userIds.length));
+        }}
+        onClose={() => setAssigning(null)}
+      />
     </View>
+  );
+}
+
+/** 할 것 오른쪽: 맡은 사람들의 얼굴. 아직 없으면 점선 동그라미 */
+function Assignees({
+  todo,
+  people,
+  onPress,
+}: {
+  todo: ItemTodo;
+  people: FacePerson[];
+  onPress: () => void;
+}) {
+  const on = assigneesOf(
+    todo,
+    people.map((p) => p.id)
+  ).map((id) => people.find((p) => p.id === id)!);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        on.length > 0
+          ? `${on.map((p) => p.name).join(', ')} 맡음, 바꾸기`
+          : '맡을 사람 정하기'
+      }
+      hitSlop={8}
+      onPress={onPress}
+      className="active:opacity-60"
+    >
+      {on.length > 0 ? (
+        <FaceStack people={on} size={26} />
+      ) : (
+        <View className="h-7 w-7 items-center justify-center rounded-full border border-dashed border-muted-foreground">
+          <Icon as={UserPlus} size={14} className="text-muted-foreground" />
+        </View>
+      )}
+    </Pressable>
   );
 }

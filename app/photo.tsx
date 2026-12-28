@@ -44,6 +44,7 @@ import {
   usePhotoState,
 } from '@/components/bucket/DonePhoto';
 import { usePhotoLikes } from '@/hooks/usePhotoLikes';
+import { shownLocalUri } from '@/lib/bucket/localPhoto';
 import { showAlert } from '@/lib/dialog';
 import { cn } from '@/lib/utils';
 import { useBucketStore } from '@/store/useBucketStore';
@@ -518,7 +519,8 @@ function clampOffset(value: number, scale: number, size: number) {
  * 다른 사람이 올린 사진이면 임시 폴더에 내려받는다
  */
 async function photoFileUri(photo: ViewerPhoto) {
-  if (photo.uri) return photo.uri;
+  const local = shownLocalUri(photo.uri, photo.path);
+  if (local) return local;
   if (!photo.path) throw new Error('no photo');
   const url = await loadPhotoUrl(photo.path);
   const folder = new Directory(Paths.cache, 'viewer');

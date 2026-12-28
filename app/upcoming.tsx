@@ -2,10 +2,13 @@ import dayjs from 'dayjs';
 import { router } from 'expo-router';
 import {
   CalendarDays,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   CornerDownRight,
+  Route,
 } from 'lucide-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
   SafeAreaView,
@@ -16,6 +19,8 @@ import { Icon, NavBar, Text } from '@/components/atoms';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
+import { ItemIcon } from '@/components/bucket/ItemIcon';
+import { MyTodosCard } from '@/components/bucket/MyTodosCard';
 import { goalDday } from '@/components/bucket/goalDday';
 import { SpecialDaysToggle } from '@/components/bucket/SpecialDaysToggle';
 import { SyncEmpty, useListSync } from '@/components/bucket/SyncNotice';
@@ -30,10 +35,11 @@ import {
 import { useGoalWeather } from '@/hooks/useGoalWeather';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
 import { clashDays, clashLabel, type PlacedItem } from '@/lib/bucket/allSpaces';
+import { walkBetween } from '@/lib/bucket/nearby';
 import type { BucketItem } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
-import { type SpecialDate, upcomingSpecialDates } from '@/lib/specialDays';
+import type { SpecialDate } from '@/lib/specialDays';
 import { specialDayIcon } from '@/constants/specialDayIcon';
 import { weatherIcon } from '@/constants/weatherIcon';
 import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
@@ -43,13 +49,18 @@ import { dday } from '@/lib/anniversary/dates';
 import { lunarLabel, toLunar } from '@/lib/anniversary/lunar';
 import type { Anniversary } from '@/lib/anniversary/types';
 import {
-  mixUpcoming,
   upcomingAnniversaries,
   type UpcomingAnniversary,
 } from '@/lib/anniversary/upcoming';
+import { upcomingPage } from '@/lib/anniversary/upcomingPage';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { cn } from '@/lib/utils';
 import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
+
+/** 한 번에 보여주는 줄 수. 끝에 가까워지면 이만큼 더 보여준다 */
+const PAGE_ROWS = 20;
+/** 끝에서 이만큼(px) 남으면 미리 이어 붙인다 */
+const NEAR_END = 600;
 
 /** 목표 날짜는 먼 미래까지 고를 수 있다 */
 const MAX_GOAL_DATE = '2099-12-31';
@@ -123,40 +134,45 @@ function UpcomingList({
     [placed, today]
   );
   const showSpecial = useSettingsStore((s) => s.specialDays);
-  const entries = useMemo(
-    () =>
-      upcomingAnniversaries(
-        anniversaries,
-        placed.map((p) => p.item),
-        today
-      ),
-    [anniversaries, placed, today]
-  );
-  const mixed = useMemo(
-    () =>
-      mixUpcoming(
-        upcoming,
-        entries,
-        today,
-        showSpecial ? upcomingSpecialDates(today) : []
-      ),
-    [upcoming, entries, showSpecial, today]
-  );
   const placeOf = useMemo(
     () => new Map(placed.map((p) => [p.item, p])),
     [placed]
   );
+  const [count, setCount] = useState(PAGE_ROWS);
+  const page = useMemo(
+    () =>
+      upcomingPage({
+        upcoming,
+        anniversaries,
+        items: placed.map((p) => p.item),
+        today,
+        specials: showSpecial,
+        spaceOf: (item) => placeOf.get(item)?.spaceId ?? null,
+        count,
+      }),
+    [upcoming, anniversaries, placed, today, showSpecial, placeOf, count]
+  );
   // 다른 공간 일정과 겹치는 날 (한 공간만 볼 때는 겹칠 게 없다)
   const clashes = useMemo(() => clashDays(placed, today), [placed, today]);
+  // 내리다가 끝에 가까워지면 더 보여준다. 화면을 다 못 채웠을 때도 (내릴 수가 없어서)
+  const box = useRef({ height: 0, content: 0, y: 0 });
+  const showMore = (part: Partial<typeof box.current>) => {
+    Object.assign(box.current, part);
+    const { height, content, y } = box.current;
+    if (!height || !content || !page.more) return;
+    if (content - y - height < NEAR_END) setCount(count + PAGE_ROWS);
+  };
+  const [overdueOpen, setOverdueOpen] = useState(false);
   // 날짜를 다시 잡는 중인 (지난) 항목
   const [redating, setRedating] = useState<PlacedItem | null>(null);
 
-  if (mixed.total === 0 && mixed.groups.length === 0) {
+  if (page.groups.length === 0 && upcoming.overdue.length === 0) {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar title="다가오는 일정" />
         {/* 꺼 둔 사람도 여기서 다시 켤 수 있게 */}
         <View className="gap-6 px-5 pt-2">
+          <MyTodosCard placed={placed} />
           <SpecialDaysToggle />
           {guide}
         </View>
@@ -179,7 +195,12 @@ function UpcomingList({
       <ScrollView
         contentContainerClassName="gap-6 px-5 pt-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        scrollEventThrottle={100}
+        onLayout={(e) => showMore({ height: e.nativeEvent.layout.height })}
+        onContentSizeChange={(_, content) => showMore({ content })}
+        onScroll={(e) => showMore({ y: e.nativeEvent.contentOffset.y })}
       >
+        <MyTodosCard placed={placed} />
         <SpecialDaysToggle />
         {clashes.length > 0 ? (
           <View className="gap-1 rounded-2xl px-4 py-3 bg-accent">
@@ -191,14 +212,61 @@ function UpcomingList({
           </View>
         ) : null}
         {guide}
-        {mixed.groups.map((group) => (
+        {/* 목록이 계속 이어져서 맨 아래에 두면 닿기 어렵다. 위에 접어 둔다 */}
+        {upcoming.overdue.length > 0 ? (
+          <View className="gap-2">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: overdueOpen }}
+              onPress={() => setOverdueOpen(!overdueOpen)}
+              className="min-h-11 flex-row items-center justify-between active:opacity-60"
+            >
+              <Text weight="700" size={15}>
+                날짜가 지났어요 · {upcoming.overdue.length}
+              </Text>
+              <Icon
+                as={overdueOpen ? ChevronUp : ChevronDown}
+                size={18}
+                className="text-muted-foreground"
+              />
+            </Pressable>
+            {overdueOpen ? (
+              <>
+                <Text variant="muted" size={12}>
+                  다녀왔으면 기록을 남기고, 못 갔으면 날짜를 다시 잡아 봐요.
+                </Text>
+                {upcoming.overdue.map((item) => (
+                  <UpcomingRow
+                    key={item.id}
+                    placed={placeOf.get(item)!}
+                    tagged={all}
+                    overdue
+                    onRedate={() => setRedating(placeOf.get(item)!)}
+                  />
+                ))}
+              </>
+            ) : null}
+          </View>
+        ) : null}
+        {page.groups.map((group) => (
           <View key={group.key} className="gap-2">
             <Text weight="700" size={15}>
-              {group.label} · {group.rows.length}
+              {group.label} · {group.size}
             </Text>
             {group.rows.map((row) =>
               row.type === 'special' ? (
-                <SpecialDayRow key={row.special.key} special={row.special} />
+                <SpecialDayRow
+                  key={`${row.special.key}-${row.special.date}`}
+                  special={row.special}
+                />
+              ) : row.type === 'course' ? (
+                <CourseCard
+                  key={`c-${row.items[0].id}`}
+                  date={row.date}
+                  items={row.items}
+                  spaceId={placeOf.get(row.items[0])?.spaceId ?? null}
+                  tagged={all}
+                />
               ) : row.type === 'item' ? (
                 <UpcomingRow
                   key={row.item.id}
@@ -207,7 +275,7 @@ function UpcomingList({
                 />
               ) : (
                 <AnniversaryRow
-                  key={`a-${row.entry.anniversary.id}`}
+                  key={`a-${row.entry.anniversary.id}-${row.entry.date}`}
                   entry={row.entry}
                   today={today}
                 />
@@ -215,26 +283,6 @@ function UpcomingList({
             )}
           </View>
         ))}
-
-        {upcoming.overdue.length > 0 ? (
-          <View className="gap-2">
-            <Text weight="700" size={15}>
-              날짜가 지났어요 · {upcoming.overdue.length}
-            </Text>
-            <Text variant="muted" size={12}>
-              다녀왔으면 기록을 남기고, 못 갔으면 날짜를 다시 잡아 봐요.
-            </Text>
-            {upcoming.overdue.map((item) => (
-              <UpcomingRow
-                key={item.id}
-                placed={placeOf.get(item)!}
-                tagged={all}
-                overdue
-                onRedate={() => setRedating(placeOf.get(item)!)}
-              />
-            ))}
-          </View>
-        ) : null}
       </ScrollView>
 
       <DatePickerSheet
@@ -289,6 +337,78 @@ function SpecialDayRow({ special }: { special: SpecialDate }) {
         {goalDday(special.date)}
       </Text>
     </Pressable>
+  );
+}
+
+/** 같은 날로 잡은 가까운 곳들: 도는 순서대로 한 묶음으로 */
+function CourseCard({
+  date,
+  items,
+  spaceId,
+  tagged,
+}: {
+  date: string;
+  items: BucketItem[];
+  spaceId: string | null;
+  tagged: boolean;
+}) {
+  const day = dayjs(date);
+  return (
+    <View className="gap-1 rounded-2xl border border-border bg-card p-4">
+      <View className="flex-row items-center justify-between pb-1">
+        <View className="gap-0.5">
+          <Text weight="700" size={15}>
+            {day.format(
+              day.isSame(dayjs(), 'year')
+                ? 'M월 D일 (dd)'
+                : 'YYYY년 M월 D일 (dd)'
+            )}
+          </Text>
+          {tagged ? <SpaceTag spaceId={spaceId} /> : null}
+        </View>
+        <Text weight="700" size={15} className="text-primary">
+          {goalDday(date)}
+        </Text>
+      </View>
+      {items.map((item, i) => (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          onPress={() => openPlaced({ spaceId, item })}
+          className="flex-row items-center gap-3 py-2 active:opacity-60"
+        >
+          <ItemIcon item={item} size={40} bare />
+          <View className="flex-1 gap-0.5">
+            <Text weight="600" size={15} numberOfLines={1}>
+              {item.title}
+            </Text>
+            <Text variant="muted" size={12} numberOfLines={1}>
+              {i === 0
+                ? '처음 갈 곳'
+                : `걸어서 ${walkBetween(items[i - 1], item)}분쯤 뒤`}
+            </Text>
+          </View>
+          <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
+        </Pressable>
+      ))}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          // 코스 화면은 지금 공간의 항목을 읽는다
+          enterSpaceOf(spaceId);
+          router.push({
+            pathname: '/item/course',
+            params: { ids: items.map((it) => it.id).join(',') },
+          });
+        }}
+        className="mt-1 h-11 flex-row items-center justify-center gap-2 rounded-full bg-accent active:opacity-70"
+      >
+        <Icon as={Route} size={16} className="text-primary" />
+        <Text weight="600" size={14}>
+          코스 보기
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 

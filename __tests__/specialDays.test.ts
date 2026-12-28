@@ -108,7 +108,9 @@ describe('특별한 날', () => {
             ? r.item.id
             : r.type === 'special'
               ? r.special.title
-              : r.entry.label
+              : r.type === 'anniversary'
+                ? r.entry.label
+                : r.items.length
         ),
       ])
     ).toEqual([

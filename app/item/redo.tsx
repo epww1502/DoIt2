@@ -12,7 +12,7 @@ import { BottomBar } from '@/components/bucket/BottomBar';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { hapticSelect, hapticSuccess } from '@/lib/haptics';
 import {
-  itemTodos,
+  copiedTodos,
   type BucketInput,
   type BucketItem,
 } from '@/lib/bucket/types';
@@ -35,7 +35,7 @@ function toInput(it: BucketItem): BucketInput {
     memo: it.memo,
     links: it.links ?? [],
     // 할 것은 체크를 다 풀어서 다시 담는다
-    todos: itemTodos(it).map((t) => ({ ...t, done: false })),
+    todos: copiedTodos(it),
   };
 }
 

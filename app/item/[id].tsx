@@ -42,6 +42,7 @@ import { QuickFill } from '@/components/bucket/QuickFill';
 import { LinkCard } from '@/components/bucket/LinkCard';
 import { RecordAlbum } from '@/components/bucket/RecordAlbum';
 import { TodoChecklist } from '@/components/bucket/TodoChecklist';
+import { AddToAnniversary } from '@/components/anniversary/AddToAnniversary';
 import { LinkedAnniversaryCard } from '@/components/anniversary/LinkedAnniversaryCard';
 import { StartedCard } from '@/components/bucket/StartedCard';
 import { EmptyState } from '@/components/bucket/EmptyState';
@@ -52,6 +53,7 @@ import { useKeyboardAwareForm } from '@/hooks/useKeyboardHeight';
 import { StarRating } from '@/components/bucket/StarRating';
 import { useReviewCtx } from '@/hooks/useReviewCtx';
 import { GoalCard } from '@/components/bucket/GoalCard';
+import { NearbyCard } from '@/components/bucket/NearbyCard';
 import {
   getCategory,
   isResting,
@@ -337,8 +339,9 @@ export default function BucketDetailScreen() {
           </View>
         ) : null}
 
-        {/* 어느 기념일에 할 것인지 */}
+        {/* 어느 기념일에 할 것인지. 아직 안 이었으면 넣기 */}
         <LinkedAnniversaryCard item={item} />
+        <AddToAnniversary item={item} />
 
         {/* 목표 날짜 (날씨 예보 · 캘린더에 넣기) */}
         <GoalCard item={item} />
@@ -374,6 +377,9 @@ export default function BucketDetailScreen() {
             <Icon as={ExternalLink} size={18} className="text-primary" />
           </Pressable>
         ) : null}
+
+        {/* 걸어갈 만한 곳에 담아 둔 것 (하루에 묶기) */}
+        <NearbyCard item={item} />
 
         {/* 장소가 있으면 고잇투(여행 일정 짜기)에서 이 장소를 넣어 일정을 짠다 */}
         {item.place && !done ? (

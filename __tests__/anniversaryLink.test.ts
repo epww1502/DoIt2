@@ -1,6 +1,9 @@
 import {
+  anniversaryChoices,
   followAnniversary,
   isPlannedFor,
+  linkExisting,
+  needsMove,
   removableWith,
 } from '@/lib/anniversary/link';
 import { pastRecords } from '@/lib/anniversary/past';
@@ -182,4 +185,45 @@ it('다른 날에 했어도 연결된 기록은 지난 기념일에 한 것으�
       '2027-01-10'
     )
   ).toEqual([]);
+});
+
+describe('putting an existing item on an anniversary', () => {
+  const trip: Anniversary = {
+    ...couple,
+    id: 'trip',
+    kind: 'trip',
+    title: '제주',
+    date: '2026-12-01',
+    rules: [],
+  };
+
+  test('lists the next day of each rule, nearest first, without past ones', () => {
+    const days = anniversaryChoices([trip, couple], TODAY);
+    expect(days.map((d) => d.label)).toEqual(['1주년', '400일']);
+    expect(days.every((d) => d.date >= TODAY)).toBe(true);
+  });
+
+  const [first] = anniversaryChoices([couple], TODAY);
+
+  test('sets the goal when there is none, and is not removed with the day', () => {
+    expect(linkExisting({ goal: null }, first, true)).toEqual({
+      anniversary: link({ added: false }),
+      goal: { date: '2027-01-12', remind: expect.any(Array) },
+    });
+  });
+
+  test('moves another date only when asked, keeping its reminders', () => {
+    const goal = { date: '2027-01-09', remind: [] };
+    expect(linkExisting({ goal }, first, true).goal).toEqual({
+      date: '2027-01-12',
+      remind: [],
+    });
+    expect(linkExisting({ goal }, first, false).goal).toBeUndefined();
+  });
+
+  test('keeps a date range that already covers the day', () => {
+    const goal = { date: '2027-01-11', until: '2027-01-13', remind: [] };
+    expect(needsMove(goal, first.date)).toBe(false);
+    expect(linkExisting({ goal }, first, true).goal).toBeUndefined();
+  });
 });

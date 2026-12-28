@@ -33,13 +33,25 @@ export function LinkedItems({
               {[
                 item.anniversary?.label,
                 item.goal
-                  ? dayjs(item.goal.date).format('M월 D일 (dd)')
+                  ? // 매년 하기로 다음 해에 넣어 둔 것은 연도까지
+                    dayjs(item.goal.date).format(
+                      dayjs(item.goal.date).isSame(dayjs(), 'year')
+                        ? 'M월 D일 (dd)'
+                        : 'YYYY년 M월 D일 (dd)'
+                    )
                   : '날짜 미정',
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
           </View>
+          {item.repeat ? (
+            <View className="rounded-full px-2 py-0.5 bg-accent">
+              <Text weight="700" size={12} className="text-primary">
+                매년
+              </Text>
+            </View>
+          ) : null}
           <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
         </Pressable>
       ))}

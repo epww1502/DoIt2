@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import { onNotificationOpen, registerForPush, type PushData } from '@/lib/push';
-import { useBucketStore } from '@/store/useBucketStore';
+import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { spacesSettled, useSpaceStore } from '@/store/useSpaceStore';
 
@@ -58,7 +58,12 @@ export async function openFromNotification(data: PushData) {
       pathname: '/anniversary/letter',
       params: { id: data.letterId },
     });
-  } else if (anniversary) {
+  } else if (anniversary && data.anniversaryId) {
+    router.push({
+      pathname: '/anniversary/edit',
+      params: { id: data.anniversaryId, space: spaceId ?? LOCAL_KEY },
+    });
+  } else if (anniversary && !itemId) {
     router.push('/anniversary');
   } else if (itemId) {
     router.push({

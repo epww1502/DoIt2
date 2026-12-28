@@ -548,10 +548,10 @@ export function specialDatesBetween(from: string, to: string): SpecialDate[] {
 /** 며칠 안에 오는 것만 다가오는 일정에 보인다 */
 const UPCOMING_DAYS = 60;
 
-export function upcomingSpecialDates(today: string) {
+export function upcomingSpecialDates(today: string, days = UPCOMING_DAYS) {
   return specialDatesBetween(
     today,
-    dayjs(today).add(UPCOMING_DAYS, 'day').format(DATE_FORMAT)
+    dayjs(today).add(days, 'day').format(DATE_FORMAT)
   );
 }
 

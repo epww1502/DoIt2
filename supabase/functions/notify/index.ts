@@ -21,6 +21,8 @@
 //    날짜를 아직 안 정했으면 누를 때 다 되는 날은 그 날로 정할지 묻고, 아니면 되는 날 고르는 창을 연다)
 // - { spaceId, event: 'goal', itemIds: [string] }  날짜를 정함 (목표 날짜)
 //   (정한 날은 항목에서 읽는다. 지난 날이거나 이미 해냈으면 보내지 않는다. 알림함에는 kind 'added', detail 'dates')
+// - { spaceId, event: 'assigned', itemIds: [string], todoIds: string[], userIds: string[] }  할 것을 맡김
+//   (userIds 중 지금도 그 할 것을 맡고 있는 사람에게만. 알림함에는 kind 'added')
 //
 // 같은 사람이 같은 항목으로 똑같은 알림을 10분 안에 다시 보내면 무시한다 (알림함의 actor_id로 구분).
 //
@@ -48,6 +50,7 @@ const PUSH_GROUP: Record<string, string> = {
   reviewed: 'record',
   photos: 'record',
   todo: 'todo',
+  assigned: 'todo',
   commented: 'comment',
   liked: 'like',
   wanted: 'plan',
@@ -73,9 +76,12 @@ type Body = {
     | 'liked'
     | 'wanted'
     | 'dates'
-    | 'goal';
+    | 'goal'
+    | 'assigned';
   itemIds?: string[];
   todoIds?: string[];
+  /** event 'assigned': 새로 맡은 사람들 */
+  userIds?: string[];
   /** event 'photos': 새로 올린 사진 수 */
   photoCount?: number;
   /** event 'liked': 하트를 누른 사진 경로 */
@@ -84,7 +90,12 @@ type Body = {
   day?: string;
 };
 
-type Todo = { id?: string; text?: string; done?: boolean };
+type Todo = {
+  id?: string;
+  text?: string;
+  done?: boolean;
+  assignees?: string[] | null;
+};
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -173,6 +184,7 @@ Deno.serve(async (req) => {
       'wanted',
       'dates',
       'goal',
+      'assigned',
     ].includes(event ?? '') ||
     !itemIds.length ||
     (event === 'liked' && !body.photoPath)
@@ -217,6 +229,13 @@ Deno.serve(async (req) => {
       return json({ sent: 0 });
     }
     others = [owner];
+  }
+
+  // 맡김: 새로 맡은 사람에게만 (정말 맡고 있는지는 아래에서 할 것을 읽고 본다)
+  if (event === 'assigned') {
+    const to = new Set(body.userIds ?? []);
+    others = others.filter((id) => to.has(id));
+    if (others.length === 0) return json({ sent: 0 });
   }
 
   // 하고 싶어요: 방금 누른 것 중 얼마 전에 알리지 않은 것만 (지금 몇 명인지와 내가 되는 날도 같이)
@@ -372,6 +391,24 @@ Deno.serve(async (req) => {
         ? quote(checked[0].text!)
         : `${quote(checked[0].text!)} 외 ${checked.length - 1}개`;
     message = `${name}님이 ${quote(first.title)}에서 ${what}을(를) 했어요 ✓`;
+  } else if (event === 'assigned') {
+    const wanted = new Set((body.todoIds ?? []).slice(0, 30));
+    const given = ((first.todos as Todo[] | null) ?? []).filter(
+      (t) => t.id && wanted.has(t.id) && !t.done && t.text
+    );
+    // 그 사이 뺐으면 보내지 않는다. 앱이 같은 것을 맡은 사람끼리 묶어서 보낸다
+    others = others.filter((id) =>
+      given.some((t) => t.assignees?.includes(id))
+    );
+    const mine = given.filter((t) =>
+      others.every((id) => t.assignees?.includes(id))
+    );
+    if (others.length === 0 || mine.length === 0) return json({ sent: 0 });
+    const what =
+      mine.length === 1
+        ? quote(mine[0].text!)
+        : `${quote(mine[0].text!)} 외 ${mine.length - 1}개`;
+    message = `${name}님이 ${quote(first.title)}에서 ${what}을(를) 맡겼어요 🙋`;
   } else if (event === 'photos') {
     const count = Math.min(Math.max(Math.round(body.photoCount ?? 1), 1), 5);
     message = `${name}님이 ${quote(first.title)}에 사진 ${count}장을 올렸어요 📷`;
@@ -414,7 +451,16 @@ Deno.serve(async (req) => {
     if (!from || first.done || last! < koreanToday()) return json({ sent: 0 });
     const when =
       until && goal!.until !== goal!.date ? `${from}~${until}` : from;
-    message = `${name}님이 ${quote(first.title)} 날짜를 ${when}로 ${DECIDED}`;
+    // 하루에 묶은 것: 같은 날로 함께 정한 것만 센다
+    const together = fresh.filter(
+      (it) =>
+        !it.done && (it.goal as { date?: string } | null)?.date === goal!.date
+    ).length;
+    const what =
+      together > 1
+        ? `${quote(first.title)} 외 ${together - 1}개`
+        : quote(first.title);
+    message = `${name}님이 ${what} 날짜를 ${when}로 ${DECIDED}`;
   } else if (event === 'commented') {
     const body = commentOf.get(first.id)?.body ?? '';
     const short = body.length > 30 ? `${body.slice(0, 30)}…` : body;
@@ -465,11 +511,14 @@ Deno.serve(async (req) => {
 
   // 날짜 정함: 마지막으로 알린 날짜와 같으면 또 보내지 않는다 (다른 날로 바꿨다가 되돌린 것은 알린다)
   if (event === 'goal') {
-    const { data: recent } = await admin
+    const told = admin
       .from('notifications')
       .select('body')
-      .eq('space_id', spaceId)
-      .eq('item_id', first.id)
+      .eq('space_id', spaceId);
+    // 여러 개를 한 번에 정한 알림은 항목 없이 남는다
+    const { data: recent } = await (
+      itemId ? told.eq('item_id', itemId) : told.is('item_id', null)
+    )
       .eq('detail', 'dates')
       .like('body', `%${DECIDED}`)
       .gte('created_at', new Date(Date.now() - WANTED_QUIET_MS).toISOString())
@@ -484,7 +533,7 @@ Deno.serve(async (req) => {
     const since = new Date(Date.now() - FRESH_MS).toISOString();
     const same = admin
       .from('notifications')
-      .select('id')
+      .select('user_id')
       .eq('space_id', spaceId)
       .eq('actor_id', actor)
       .eq('body', message)
@@ -492,8 +541,15 @@ Deno.serve(async (req) => {
     // 여러 개를 한 번에 담은 알림은 항목 없이 남는다
     const { data: recent } = await (
       itemId ? same.eq('item_id', itemId) : same.is('item_id', null)
-    ).limit(1);
-    if (recent?.length) return json({ sent: 0 });
+    ).limit(100);
+    if (event === 'assigned') {
+      // 사람마다 다르게 보내서, 이미 받은 사람만 뺀다
+      const told = new Set((recent ?? []).map((n) => n.user_id));
+      others = others.filter((id) => !told.has(id));
+      if (others.length === 0) return json({ sent: 0 });
+    } else if (recent?.length) {
+      return json({ sent: 0 });
+    }
   }
 
   // 알림함 (실패해도 푸시는 보낸다)
@@ -510,7 +566,10 @@ Deno.serve(async (req) => {
             ? 'done'
             : event === 'photos' || event === 'liked'
               ? 'reviewed'
-              : event === 'wanted' || event === 'dates' || event === 'goal'
+              : event === 'wanted' ||
+                  event === 'dates' ||
+                  event === 'goal' ||
+                  event === 'assigned'
                 ? 'added'
                 : event,
         detail:
@@ -539,7 +598,10 @@ Deno.serve(async (req) => {
       .filter((p) => (p.push_muted ?? []).includes(group))
       .map((p) => p.user_id)
   );
-  const tokens = (allTokens ?? []).filter((t) => !muted.has(t.user_id));
+  const to = new Set(others);
+  const tokens = (allTokens ?? []).filter(
+    (t) => to.has(t.user_id) && !muted.has(t.user_id)
+  );
   if (!tokens.length) return json({ sent: 0 });
 
   const messages = tokens.map((t) => ({

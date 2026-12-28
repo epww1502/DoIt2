@@ -1,7 +1,13 @@
 import dayjs from 'dayjs';
-import { router, useIsFocused } from 'expo-router';
+import { router, useIsFocused, useScrollToTop } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import {
+  type ComponentRef,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -127,6 +133,9 @@ export default function PickScreen() {
   // 눈·비 오는 날 배경. 다른 탭을 보는 동안은 멈추게 아예 뺀다
   const weatherScene = useSettingsStore((s) => s.weatherScene);
   const focused = useIsFocused();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // 보고 있는 탭을 한 번 더 누르면 맨 위로
+  useScrollToTop(scrollRef);
   const shownWeather =
     weatherScene && focused && weatherState.status === 'ready'
       ? weatherState.weather
@@ -417,6 +426,7 @@ export default function PickScreen() {
             ) : (
               // 위 옵션이 늘어 공간이 좁아도 카드가 아래 버튼과 겹치지 않게 스크롤 안에 둔다
               <ScrollView
+                ref={scrollRef}
                 className="flex-1"
                 contentContainerClassName={cn(
                   'grow justify-center px-5',

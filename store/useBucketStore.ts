@@ -18,10 +18,14 @@ import {
   type ItemReview,
   type RecordPhoto,
   applyTodoOps,
+  copiedTodos,
   itemTodos,
   newTodoId,
   nextRestUntil,
   type TodoOp,
+  type AnniversaryLink,
+  type GoalRemind,
+  DEFAULT_GOAL_REMIND,
 } from '@/lib/bucket/types';
 import {
   isNetworkError,
@@ -30,9 +34,10 @@ import {
   useConnectionStore,
 } from '@/lib/connection';
 import { celebrateChristmas } from '@/lib/christmas';
+import { groupByTodos } from '@/lib/bucket/assignees';
 import { notifySpace } from '@/lib/push';
 import * as remote from '@/lib/supabase/bucketRemote';
-import type { LinkMove } from '@/lib/anniversary/link';
+import { restUntilFor, type LinkMove } from '@/lib/anniversary/link';
 import { trashItems } from '@/lib/trash';
 import { myReview, reviewPhotos } from '@/lib/bucket/reviews';
 import type {
@@ -83,13 +88,29 @@ type BucketState = {
   addItemsTo: (target: string | null, inputs: BucketInput[]) => Promise<void>;
   /** 바꿀 칸만 넘겨도 된다 */
   updateItem: (id: string, input: Partial<BucketInput>) => void;
+  /** 가까운 곳들을 같은 날로 잡는다. ids는 도는 순서 */
+  planDay: (ids: string[], date: string) => void;
+  /** '매년 하기'로 다음 해 것이 된 항목을 다음 해 기념일에 잇는다 (한 달 전까지는 목록에서 쉰다) */
+  planNextYear: (
+    id: string,
+    anniversary: AnniversaryLink,
+    remind: GoalRemind[]
+  ) => void;
   /** 기념일 날짜를 바꿔서 연결된 것을 함께 옮긴다 (하나하나 알리지 않는다) */
   followAnniversary: (moves: LinkMove[]) => void;
   /**
    * 할 것 하나를 체크하거나 푼다 / 할 것을 하나 더한다.
    * 공간에서는 목록 전체 대신 이 변경만 서버에 보내서, 동시에 체크해도 서로 지우지 않는다
    */
-  checkTodo: (itemId: string, todoId: string, done: boolean) => void;
+  checkTodo: (
+    itemId: string,
+    todoId: string,
+    done: boolean,
+    /** 지금 보는 곳이 아닌 공간의 항목이면 그 공간 (전체 보기) */
+    spaceId?: string
+  ) => void;
+  /** 할 것을 맡을 사람을 정한다 (빈 목록이면 없앤다). 새로 맡은 사람에게만 알린다 */
+  assignTodo: (itemId: string, todoId: string, userIds: string[]) => void;
   addTodo: (itemId: string, text: string) => void;
   /** 여러 개를 한 번에 휴지통으로 옮긴다 (사진은 휴지통에서 사라질 때 지운다) */
   removeItems: (ids: string[]) => void;
@@ -102,12 +123,13 @@ type BucketState = {
   /**
    * 사진이 새로 바뀌었으면 서버에 올린 뒤 저장한다.
    * 공간: record의 사진은 기록에 함께 붙은 예전 사진, myPhotos는 내가 올린 사진 (내 평가에 붙는다)
+   * '매년 하기'라서 다음 해 것을 새로 담았으면 그 항목의 id를 돌려준다
    */
   recordDone: (
     id: string,
     record: DoneRecord,
     myPhotos?: RecordPhoto[]
-  ) => Promise<void>;
+  ) => Promise<string | null>;
   /**
    * 공간: 내 평가만 따로 남기거나 건너뛴다 (rating null이면 건너뜀).
    * 다른 사람이 먼저 기록한 항목에서 쓴다. 날짜·사진은 그대로 둔다
@@ -275,6 +297,35 @@ function scheduleTodoNotify(spaceId: string, itemId: string, todoId: string) {
   todoNotify.set(key, { spaceId, todoIds, timer });
 }
 
+/** 맡을 사람을 정하면 잠깐 모았다가, 새로 맡은 사람에게 한 번에 알린다 (다시 뺐으면 서버가 거른다) */
+const assignNotify = new Map<
+  string,
+  {
+    assigned: Map<string, Set<string>>;
+    timer: ReturnType<typeof setTimeout>;
+  }
+>();
+function scheduleAssignNotify(
+  spaceId: string,
+  itemId: string,
+  todoId: string,
+  userIds: string[]
+) {
+  const key = `${spaceId}:${itemId}`;
+  const prev = assignNotify.get(key);
+  if (!prev && userIds.length === 0) return;
+  if (prev) clearTimeout(prev.timer);
+  const assigned = prev?.assigned ?? new Map<string, Set<string>>();
+  assigned.set(todoId, new Set([...(assigned.get(todoId) ?? []), ...userIds]));
+  const timer = setTimeout(() => {
+    assignNotify.delete(key);
+    for (const { todoIds, userIds: to } of groupByTodos(assigned)) {
+      notifySpace(spaceId, 'assigned', [itemId], { todoIds, userIds: to });
+    }
+  }, TODO_NOTIFY_DELAY_MS);
+  assignNotify.set(key, { assigned, timer });
+}
+
 /** 서버에서 받은 항목에 아직 안 올라간 내 할 것 변경을 다시 얹는다 */
 function withPendingTodos(item: BucketItem, ops: TodoOp[] | undefined) {
   if (!ops || ops.length === 0) return item;
@@ -359,15 +410,19 @@ export const useBucketStore = create<BucketState>()(
       };
 
       /** 할 것 변경을 폰에 바로 반영하고, 공간이면 이 변경만 서버에 보낸다 */
-      const changeTodos = (itemId: string, ops: TodoOp[]) => {
-        const prev = findItem(itemId);
+      const changeTodos = (
+        itemId: string,
+        ops: TodoOp[],
+        spaceId = get().spaceId
+      ) => {
+        const prev = spaceId ? findIn(spaceId, itemId) : findItem(itemId);
         if (!prev) return;
-        replaceItem(itemId, {
-          ...prev,
-          todos: applyTodoOps(itemTodos(prev), ops),
-        });
-        const { spaceId } = get();
-        if (!spaceId) return;
+        const next = { ...prev, todos: applyTodoOps(itemTodos(prev), ops) };
+        if (!spaceId) {
+          replaceItem(itemId, next);
+          return;
+        }
+        patchIn(spaceId, next);
         useOutboxStore.getState().queueTodoOps(spaceId, itemId, ops);
         flushSoon();
       };
@@ -475,9 +530,15 @@ export const useBucketStore = create<BucketState>()(
               .map((r) => r.item.id);
             if (ids.length > 0) notifySpace(spaceId, 'added', ids);
             // 날짜를 정했으면 상대도 바로 알게 (몇 월 며칠인지는 서버가 항목에서 읽는다)
-            for (const r of ready) {
-              if (r.entry.notify === 'goal')
-                notifySpace(spaceId, 'goal', [r.item.id]);
+            // 하루에 묶은 것은 하나하나 말고 날짜별로 한 번에 알린다
+            const byDate = new Map<string, string[]>();
+            for (const { entry, item } of ready) {
+              if (entry.notify !== 'goal' || !item.goal) continue;
+              const day = `${item.goal.date}~${item.goal.until ?? ''}`;
+              byDate.set(day, [...(byDate.get(day) ?? []), item.id]);
+            }
+            for (const sameDay of byDate.values()) {
+              notifySpace(spaceId, 'goal', sameDay);
             }
           }
         }
@@ -654,6 +715,44 @@ export const useBucketStore = create<BucketState>()(
           return created.map((it) => it.id);
         },
 
+        planDay: (ids, date) => {
+          const moved: BucketItem[] = [];
+          const same: BucketItem[] = [];
+          ids.forEach((id, order) => {
+            const prev = findItem(id);
+            if (!prev) return;
+            const remind = prev.goal?.remind ?? DEFAULT_GOAL_REMIND;
+            const next: BucketItem = {
+              ...prev,
+              goal: { date, until: null, remind, order },
+            };
+            replaceItem(id, next);
+            (prev.goal?.date === date ? same : moved).push(next);
+          });
+          // 이미 그날로 잡혀 있던 것은 순서만 바뀌어서 알리지 않는다
+          pushItems(same, undefined, false, ['goal']);
+          pushItems(moved, 'goal', false, ['goal']);
+        },
+
+        planNextYear: (id, anniversary, remind) => {
+          const prev = findItem(id);
+          if (!prev) return;
+          const { date } = anniversary;
+          const next: BucketItem = {
+            ...prev,
+            anniversary,
+            goal: { date, remind, until: null },
+            repeat: { every: 'year', restUntil: restUntilFor(date) },
+          };
+          replaceItem(id, next);
+          // 한 해 뒤의 일이라 상대에게 '날짜를 정했어요'를 보내지 않는다
+          pushItems([next], undefined, false, [
+            'anniversary',
+            'goal',
+            'repeat',
+          ]);
+        },
+
         updateItem: (id, input) => {
           const prev = findItem(id);
           if (!prev) return;
@@ -694,21 +793,45 @@ export const useBucketStore = create<BucketState>()(
 
         followAnniversary: (moves) => {
           const changed: BucketItem[] = [];
-          for (const { id, goal, anniversary } of moves) {
+          for (const { id, goal, anniversary, repeat } of moves) {
             const prev = findItem(id);
             if (!prev) continue;
-            const next = { ...prev, goal, anniversary };
+            const next = {
+              ...prev,
+              goal,
+              anniversary,
+              repeat: repeat ?? prev.repeat,
+            };
             replaceItem(id, next);
             changed.push(next);
           }
-          pushItems(changed, undefined, false, ['goal', 'anniversary']);
+          pushItems(changed, undefined, false, [
+            'goal',
+            'anniversary',
+            'repeat',
+          ]);
         },
 
-        checkTodo: (itemId, todoId, done) => {
-          changeTodos(itemId, [{ type: 'check', todoId, done }]);
+        checkTodo: (itemId, todoId, done, inSpace) => {
+          const spaceId = inSpace ?? get().spaceId;
+          changeTodos(itemId, [{ type: 'check', todoId, done }], spaceId);
           // 체크했을 때만 같은 공간 사람들에게 알린다 (잠깐 모았다가)
-          const { spaceId } = get();
           if (done && spaceId) scheduleTodoNotify(spaceId, itemId, todoId);
+        },
+
+        assignTodo: (itemId, todoId, userIds) => {
+          const { spaceId } = get();
+          const todo = itemTodos(findItem(itemId)).find((t) => t.id === todoId);
+          if (!spaceId || !todo) return;
+          const before = todo.assignees ?? [];
+          changeTodos(itemId, [{ type: 'assign', todoId, assignees: userIds }]);
+          const me = useSpaceStore.getState().userId;
+          scheduleAssignNotify(
+            spaceId,
+            itemId,
+            todoId,
+            userIds.filter((id) => id !== me && !before.includes(id))
+          );
         },
 
         addTodo: (itemId, text) =>
@@ -789,9 +912,10 @@ export const useBucketStore = create<BucketState>()(
 
         recordDone: async (id, record, myPhotos) => {
           const target = findItem(id);
-          if (!target) return;
+          if (!target) return null;
           const prev = target.done;
           const { spaceId } = get();
+          let renewed: string | null = null;
 
           // 공간이면 새로 고른 사진(서버 경로가 아직 없음)을 먼저 올려본다.
           // 오프라인이라 못 올린 사진은 폰 파일로 남겨두고, 다시 연결되면 대기열이 올린다
@@ -851,12 +975,8 @@ export const useBucketStore = create<BucketState>()(
               place: renew.place ?? null,
               memo: renew.memo,
               links: renew.links ?? [],
-              // 할 것은 체크를 풀어서
-              todos: itemTodos(renew).map((t) => ({
-                ...t,
-                id: newTodoId(),
-                done: false,
-              })),
+              // 할 것은 체크를 풀고, 맡은 사람은 다시 정하게
+              todos: copiedTodos(renew),
               createdAt: new Date().toISOString(),
               done: null,
               repeat: {
@@ -869,6 +989,7 @@ export const useBucketStore = create<BucketState>()(
             };
             set({ items: [copy, ...get().items] });
             pushItems([copy], undefined, true);
+            renewed = copy.id;
           }
           if (spaceId) {
             // 별점·소감은 내 평가로. 처음 남긴 기록이면 'done', 남이 남긴 기록에 더하면 'reviewed' 알림
@@ -885,6 +1006,7 @@ export const useBucketStore = create<BucketState>()(
               !prev ? 'done' : hadMine ? undefined : 'reviewed'
             );
           }
+          return renewed;
         },
 
         saveMyReview: (id, review) => {

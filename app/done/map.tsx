@@ -99,7 +99,7 @@ function VisitedCard({ item }: { item: BucketItem }) {
     >
       {photo ? (
         <View className="h-16 w-16 overflow-hidden rounded-xl bg-accent">
-          <PhotoImage photo={photo} style={{ width: 64, height: 64 }} />
+          <PhotoImage photo={photo} style={{ width: 64, height: 64 }} small />
         </View>
       ) : null}
       <View className="flex-1 gap-1">

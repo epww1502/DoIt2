@@ -89,6 +89,7 @@ export async function applyReminders(
             spaceId: entry.spaceId,
             itemId: entry.itemId,
             kind: entry.kind,
+            anniversaryId: entry.anniversaryId,
             specialDay: specialDayOfEntry(entry),
           },
         },

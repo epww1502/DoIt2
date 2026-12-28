@@ -17,6 +17,8 @@ export type LocalInboxEntry = {
   body: string;
   spaceId: string | null;
   itemId: string | null;
+  /** 그날 하기로 한 것이 여럿인 기념일 알림: 누르면 그 기념일 화면으로 */
+  anniversaryId?: string;
 };
 
 type LocalInboxState = {

@@ -32,6 +32,8 @@ export type InboxEntry = {
   itemId: string | null;
   /** 도착한 편지 알림이면 그 편지 */
   letterId?: string | null;
+  /** 여러 개를 하기로 한 기념일 알림이면 그 기념일 */
+  anniversaryId?: string;
   unread: boolean;
 };
 

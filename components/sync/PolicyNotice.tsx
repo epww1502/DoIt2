@@ -8,9 +8,15 @@ import { useSpaceStore } from '@/store/useSpaceStore';
 
 /**
  * 어느 방침까지 알렸는지 기억하는 값. 방침을 바꾸면 이 날짜와 아래 문구를 바꾼다 (바꾸면 한 번 더 알린다).
- * 12월 28일 안내('나만 보기'가 서버에 저장되는 것)를 이미 본 사람에게도 매일 백업하는 것을 알리려고 바꿨다.
+ * 실제로 내보내는 날에 맞춘다 (site/privacy.html의 시행일과 같게).
  */
-export const POLICY_DATE = '2026-12-29';
+export const POLICY_DATE = '2026-12-30';
+/** 바로 앞 안내. 이것도 못 본 사람에게는 그때 바뀐 것까지 같이 알린다 */
+const LAST_POLICY = '2026-12-29';
+const NEW_POLICY =
+  '6개월 동안 한 번도 열지 않은 계정은 지워요. 지우기 30일 전에 알림을 보내요.\n\n앱을 한 번만 열어도 6개월이 다시 시작돼요. 함께 쓰는 공간이 있으면 지우지 않아요.';
+const LAST_CHANGES =
+  "실수로 사라진 데이터를 되살릴 수 있게 하루에 한 번 백업하고, 길어도 7일 뒤에 지워요. 앱에서 지운 것도 백업에는 최대 7일 남을 수 있어요. 계정을 삭제하면 백업에서도 바로 지워요.\n\n'나만 보기'에 담은 버킷리스트, 기록, 사진, 기념일도 서버의 개인 공간에 저장돼요. 나만 볼 수 있고, 폰을 바꿔도 남아요. 함께 쓰는 공간의 기념일은 같은 공간 멤버가 함께 보고 고칠 수 있고, 기념일 편지는 정한 날까지 쓴 사람만 볼 수 있어요.";
 const POLICY_URL = 'https://doit2app.github.io/privacy.html';
 
 /**
@@ -27,7 +33,8 @@ export function PolicyNotice() {
     const check = () => {
       const { policyNoticeSeen, setPolicyNoticeSeen } =
         useSettingsStore.getState();
-      if (policyNoticeSeen === POLICY_DATE) return;
+      const seen = policyNoticeSeen;
+      if (seen === POLICY_DATE) return;
       setPolicyNoticeSeen(POLICY_DATE);
 
       const { items, cache } = useBucketStore.getState();
@@ -37,15 +44,19 @@ export function PolicyNotice() {
         useSpaceStore.getState().spaces.length > 0;
       if (!existing) return;
       showAlert(
-        '개인정보처리방침이 바뀌었어요',
-        "실수로 사라진 데이터를 되살릴 수 있게 하루에 한 번 백업하고, 길어도 7일 뒤에 지워요. 앱에서 지운 것도 백업에는 최대 7일 남을 수 있어요. 계정을 삭제하면 백업에서도 바로 지워요.\n\n'나만 보기'에 담은 버킷리스트, 기록, 사진, 기념일도 서버의 개인 공간에 저장돼요. 나만 볼 수 있고, 폰을 바꿔도 남아요. 함께 쓰는 공간의 기념일은 같은 공간 멤버가 함께 보고 고칠 수 있고, 기념일 편지는 정한 날까지 쓴 사람만 볼 수 있어요. 2026년 12월 29일부터 적용돼요.",
+        '오래 안 쓴 계정을 정리해요',
+        seen === LAST_POLICY ? NEW_POLICY : `${NEW_POLICY}\n\n${LAST_CHANGES}`,
+        // 읽고 닫는 안내라 '확인'이 앞선다 (cancel은 회색 왼쪽 자리)
         [
           {
             text: '자세히 보기',
+            style: 'cancel',
             onPress: () => void Linking.openURL(POLICY_URL).catch(() => {}),
           },
-          { text: '확인', style: 'cancel' },
-        ]
+          { text: '확인' },
+        ],
+        // 바깥을 누르면 '자세히 보기'(cancel)가 눌린 것이 되어서 버튼으로만 닫는다
+        { cancelable: false }
       );
     };
     // 설정을 다 불러온 뒤에 본다 (불러오기 전에는 '본 적 없음'으로 보여서 매번 뜰 수 있다)

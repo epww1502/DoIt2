@@ -2,9 +2,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
+import { localPhotoUri, PHOTO_DIR } from '@/lib/bucket/localPhoto';
 import { showAlert } from '@/lib/dialog';
-
-const PHOTO_DIR = 'photos';
 
 /**
  * 사진을 하나도 못 받았을 때 안내. 아이폰은 iCloud에만 있는 사진을 고르면 원본을 받아 와야 하는데,
@@ -139,7 +138,7 @@ async function shrinkPhoto(uri: string, width: number, height: number) {
 export function deletePhoto(uri: string | null | undefined) {
   if (!uri) return;
   try {
-    const file = new File(uri);
+    const file = new File(localPhotoUri(uri));
     if (file.exists) file.delete();
   } catch {
     // 지우기 실패는 치명적이지 않아서 무시

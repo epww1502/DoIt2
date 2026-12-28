@@ -16,7 +16,11 @@ export const PUSH_GROUPS = [
     label: '기록·평가',
     description: '기록을 남기거나 평가·사진을 더하면',
   },
-  { key: 'todo', label: '할 것 체크', description: '할 것을 체크하면' },
+  {
+    key: 'todo',
+    label: '할 것',
+    description: '할 것을 체크하거나 나에게 맡기면',
+  },
   { key: 'comment', label: '댓글', description: '댓글이 달리면' },
   { key: 'like', label: '사진 하트', description: '내 사진에 하트를 누르면' },
   {
