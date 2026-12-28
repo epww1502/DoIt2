@@ -42,6 +42,7 @@ import { QuickFill } from '@/components/bucket/QuickFill';
 import { LinkCard } from '@/components/bucket/LinkCard';
 import { RecordAlbum } from '@/components/bucket/RecordAlbum';
 import { TodoChecklist } from '@/components/bucket/TodoChecklist';
+import { AddToAnniversary } from '@/components/anniversary/AddToAnniversary';
 import { LinkedAnniversaryCard } from '@/components/anniversary/LinkedAnniversaryCard';
 import { StartedCard } from '@/components/bucket/StartedCard';
 import { EmptyState } from '@/components/bucket/EmptyState';
@@ -338,8 +339,9 @@ export default function BucketDetailScreen() {
           </View>
         ) : null}
 
-        {/* 어느 기념일에 할 것인지 */}
+        {/* 어느 기념일에 할 것인지. 아직 안 이었으면 넣기 */}
         <LinkedAnniversaryCard item={item} />
+        <AddToAnniversary item={item} />
 
         {/* 목표 날짜 (날씨 예보 · 캘린더에 넣기) */}
         <GoalCard item={item} />

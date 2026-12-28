@@ -10,9 +10,15 @@ import type {
   GoalInfo,
   RepeatInfo,
 } from '@/lib/bucket/types';
+import { DEFAULT_GOAL_REMIND } from '@/lib/bucket/types';
 import { DATE_FORMAT } from '@/lib/date';
 
-import { rulesOn, upcomingDates, type Occurrence } from './dates';
+import {
+  nextOfEachRule,
+  rulesOn,
+  upcomingDates,
+  type Occurrence,
+} from './dates';
 import type { Anniversary } from './types';
 
 /** 옮길 날을 찾을 때 내다볼 날 수의 한도 (매주 모임도 몇 년은 본다) */
@@ -152,4 +158,39 @@ export function followAnniversary(
       },
     ];
   });
+}
+
+export type AnniversaryChoice = Occurrence & { anniversary: Anniversary };
+
+/** 항목을 넣을 수 있는 다가오는 날들, 가까운 날부터 (1000일과 3주년은 따로). 다 지난 기념일은 없다 */
+export function anniversaryChoices(
+  anniversaries: Anniversary[],
+  today: string
+): AnniversaryChoice[] {
+  return anniversaries
+    .flatMap((anniversary) =>
+      nextOfEachRule(anniversary, today).map((day) => ({ ...day, anniversary }))
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** 잡아 둔 목표 날짜가 그날이 아니라서 옮길지 물어봐야 하는지 (그날이 낀 기간이면 그대로 둔다) */
+export function needsMove(goal: GoalInfo | null | undefined, date: string) {
+  return !!goal && (date < goal.date || date > (goal.until ?? goal.date));
+}
+
+/** 이미 있는 항목을 기념일에 넣을 때 바꿀 칸. move: 다른 날로 잡아 둔 목표 날짜도 그날로 옮길지 */
+export function linkExisting(
+  item: Pick<BucketItem, 'goal'>,
+  choice: AnniversaryChoice,
+  move: boolean
+): { anniversary: AnniversaryLink; goal?: GoalInfo } {
+  const { date, label, anniversary } = choice;
+  return {
+    // 원래 있던 것이라 기념일을 지워도 남는다
+    anniversary: { id: anniversary.id, date, label, added: false },
+    ...(!item.goal || (move && needsMove(item.goal, date))
+      ? { goal: { date, remind: item.goal?.remind ?? DEFAULT_GOAL_REMIND } }
+      : {}),
+  };
 }

@@ -63,6 +63,8 @@ export type AppStep =
   // ── 기념일 ──
   /** '이날 뭐 할까요?'에서 추천을 담았다 (detail: 기념일 종류) */
   | 'anniversary_idea_added'
+  /** 항목 화면에서 담아 둔 것을 기념일에 넣었다 (detail: 기념일 종류) */
+  | 'anniversary_item_linked'
   /** 기념일 자랑 카드를 저장·공유했다 (detail: save·share) */
   | 'anniversary_share'
   /** 기념일 편지 (detail: sent·draft·opened·reply·save_image·save_pdf). 내용은 남기지 않는다 */

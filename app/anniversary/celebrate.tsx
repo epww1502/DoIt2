@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, Mail } from 'lucide-react-native';
+import { ChevronRight, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -15,13 +15,14 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 
-import { Icon, Text } from '@/components/atoms';
+import { Button, Icon, Text } from '@/components/atoms';
 import { SHARE_COLOR } from '@/components/anniversary/ShareCards';
 import { PhotoImage } from '@/components/bucket/DonePhoto';
 import { Motion, useCountUp } from '@/components/bucket/report/Motion';
 import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { categoryTint } from '@/constants/categoryTint';
+import { useThemeMode } from '@/contexts/ThemeModeContext';
 import { enterSpaceOf, openPlaced } from '@/hooks/useAllSpaces';
 import { useLetters } from '@/hooks/useLetters';
 import { celebrationText } from '@/lib/anniversary/celebrate';
@@ -65,7 +66,9 @@ const CONFETTI = [
 const FALL_MS = 2600;
 
 /** 오늘 하기로 한 것을 이만큼만 펼친다 (나머지는 '외 N개') */
-const MAX_PLANNED = 2;
+const MAX_PLANNED = 3;
+/** 생일의 주황은 흰 글씨가 흐려서 이 화면에서만 조금 짙게 (3:1을 넘는다) */
+const BIRTHDAY_COLOR = '#EC6A14';
 const PHOTO_HEIGHT = 210;
 /** 이보다 낮게 줄여야 하면 사진을 아예 뺀다 */
 const MIN_PHOTO_HEIGHT = 90;
@@ -140,20 +143,32 @@ export default function CelebrateScreen() {
   }, [anniversary]);
   if (!anniversary || !text) return null;
 
-  const color = SHARE_COLOR[anniversary.kind];
+  const background =
+    anniversary.kind === 'birthday'
+      ? BIRTHDAY_COLOR
+      : SHARE_COLOR[anniversary.kind].strong;
   const { icon } = ANNIVERSARY_STYLE[anniversary.kind];
   const rows = planned.slice(0, MAX_PLANNED);
   const more = planned.length - rows.length;
-  // 하기로 한 것까지 보이면 자리가 모자라서, 작은 폰에서는 사진부터 줄인다
-  const needed =
-    insets.top +
+  // 아래 판이 커지면 자리가 모자라서, 작은 폰에서는 사진부터 줄인다
+  const sheetHeight =
     insets.bottom +
-    (arrived ? 204 : 136) +
-    (planned.length > 0 ? 200 + rows.length * 56 + (more > 0 ? 36 : 0) : 200);
-  const photoHeight = Math.min(PHOTO_HEIGHT, height - needed);
+    100 +
+    (arrived ? 68 : 0) +
+    (planned.length > 0 ? 44 + rows.length * 60 + (more > 0 ? 44 : 0) : 40);
+  const photoHeight = Math.min(
+    PHOTO_HEIGHT,
+    height - insets.top - sheetHeight - 190
+  );
   const showPhotos = photoHeight >= MIN_PHOTO_HEIGHT;
   const scale = photoHeight / PHOTO_HEIGHT;
+  // 편지가 왔거나 하기로 한 것이 있으면 그쪽이 먼저 보이게 '고르기'는 한 단계 물러난다
   const quiet = !!arrived || planned.length > 0;
+  const close = () => {
+    trackStep('anniversary_celebrate', 'close');
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
   const go = (pathname: '/anniversary/plan' | '/anniversary/share') => {
     // 고르는 화면·자랑 카드는 그 공간의 목록을 쓴다
     enterSpaceOf(spaceId);
@@ -168,10 +183,10 @@ export default function CelebrateScreen() {
   };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: color.strong }}>
+    <View className="flex-1" style={{ backgroundColor: background }}>
       <Confetti />
       <SafeAreaView edges={['top']} className="flex-1">
-        {/* 사진과 글은 버튼 위 남은 자리의 가운데에 */}
+        {/* 위: 축하. 사진과 글은 아래 판 위 남은 자리의 가운데에 */}
         <View className="flex-1 justify-center pb-6">
           <View style={{ height: showPhotos ? photoHeight : 0 }}>
             {!showPhotos ? null : photos.length ? (
@@ -239,231 +254,183 @@ export default function CelebrateScreen() {
             )}
           </View>
 
-          <View className="gap-1 px-6 pt-6">
-            <Motion kind="rise" active delay={700}>
-              <T size={15} weight="600" style={{ opacity: 0.9 }}>
+          <View className="items-center gap-1 px-6 pt-5">
+            <Motion kind="rise" active delay={500}>
+              <T size={19} weight="700">
                 오늘은
               </T>
             </Motion>
-            <Motion kind="drop" active delay={850}>
-              <View className="flex-row items-center gap-3">
-                <View className="shrink">
-                  <T size={46} weight="800" numberOfLines={1} lineHeight={56}>
-                    {text.label}
-                  </T>
-                </View>
-                <Motion
-                  kind="pop"
-                  active
-                  delay={1250}
-                  style={{
-                    width: 48,
-                    height: 32,
-                    borderRadius: 16,
-                    backgroundColor: '#FFD84D',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Icon as={icon} size={18} color="#191F28" strokeWidth={2.5} />
-                </Motion>
-              </View>
+            <Motion kind="drop" active delay={650}>
+              <T size={44} weight="800" numberOfLines={1} lineHeight={56}>
+                {text.label}
+              </T>
             </Motion>
-            <Motion kind="rise" active delay={1100}>
-              <T size={17} weight="600">
+            <Motion kind="rise" active delay={850}>
+              <T size={19} weight="700">
                 {text.line}
               </T>
             </Motion>
-            {planned.length === 0 ? (
-              <Motion kind="rise" active delay={1400}>
-                <Note note={text.note} />
-              </Motion>
-            ) : null}
           </View>
-          {planned.length > 0 ? (
-            <Motion
-              kind="rise"
-              active
-              delay={1400}
-              style={{ paddingHorizontal: 24, paddingTop: 20 }}
-            >
-              <PlannedCard
-                rows={rows}
-                total={planned.length}
-                ink={color.ink}
-                onOpen={(item) => {
-                  trackStep('anniversary_celebrate', 'item');
-                  openPlaced({ spaceId, item });
-                }}
-                onMore={() =>
-                  router.push({
-                    pathname: '/anniversary/edit',
-                    params: {
-                      id: anniversary.id,
-                      space: spaceId ?? LOCAL_KEY,
-                    },
-                  })
-                }
-              />
-            </Motion>
-          ) : null}
         </View>
 
+        {/* 아래: 오늘 할 것과 버튼을 한 판에 */}
         <View
-          className="gap-3 px-6"
-          style={{ paddingBottom: insets.bottom + 20 }}
+          className="gap-4 rounded-t-3xl bg-background px-5 pt-6"
+          style={{ paddingBottom: insets.bottom + 16 }}
         >
-          {arrived ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                trackStep('anniversary_celebrate', 'letter');
-                router.replace({
-                  pathname: '/anniversary/letter',
-                  params: { id: arrived.id },
-                });
+          {planned.length > 0 ? (
+            <PlannedList
+              rows={rows}
+              total={planned.length}
+              onOpen={(item) => {
+                trackStep('anniversary_celebrate', 'item');
+                openPlaced({ spaceId, item });
               }}
-              className="h-14 flex-row items-center justify-center gap-2 rounded-full active:opacity-80"
-              style={{ backgroundColor: '#FFFFFF' }}
-            >
-              <Icon as={Mail} size={18} color={color.ink} />
-              <Text weight="700" size={16} style={{ color: color.ink }}>
-                도착한 편지 열기
-              </Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              trackStep('anniversary_celebrate', 'plan');
-              go('/anniversary/plan');
-            }}
-            className="h-14 items-center justify-center rounded-full active:opacity-80"
-            // 편지가 왔거나 하기로 한 것이 있으면 그쪽이 먼저 보이게 한 단계 물러난다
-            style={{
-              backgroundColor: quiet ? 'rgba(0,0,0,0.18)' : '#FFFFFF',
-            }}
-          >
-            <Text
-              weight="700"
-              size={16}
-              style={{ color: quiet ? '#FFFFFF' : color.ink }}
-            >
-              {planned.length > 0 ? '더 고르기' : '이날 뭐 할까요?'}
-            </Text>
-          </Pressable>
-          <View className="flex-row">
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                trackStep('anniversary_celebrate', 'share');
-                go('/anniversary/share');
-              }}
-              className="h-12 flex-1 items-center justify-center active:opacity-60"
-            >
-              <T size={15} weight="600">
-                자랑 카드 만들기
-              </T>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                trackStep('anniversary_celebrate', 'close');
-                if (router.canGoBack()) router.back();
-                else router.replace('/');
-              }}
-              className="h-12 flex-1 items-center justify-center active:opacity-60"
-            >
-              <T size={15} weight="600" style={{ opacity: 0.85 }}>
-                닫기
-              </T>
-            </Pressable>
+              onMore={() =>
+                router.push({
+                  pathname: '/anniversary/edit',
+                  params: { id: anniversary.id, space: spaceId ?? LOCAL_KEY },
+                })
+              }
+            />
+          ) : (
+            <Note note={text.note} />
+          )}
+          <View className="gap-3">
+            {arrived ? (
+              <Button
+                label="도착한 편지 열기"
+                onPress={() => {
+                  trackStep('anniversary_celebrate', 'letter');
+                  router.replace({
+                    pathname: '/anniversary/letter',
+                    params: { id: arrived.id },
+                  });
+                }}
+              />
+            ) : null}
+            <View className="flex-row gap-2.5">
+              <Button
+                label="자랑 카드"
+                variant="soft"
+                accessibilityLabel="자랑 카드 만들기"
+                className={quiet ? 'flex-1' : undefined}
+                onPress={() => {
+                  trackStep('anniversary_celebrate', 'share');
+                  go('/anniversary/share');
+                }}
+              />
+              <Button
+                label={planned.length > 0 ? '더 고르기' : '이날 뭐 할까요?'}
+                variant={quiet ? 'soft' : 'primary'}
+                className="flex-1"
+                onPress={() => {
+                  trackStep('anniversary_celebrate', 'plan');
+                  go('/anniversary/plan');
+                }}
+              />
+            </View>
           </View>
         </View>
       </SafeAreaView>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="닫기"
+        onPress={close}
+        className="absolute right-3 h-11 w-11 items-center justify-center active:opacity-60"
+        style={{ top: insets.top + 4 }}
+      >
+        <Icon as={X} size={24} color="#FFFFFF" strokeWidth={2.5} />
+      </Pressable>
     </View>
   );
 }
 
-/** 오늘 하기로 한 것. 흰 카드라 어두운 화면에서도 밝은 색을 쓴다 */
-function PlannedCard({
+/** 오늘 하기로 한 것 */
+function PlannedList({
   rows,
   total,
-  ink,
   onOpen,
   onMore,
 }: {
   rows: BucketItem[];
   total: number;
-  ink: string;
   onOpen: (item: BucketItem) => void;
   onMore: () => void;
 }) {
+  const { colorScheme } = useThemeMode();
   return (
-    <View
-      className="rounded-3xl px-4 pb-2 pt-3.5"
-      style={{ backgroundColor: '#FFFFFF' }}
-    >
-      <Text
-        weight="700"
-        size={14}
-        allowFontScaling={false}
-        style={{ color: ink }}
-      >
-        오늘 하기로 한 것 {total}
-      </Text>
-      {rows.map((item) => (
-        <Pressable
-          key={item.id}
-          accessibilityRole="button"
-          onPress={() => onOpen(item)}
-          className="h-14 flex-row items-center gap-3 active:opacity-60"
+    <View>
+      <View className="flex-row items-center gap-1.5 pb-2">
+        <Text weight="700" size={17} allowFontScaling={false}>
+          오늘 하기로 한 것
+        </Text>
+        <Text
+          weight="700"
+          size={17}
+          allowFontScaling={false}
+          className="text-primary"
         >
-          <View
-            className="h-9 w-9 items-center justify-center rounded-full"
-            style={{
-              backgroundColor: categoryTint(item.category, 'light').bg,
-            }}
+          {total}
+        </Text>
+      </View>
+      {rows.map((item) => {
+        const tint = categoryTint(item.category, colorScheme);
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            onPress={() => onOpen(item)}
+            className="h-[60px] flex-row items-center gap-3 active:opacity-60"
           >
-            <CategoryIcon
-              category={item.category}
+            <View
+              className="h-10 w-10 items-center justify-center rounded-full"
+              style={{ backgroundColor: tint.bg }}
+            >
+              <CategoryIcon
+                category={item.category}
+                size={20}
+                color={tint.fg}
+              />
+            </View>
+            <View className="flex-1 gap-0.5">
+              <Text
+                weight="600"
+                size={16}
+                numberOfLines={1}
+                allowFontScaling={false}
+              >
+                {item.title}
+              </Text>
+              <Text
+                variant="muted"
+                size={12}
+                numberOfLines={1}
+                allowFontScaling={false}
+              >
+                {KIND_META[item.kind].label} ·{' '}
+                {getCategory(item.category).label}
+              </Text>
+            </View>
+            <Icon
+              as={ChevronRight}
               size={18}
-              color={categoryTint(item.category, 'light').fg}
+              className="text-muted-foreground"
             />
-          </View>
-          <View className="flex-1">
-            <Text
-              weight="600"
-              size={15}
-              numberOfLines={1}
-              allowFontScaling={false}
-              style={{ color: '#191F28' }}
-            >
-              {item.title}
-            </Text>
-            <Text
-              size={12}
-              numberOfLines={1}
-              allowFontScaling={false}
-              style={{ color: '#6B7684' }}
-            >
-              {KIND_META[item.kind].label} · {getCategory(item.category).label}
-            </Text>
-          </View>
-          <Icon as={ChevronRight} size={16} color="#8B95A1" />
-        </Pressable>
-      ))}
+          </Pressable>
+        );
+      })}
       {total > rows.length ? (
         <Pressable
           accessibilityRole="button"
           onPress={onMore}
-          className="h-9 items-center justify-center active:opacity-60"
+          className="h-11 items-center justify-center active:opacity-60"
         >
           <Text
             weight="600"
-            size={13}
+            size={14}
             allowFontScaling={false}
-            style={{ color: ink }}
+            className="text-primary"
           >
             외 {total - rows.length}개 더 보기
           </Text>
@@ -511,20 +478,25 @@ function Note({
   const target = note.bold ? parseInt(note.bold, 10) : 0;
   const n = useCountUp(target, !!note.bold, 1500);
   return (
-    <T size={15} weight="500" lineHeight={24} style={{ opacity: 0.95 }}>
+    <Text
+      size={16}
+      weight="500"
+      allowFontScaling={false}
+      className="text-center"
+    >
       {note.before}
       {note.bold ? (
         <Text
-          size={15}
+          size={16}
           weight="800"
           allowFontScaling={false}
-          style={{ color: '#FFFFFF' }}
+          className="text-primary"
         >
           {`${n}개`}
         </Text>
       ) : null}
       {note.after ?? ''}
-    </T>
+    </Text>
   );
 }
 
