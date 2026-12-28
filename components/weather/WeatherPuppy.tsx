@@ -1,6 +1,5 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -22,6 +21,9 @@ const SNOWMAN_H = 83;
 /** 좌우 끝에서 남기는 자리 */
 const EDGE = 10;
 const HILL_H = 26;
+/** 버튼과 탭바 뒤로 화면 바닥까지 이어지는 땅의 깊이 (넘치는 만큼은 화면 밖) */
+const DEPTH = 360;
+const GROUND_H = HILL_H + DEPTH;
 
 /** 땅과 뛰어다니는 강아지. 눈 오는 날에는 왼쪽 구석에 눈사람이 가만히 서 있다 */
 export function WeatherPuppy({
@@ -45,17 +47,17 @@ export function WeatherPuppy({
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ height: WEATHER_PUPPY_HEIGHT }}
     >
+      {/* 언덕과 땅을 한 장으로 그린다. 둘로 나눠 겹치면 서서히 나타나는 동안
+          겹친 자리만 진해져서 가로줄이 보인다 */}
       <Svg
         width="100%"
-        height={HILL_H}
-        viewBox="0 0 100 26"
+        height={GROUND_H}
+        viewBox={`0 0 100 ${GROUND_H}`}
         preserveAspectRatio="none"
-        style={{ position: 'absolute', bottom: 0 }}
+        style={{ position: 'absolute', bottom: -DEPTH }}
       >
-        <Path d="M0 14 Q50 -10 100 14 V26 H0Z" fill={ground} />
+        <Path d={`M0 14 Q50 -10 100 14 V${GROUND_H} H0Z`} fill={ground} />
       </Svg>
-      {/* 버튼과 탭바 뒤로 화면 바닥까지 이어지는 땅 */}
-      <View style={[styles.ground, { backgroundColor: ground }]} />
       {scene === 'snow' && snowman ? (
         <Image
           source={SNOWMAN}
@@ -81,13 +83,3 @@ export function WeatherPuppy({
     </Animated.View>
   );
 }
-
-const styles = StyleSheet.create({
-  ground: {
-    position: 'absolute',
-    top: WEATHER_PUPPY_HEIGHT - 1,
-    left: 0,
-    right: 0,
-    height: 600,
-  },
-});
