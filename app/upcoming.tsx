@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChevronRight,
   CornerDownRight,
+  Route,
 } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -16,6 +17,7 @@ import { Icon, NavBar, Text } from '@/components/atoms';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
 import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
+import { ItemIcon } from '@/components/bucket/ItemIcon';
 import { goalDday } from '@/components/bucket/goalDday';
 import { SpecialDaysToggle } from '@/components/bucket/SpecialDaysToggle';
 import { SyncEmpty, useListSync } from '@/components/bucket/SyncNotice';
@@ -30,6 +32,7 @@ import {
 import { useGoalWeather } from '@/hooks/useGoalWeather';
 import { goalEnd } from '@/lib/bucket/calendarEvent';
 import { clashDays, clashLabel, type PlacedItem } from '@/lib/bucket/allSpaces';
+import { walkBetween } from '@/lib/bucket/nearby';
 import type { BucketItem } from '@/lib/bucket/types';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { todayKey } from '@/lib/date';
@@ -132,19 +135,20 @@ function UpcomingList({
       ),
     [anniversaries, placed, today]
   );
+  const placeOf = useMemo(
+    () => new Map(placed.map((p) => [p.item, p])),
+    [placed]
+  );
   const mixed = useMemo(
     () =>
       mixUpcoming(
         upcoming,
         entries,
         today,
-        showSpecial ? upcomingSpecialDates(today) : []
+        showSpecial ? upcomingSpecialDates(today) : [],
+        (item) => placeOf.get(item)?.spaceId ?? null
       ),
-    [upcoming, entries, showSpecial, today]
-  );
-  const placeOf = useMemo(
-    () => new Map(placed.map((p) => [p.item, p])),
-    [placed]
+    [upcoming, entries, showSpecial, today, placeOf]
   );
   // 다른 공간 일정과 겹치는 날 (한 공간만 볼 때는 겹칠 게 없다)
   const clashes = useMemo(() => clashDays(placed, today), [placed, today]);
@@ -194,11 +198,23 @@ function UpcomingList({
         {mixed.groups.map((group) => (
           <View key={group.key} className="gap-2">
             <Text weight="700" size={15}>
-              {group.label} · {group.rows.length}
+              {group.label} ·{' '}
+              {group.rows.reduce(
+                (n, row) => n + (row.type === 'course' ? row.items.length : 1),
+                0
+              )}
             </Text>
             {group.rows.map((row) =>
               row.type === 'special' ? (
                 <SpecialDayRow key={row.special.key} special={row.special} />
+              ) : row.type === 'course' ? (
+                <CourseCard
+                  key={`c-${row.items[0].id}`}
+                  date={row.date}
+                  items={row.items}
+                  spaceId={placeOf.get(row.items[0])?.spaceId ?? null}
+                  tagged={all}
+                />
               ) : row.type === 'item' ? (
                 <UpcomingRow
                   key={row.item.id}
@@ -289,6 +305,78 @@ function SpecialDayRow({ special }: { special: SpecialDate }) {
         {goalDday(special.date)}
       </Text>
     </Pressable>
+  );
+}
+
+/** 같은 날로 잡은 가까운 곳들: 도는 순서대로 한 묶음으로 */
+function CourseCard({
+  date,
+  items,
+  spaceId,
+  tagged,
+}: {
+  date: string;
+  items: BucketItem[];
+  spaceId: string | null;
+  tagged: boolean;
+}) {
+  const day = dayjs(date);
+  return (
+    <View className="gap-1 rounded-2xl border border-border bg-card p-4">
+      <View className="flex-row items-center justify-between pb-1">
+        <View className="gap-0.5">
+          <Text weight="700" size={15}>
+            {day.format(
+              day.isSame(dayjs(), 'year')
+                ? 'M월 D일 (dd)'
+                : 'YYYY년 M월 D일 (dd)'
+            )}
+          </Text>
+          {tagged ? <SpaceTag spaceId={spaceId} /> : null}
+        </View>
+        <Text weight="700" size={15} className="text-primary">
+          {goalDday(date)}
+        </Text>
+      </View>
+      {items.map((item, i) => (
+        <Pressable
+          key={item.id}
+          accessibilityRole="button"
+          onPress={() => openPlaced({ spaceId, item })}
+          className="flex-row items-center gap-3 py-2 active:opacity-60"
+        >
+          <ItemIcon item={item} size={40} bare />
+          <View className="flex-1 gap-0.5">
+            <Text weight="600" size={15} numberOfLines={1}>
+              {item.title}
+            </Text>
+            <Text variant="muted" size={12} numberOfLines={1}>
+              {i === 0
+                ? '처음 갈 곳'
+                : `걸어서 ${walkBetween(items[i - 1], item)}분쯤 뒤`}
+            </Text>
+          </View>
+          <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
+        </Pressable>
+      ))}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          // 코스 화면은 지금 공간의 항목을 읽는다
+          enterSpaceOf(spaceId);
+          router.push({
+            pathname: '/item/course',
+            params: { ids: items.map((it) => it.id).join(',') },
+          });
+        }}
+        className="mt-1 h-11 flex-row items-center justify-center gap-2 rounded-full bg-accent active:opacity-70"
+      >
+        <Icon as={Route} size={16} className="text-primary" />
+        <Text weight="600" size={14}>
+          코스 보기
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 

@@ -128,7 +128,9 @@ describe('mixUpcoming', () => {
           ? r.item.id
           : r.type === 'anniversary'
             ? `♥${r.entry.anniversary.id}`
-            : r.special.key
+            : r.type === 'special'
+              ? r.special.key
+              : r.items.length
       )
     );
     expect(rows).toEqual(['soon', '♥a', 'later']);

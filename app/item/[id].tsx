@@ -52,6 +52,7 @@ import { useKeyboardAwareForm } from '@/hooks/useKeyboardHeight';
 import { StarRating } from '@/components/bucket/StarRating';
 import { useReviewCtx } from '@/hooks/useReviewCtx';
 import { GoalCard } from '@/components/bucket/GoalCard';
+import { NearbyCard } from '@/components/bucket/NearbyCard';
 import {
   getCategory,
   isResting,
@@ -374,6 +375,9 @@ export default function BucketDetailScreen() {
             <Icon as={ExternalLink} size={18} className="text-primary" />
           </Pressable>
         ) : null}
+
+        {/* 걸어갈 만한 곳에 담아 둔 것 (하루에 묶기) */}
+        <NearbyCard item={item} />
 
         {/* 장소가 있으면 고잇투(여행 일정 짜기)에서 이 장소를 넣어 일정을 짠다 */}
         {item.place && !done ? (

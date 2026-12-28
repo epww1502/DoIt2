@@ -22,7 +22,10 @@ import {
   newTodoId,
   nextRestUntil,
   type TodoOp,
- AnniversaryLink, GoalRemind } from '@/lib/bucket/types';
+  type AnniversaryLink,
+  type GoalRemind,
+  DEFAULT_GOAL_REMIND,
+} from '@/lib/bucket/types';
 import {
   isNetworkError,
   isServerRejection,
@@ -83,6 +86,8 @@ type BucketState = {
   addItemsTo: (target: string | null, inputs: BucketInput[]) => Promise<void>;
   /** 바꿀 칸만 넘겨도 된다 */
   updateItem: (id: string, input: Partial<BucketInput>) => void;
+  /** 가까운 곳들을 같은 날로 잡는다. ids는 도는 순서 */
+  planDay: (ids: string[], date: string) => void;
   /** '매년 하기'로 다음 해 것이 된 항목을 다음 해 기념일에 잇는다 (한 달 전까지는 목록에서 쉰다) */
   planNextYear: (
     id: string,
@@ -482,9 +487,15 @@ export const useBucketStore = create<BucketState>()(
               .map((r) => r.item.id);
             if (ids.length > 0) notifySpace(spaceId, 'added', ids);
             // 날짜를 정했으면 상대도 바로 알게 (몇 월 며칠인지는 서버가 항목에서 읽는다)
-            for (const r of ready) {
-              if (r.entry.notify === 'goal')
-                notifySpace(spaceId, 'goal', [r.item.id]);
+            // 하루에 묶은 것은 하나하나 말고 날짜별로 한 번에 알린다
+            const byDate = new Map<string, string[]>();
+            for (const { entry, item } of ready) {
+              if (entry.notify !== 'goal' || !item.goal) continue;
+              const day = `${item.goal.date}~${item.goal.until ?? ''}`;
+              byDate.set(day, [...(byDate.get(day) ?? []), item.id]);
+            }
+            for (const sameDay of byDate.values()) {
+              notifySpace(spaceId, 'goal', sameDay);
             }
           }
         }
@@ -659,6 +670,25 @@ export const useBucketStore = create<BucketState>()(
           pushItems(created, 'added', true);
           if (created.length > 0) celebrateChristmas();
           return created.map((it) => it.id);
+        },
+
+        planDay: (ids, date) => {
+          const moved: BucketItem[] = [];
+          const same: BucketItem[] = [];
+          ids.forEach((id, order) => {
+            const prev = findItem(id);
+            if (!prev) return;
+            const remind = prev.goal?.remind ?? DEFAULT_GOAL_REMIND;
+            const next: BucketItem = {
+              ...prev,
+              goal: { date, until: null, remind, order },
+            };
+            replaceItem(id, next);
+            (prev.goal?.date === date ? same : moved).push(next);
+          });
+          // 이미 그날로 잡혀 있던 것은 순서만 바뀌어서 알리지 않는다
+          pushItems(same, undefined, false, ['goal']);
+          pushItems(moved, 'goal', false, ['goal']);
         },
 
         planNextYear: (id, anniversary, remind) => {

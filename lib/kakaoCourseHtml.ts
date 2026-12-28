@@ -14,6 +14,11 @@ type KakaoCourseHtmlOptions = {
   bottomPadding: number;
 };
 
+/** 번호를 매길 순서를 바꾼다 (stops의 자리). 빠진 곳은 번호 없는 흰 핀이 된다 */
+export function courseOrderScript(order: number[]) {
+  return `window.setOrder && window.setOrder(${JSON.stringify(order)}); true;`;
+}
+
 export function kakaoCourseHtml({
   jsKey,
   stops,
@@ -33,6 +38,7 @@ export function kakaoCourseHtml({
     box-shadow: 0 2px 6px rgba(0,0,0,0.25);
     font: 700 14px/30px -apple-system, sans-serif; text-align: center;
   }
+  .stop.blank { background: #fff; width: 24px; height: 24px; border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -61,25 +67,30 @@ export function kakaoCourseHtml({
         level: 5,
       });
       var bounds = new kakao.maps.LatLngBounds();
-      var path = [];
-      stops.forEach(function (s, i) {
+      var pins = stops.map(function (s, i) {
         var position = new kakao.maps.LatLng(s.latitude, s.longitude);
-        path.push(position);
         bounds.extend(position);
         var el = document.createElement('div');
-        el.className = 'stop';
-        el.textContent = String(i + 1);
         el.onclick = function () { send({ type: 'select', index: i }); };
         new kakao.maps.CustomOverlay({
           position: position, content: el, yAnchor: 0.5, zIndex: 10 + i, map: map,
         });
+        return { position: position, el: el };
       });
-      if (path.length > 1) {
-        new kakao.maps.Polyline({
-          map: map, path: path, strokeWeight: 4, strokeColor: '${color}',
-          strokeOpacity: 0.8, strokeStyle: 'shortdash',
+      var line = new kakao.maps.Polyline({
+        path: [], strokeWeight: 4, strokeColor: '${color}',
+        strokeOpacity: 0.8, strokeStyle: 'shortdash',
+      });
+      window.setOrder = function (order) {
+        pins.forEach(function (pin, i) {
+          var at = order.indexOf(i);
+          pin.el.className = at < 0 ? 'stop blank' : 'stop';
+          pin.el.textContent = at < 0 ? '' : String(at + 1);
         });
-      }
+        line.setPath(order.map(function (i) { return pins[i].position; }));
+        line.setMap(order.length > 1 ? map : null);
+      };
+      window.setOrder(stops.map(function (_, i) { return i; }));
       if (stops.length > 1) {
         map.setBounds(bounds, 60, 40, ${Math.round(bottomPadding)}, 40);
       }

@@ -5,6 +5,7 @@
 import dayjs from 'dayjs';
 
 import { groupOf, type Upcoming } from '@/lib/bucket/upcoming';
+import { dayCourses } from '@/lib/bucket/nearby';
 import type { BucketItem } from '@/lib/bucket/types';
 import { DATE_FORMAT } from '@/lib/date';
 import type { SpecialDate } from '@/lib/specialDays';
@@ -71,11 +72,13 @@ export function upcomingAnniversaries(
 
 export type UpcomingRowEntry =
   | { type: 'item'; item: BucketItem }
+  /** 같은 날로 잡은 가까운 곳들 (도는 순서). 한 묶음으로 보인다 */
+  | { type: 'course'; date: string; items: BucketItem[] }
   | { type: 'anniversary'; entry: UpcomingAnniversary }
   | { type: 'special'; special: SpecialDate };
 
 /** 같은 날이면 기념일, 특별한 날, 담은 것 순서 */
-const ORDER = { anniversary: 0, special: 1, item: 2 };
+const ORDER = { anniversary: 0, special: 1, course: 2, item: 2 };
 
 export type MixedGroup = {
   key: string;
@@ -92,7 +95,9 @@ export function mixUpcoming(
   entries: UpcomingAnniversary[],
   today: string,
   /** 설날 같은 특별한 날 (담은 일정이 아니라서 total에는 세지 않는다) */
-  specials: SpecialDate[] = []
+  specials: SpecialDate[] = [],
+  /** 항목이 있는 공간. 전체 보기에서 다른 공간 것끼리 묶지 않게 */
+  spaceOf: (item: BucketItem) => string | null = () => null
 ): { groups: MixedGroup[]; total: number } {
   // 다른 날(가까운 토요일)로 잡은 것은 그 날짜 자리에도 그대로 둔다
   const attached = new Set(
@@ -100,9 +105,32 @@ export function mixUpcoming(
   );
   type Dated = { date: string; row: UpcomingRowEntry };
   const dated: Dated[] = [];
+  // 같은 날 가까운 곳끼리 묶는다 (기념일 밑에 붙는 것은 거기에 보인다)
+  const bySpace = new Map<string | null, BucketItem[]>();
+  for (const item of upcoming.groups.flatMap((g) => g.items)) {
+    if (attached.has(item)) continue;
+    const key = spaceOf(item);
+    bySpace.set(key, [...(bySpace.get(key) ?? []), item]);
+  }
+  const courseOf = new Map<BucketItem, BucketItem[]>();
+  for (const course of [...bySpace.values()].flatMap(dayCourses)) {
+    for (const item of course) courseOf.set(item, course);
+  }
+  let bundled = 0;
   for (const group of upcoming.groups) {
     for (const item of group.items) {
       if (attached.has(item)) continue;
+      const course = courseOf.get(item);
+      if (course) {
+        // 묶음은 첫 곳의 자리에 한 번만
+        if (course[0] !== item) {
+          bundled += 1;
+          continue;
+        }
+        const { date } = item.goal!;
+        dated.push({ date, row: { type: 'course', date, items: course } });
+        continue;
+      }
       dated.push({
         // 이미 시작한 기간은 오늘 자리에
         date: item.goal!.date < today ? today : item.goal!.date,
@@ -128,6 +156,7 @@ export function mixUpcoming(
     if (last && last.key === key) last.rows.push(row);
     else groups.push({ key, label, rows: [row] });
   }
-  const shown = dated.length - specials.length + upcoming.overdue.length;
+  const shown =
+    dated.length + bundled - specials.length + upcoming.overdue.length;
   return { groups, total: shown };
 }

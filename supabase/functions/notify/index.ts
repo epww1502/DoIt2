@@ -414,7 +414,16 @@ Deno.serve(async (req) => {
     if (!from || first.done || last! < koreanToday()) return json({ sent: 0 });
     const when =
       until && goal!.until !== goal!.date ? `${from}~${until}` : from;
-    message = `${name}님이 ${quote(first.title)} 날짜를 ${when}로 ${DECIDED}`;
+    // 하루에 묶은 것: 같은 날로 함께 정한 것만 센다
+    const together = fresh.filter(
+      (it) =>
+        !it.done && (it.goal as { date?: string } | null)?.date === goal!.date
+    ).length;
+    const what =
+      together > 1
+        ? `${quote(first.title)} 외 ${together - 1}개`
+        : quote(first.title);
+    message = `${name}님이 ${what} 날짜를 ${when}로 ${DECIDED}`;
   } else if (event === 'commented') {
     const body = commentOf.get(first.id)?.body ?? '';
     const short = body.length > 30 ? `${body.slice(0, 30)}…` : body;
@@ -465,11 +474,14 @@ Deno.serve(async (req) => {
 
   // 날짜 정함: 마지막으로 알린 날짜와 같으면 또 보내지 않는다 (다른 날로 바꿨다가 되돌린 것은 알린다)
   if (event === 'goal') {
-    const { data: recent } = await admin
+    const told = admin
       .from('notifications')
       .select('body')
-      .eq('space_id', spaceId)
-      .eq('item_id', first.id)
+      .eq('space_id', spaceId);
+    // 여러 개를 한 번에 정한 알림은 항목 없이 남는다
+    const { data: recent } = await (
+      itemId ? told.eq('item_id', itemId) : told.is('item_id', null)
+    )
       .eq('detail', 'dates')
       .like('body', `%${DECIDED}`)
       .gte('created_at', new Date(Date.now() - WANTED_QUIET_MS).toISOString())
