@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { SpaceAvatar } from './SpaceAvatar';
 import { SpaceMemberList, SpaceMemberPreview } from './SpaceMemberPreview';
 import { useAllSpacesOn } from '@/hooks/useAllSpaces';
+import { useShowLocal } from '@/hooks/useShowLocal';
 import { useBucketStore } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useSpace, useSpaceStore, type Space } from '@/store/useSpaceStore';
@@ -84,6 +85,7 @@ function SpaceSheet({
   const spaces = useSpaceStore((s) => s.spaces);
   const spaceId = useBucketStore((s) => s.spaceId);
   const online = status === 'ready';
+  const showLocal = useShowLocal();
   const all = useAllSpacesOn() && onList;
   // 멤버 목록을 보고 있는 공간 (시트 안에서 화면만 바꾼다)
   const [membersOf, setMembersOf] = useState<Space | null>(null);
@@ -186,13 +188,15 @@ function SpaceSheet({
                     onPress={chooseAll}
                   />
                 ) : null}
-                <SpaceRow
-                  emoji={PERSONAL.emoji}
-                  name={PERSONAL.name}
-                  detail="이 휴대폰에만 저장돼요"
-                  selected={!all && spaceId === null}
-                  onPress={() => choose(null)}
-                />
+                {showLocal ? (
+                  <SpaceRow
+                    emoji={PERSONAL.emoji}
+                    name={PERSONAL.name}
+                    detail="이 휴대폰에만 저장돼요"
+                    selected={!all && spaceId === null}
+                    onPress={() => choose(null)}
+                  />
+                ) : null}
                 {spaces.map((s: Space) => (
                   <SpaceRow
                     key={s.id}

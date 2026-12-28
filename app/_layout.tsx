@@ -23,10 +23,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WantAskHost } from '@/components/bucket/WantAskHost';
 import { UpdateReadyBanner } from '@/components/sync/UpdateReadyBanner';
 import { PushSync } from '@/components/sync/PushSync';
+import { AnniversarySync } from '@/components/sync/AnniversarySync';
 import { ReminderSync } from '@/components/sync/ReminderSync';
 import { SpaceSync } from '@/components/sync/SpaceSync';
 import { IconCleanupNotice } from '@/components/sync/IconCleanupNotice';
 import { SeasonNotice } from '@/components/sync/SeasonNotice';
+import { AnniversaryCelebration } from '@/components/sync/AnniversaryCelebration';
 import { StoreUpdateNotice } from '@/components/sync/StoreUpdateNotice';
 import { PolicyNotice } from '@/components/sync/PolicyNotice';
 import { VersionGate } from '@/components/sync/VersionGate';
@@ -38,14 +40,11 @@ import { useFontsLoader } from '@/hooks/useFontsLoader';
 import { useStartupUpdate } from '@/hooks/useStartupUpdate';
 import { useSurface } from '@/hooks/useSurface';
 import { installCrashReporter, reportError } from '@/lib/errorReport';
-import { initSentry } from '@/lib/sentry';
 import { useBucketStoreHydrated } from '@/store/useBucketStore';
 import { usePrimaryColor } from '@/store/useSettingsStore';
 
 // 처리되지 않은 오류도 서버에 남긴다 (앱을 켤 때 한 번)
 installCrashReporter();
-// 새 빌드에서는 Sentry도 켠다 (앱이 통째로 꺼지는 경우까지 잡는다)
-initSentry();
 
 /** 화면을 그리다 터지면 앱이 꺼지는 대신 다시 시도 화면을 보여주고 기록을 남긴다 */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -123,8 +122,10 @@ function RootLayoutInner() {
       <ConnectionSync />
       {/* 알림 등록·알림 눌러 열기 (화면 없음) */}
       <PushSync />
-      {/* 목표 날짜·주말 추천 알림을 폰 안에서 예약 (화면 없음) */}
+      {/* 목표 날짜·주말 추천·기념일 알림을 폰 안에서 예약 (화면 없음) */}
       <ReminderSync />
+      {/* 기념일을 받아 둔다: 화면을 안 열어도 알림이 걸리게 (화면 없음) */}
+      <AnniversarySync />
       {/* 알림센터: 같은 공간 소식 받기 (화면 없음) */}
       <InboxSync />
       {/* 기간이 지난 웹 공유 링크의 사진 지우기 (화면 없음) */}
@@ -143,6 +144,8 @@ function RootLayoutInner() {
       <IconCleanupNotice />
       {/* 크리스마스 추천이 있다는 것을 한 번 알린다 (12월 21~25일). 위의 두 안내보다 뒤 */}
       <SeasonNotice />
+      {/* 화면 없이: 큰 기념일 날 처음 열면 축하 화면을 한 번 (다른 안내가 끝난 뒤) */}
+      <AnniversaryCelebration />
       <View className="flex-1 bg-background" style={themeVars}>
         {/* 오프라인 안내 띠: 화면 위를 차지해서 아래 화면을 밀어 내린다 */}
         <OfflineBanner />
@@ -186,6 +189,24 @@ function RootLayoutInner() {
             <Stack.Screen
               name="item/redo"
               options={{ animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen name="anniversary/index" />
+            <Stack.Screen name="anniversary/new" />
+            <Stack.Screen name="anniversary/edit" />
+            <Stack.Screen
+              name="anniversary/plan"
+              options={{ animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen name="anniversary/share" />
+            <Stack.Screen name="anniversary/letters" />
+            <Stack.Screen name="anniversary/letter-write" />
+            <Stack.Screen
+              name="anniversary/letter"
+              options={{ animation: 'fade' }}
+            />
+            <Stack.Screen
+              name="anniversary/celebrate"
+              options={{ animation: 'fade', gestureEnabled: false }}
             />
             <Stack.Screen name="space/index" />
             <Stack.Screen name="space/profile" />

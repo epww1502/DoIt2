@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { AppState } from 'react-native';
 
 import { mergeSpaces, type PlacedItem } from '@/lib/bucket/allSpaces';
@@ -69,15 +69,6 @@ export function useAllSpacesSync() {
       return () => sub.remove();
     }, [status, ids])
   );
-
-  useEffect(() => {
-    if (status !== 'ready') return;
-    useSettingsStore
-      .getState()
-      .setKnownSpaces(
-        spaces.map(({ id, name, emoji }) => ({ id, name, emoji }))
-      );
-  }, [status, spaces]);
 }
 
 /**

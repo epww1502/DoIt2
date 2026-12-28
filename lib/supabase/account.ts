@@ -3,6 +3,8 @@
  * - 계정 코드: 익명 계정을 다른 폰에서 다시 불러오는 비밀 코드 (Edge Function account-code)
  * - 프로필: 닉네임(선택)·프로필 사진. 공간 멤버 목록에 보인다 (공개는 공간마다 따로)
  */
+import type { PinResult } from '@/lib/admin';
+
 import { removePhoto, uploadPhoto } from './bucketRemote';
 import { supabase } from './client';
 import type { MemberProfile, ProfileRow } from './database.types';
@@ -37,14 +39,27 @@ export async function ensureAccountCode() {
 /** 계정 코드가 틀렸거나 더 이상 쓸 수 없다 (인터넷 문제와 구분한다) */
 export class InvalidAccountCodeError extends Error {}
 
-/** 코드의 계정으로 이 폰을 로그인시킨다. 성공하면 그 계정의 user id */
-export async function signInWithAccountCode(code: string) {
+/** 관리자 계정이라 PIN이 필요하다. result가 있으면 넣은 PIN이 틀렸거나 잠겼다 */
+export class AdminPinError extends Error {
+  constructor(readonly result: PinResult | null) {
+    super('관리자 계정이에요. PIN을 넣어주세요.');
+  }
+}
+
+/** 코드의 계정으로 이 폰을 로그인시킨다. 성공하면 그 계정의 user id. pin은 관리자 계정일 때만 */
+export async function signInWithAccountCode(code: string, pin?: string) {
   const { data, error } = await supabase.functions.invoke<{
     access_token: string;
     refresh_token: string;
-  }>('account-code', { body: { action: 'restore', code } });
+  }>('account-code', { body: { action: 'restore', code, pin } });
   if (error || !data?.access_token) {
-    const status = (error as { context?: Response } | null)?.context?.status;
+    const response = (error as { context?: Response } | null)?.context;
+    const status = response?.status;
+    if (response && status === 403) {
+      const body = await response.json().catch(() => null);
+      if (body?.error === 'pin_required') throw new AdminPinError(null);
+      if (body?.error === 'pin_failed') throw new AdminPinError(body);
+    }
     if (status === 404 || status === 400) {
       throw new InvalidAccountCodeError(
         '계정 코드가 맞지 않아요. 다시 확인해주세요.'

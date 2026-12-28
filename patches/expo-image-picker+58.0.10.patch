@@ -1,0 +1,31 @@
+diff --git a/node_modules/expo-image-picker/ios/MediaHandler.swift b/node_modules/expo-image-picker/ios/MediaHandler.swift
+index 9fd24ac..8eddde3 100644
+--- a/node_modules/expo-image-picker/ios/MediaHandler.swift
++++ b/node_modules/expo-image-picker/ios/MediaHandler.swift
+@@ -26,8 +26,24 @@ internal struct MediaHandler {
+   }
+ 
+   internal func handleMultipleMedia(_ selection: [PHPickerResult]) async throws -> [AssetInfo] {
+-    // TODO: (@hirbod): Use withThrowingTaskGroup instead of asyncMap once iOS 15 support is dropped
+-    return try await asyncMap(selection) { selectedItem in
++    // DoIt2 patch: one photo that fails to load (often an iCloud photo) no longer rejects the whole
++    // selection. Failed items are skipped; only when every item fails is the first error thrown.
++    let results: [Result<AssetInfo, Error>] = await asyncMap(selection) { selectedItem in
++      do {
++        return .success(try await handleSelectedItem(selectedItem))
++      } catch {
++        return .failure(error)
++      }
++    }
++    let assets = results.compactMap { try? $0.get() }
++    if assets.isEmpty, case .failure(let error)? = results.first {
++      throw error
++    }
++    return assets
++  }
++
++  private func handleSelectedItem(_ selectedItem: PHPickerResult) async throws -> AssetInfo {
++    do {
+       let itemProvider = selectedItem.itemProvider
+ 
+       // Match on the registered identifier rather than `canLoadObject(ofClass: PHLivePhoto.self)`,

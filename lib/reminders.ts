@@ -2,9 +2,11 @@
  * 폰 안에서 예약하는 알림 (서버 없이, 새 빌드 없이 동작한다).
  * - 목표 날짜: 항목마다 고른 시점(일주일 전 오전 10시, 하루 전 오후 8시, 당일 오전 9시)
  * - 주말 추천: 다가오는 금요일 오후 7시에 버킷리스트에서 하나 추천 (설정에서 끌 수 있다)
+ * - 기념일: 기념일마다 고른 시점 (시각은 목표 날짜와 같다)
  * - 특별한 날: 설날·어버이날 같은 날 일주일 전 오전 10시 (설정에서 끌 수 있다)
  *
- * 항목이 바뀔 때마다 우리 예약(goal:·weekend:·day:)을 모두 지우고 새로 건다.
+ * 항목이 바뀔 때마다 우리 예약(goal:·weekend:·ann:·day:)을 새 계획에 맞춘다.
+ * 계획에 없는 것만 지우고 나머지는 같은 id로 덮어써서, 도중에 멈춰도 남은 알림이 사라지지 않는다.
  * 정확한 시각 권한(SCHEDULE_EXACT_ALARM) 없이 걸어서 몇 분 늦게 울릴 수 있다.
  */
 import { Platform } from 'react-native';
@@ -20,7 +22,7 @@ import type { LocalInboxEntry } from '@/store/useLocalInboxStore';
 export { planReminders, type ReminderSource } from './reminderPlan';
 
 const CHANNEL_ID = 'reminders';
-const OUR_PREFIXES = ['goal:', 'weekend:', 'day:'];
+const OUR_PREFIXES = ['goal:', 'weekend:', 'ann:', 'day:'];
 
 /** 알림 권한이 있는지 (ask면 없을 때 물어본다) */
 export async function ensureReminderPermission(ask: boolean) {
@@ -46,7 +48,7 @@ async function ensureChannel() {
   if (Platform.OS !== 'android') return;
   const Notifications = await loadNotifications();
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: '목표 날짜·주말 추천',
+    name: '목표 날짜·주말 추천·기념일',
     importance: Notifications.AndroidImportance.DEFAULT,
   });
 }
@@ -63,11 +65,12 @@ export async function applyReminders(
   const { granted } = await Notifications.getPermissionsAsync();
   await setupNotificationHandler();
 
-  // 우리 예약만 지운다 (다른 알림은 건드리지 않는다)
+  // 계획에서 빠진 우리 예약만 지운다 (다른 알림은 건드리지 않는다)
+  const keep = new Set(granted ? plan.map((e) => e.id) : []);
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   for (const req of scheduled) {
     const id = (req as { identifier?: string }).identifier ?? '';
-    if (OUR_PREFIXES.some((p) => id.startsWith(p))) {
+    if (!keep.has(id) && OUR_PREFIXES.some((p) => id.startsWith(p))) {
       await Notifications.cancelScheduledNotificationAsync(id);
     }
   }

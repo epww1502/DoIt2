@@ -85,6 +85,11 @@ describe('바뀐 칸만 올리기', () => {
       memo: 'm',
     });
     expect(remote.pickRowFields(row, [], true)).toEqual({ todos: [] });
+    // 기념일 연결만 고치면 그 칸만 올린다
+    const linked = { ...row, anniversary: { id: 'us' } };
+    expect(remote.pickRowFields(linked, ['anniversary'], false)).toEqual({
+      anniversary: { id: 'us' },
+    });
   });
 
   it('여러 번 고치면 바뀐 칸이 모인다', () => {

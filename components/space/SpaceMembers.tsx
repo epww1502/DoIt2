@@ -201,7 +201,7 @@ export function SpaceMembers({ spaceId, memberCount }: SpaceMembersProps) {
                 </Text>
                 {blocked.includes(m.user_id) ? (
                   <Text size={12} className="text-muted-foreground">
-                    차단함 · 댓글이 보이지 않아요
+                    차단함 · 댓글과 편지가 보이지 않아요
                   </Text>
                 ) : null}
               </View>

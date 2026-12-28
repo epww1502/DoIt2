@@ -12,7 +12,7 @@
 
 1. **앱을 지운 상태에서 시작**: 홈 화면에서 DoIt2 아이콘을 눌러 실행한다 (Apple: 녹화는 앱 실행부터 시작해야 함).
 2. 처음 화면 → 익명 계정이 자동으로 만들어지는 모습 (= 가입 흐름). 권한 팝업(위치·알림)이 뜨면 허용한다.
-3. 버킷리스트 탭: "+" → 가보기 장소 검색으로 하나 추가, 해보기 하나 추가.
+3. 버킷리스트 탭: "+" → 탐방 장소 검색으로 하나 추가, 도전 하나 추가.
 4. 항목 하나를 완료 처리 → 날짜·별점·한 줄 후기·사진 1장.
 5. "오늘 뭐 하지" 탭: 뽑기.
 6. "함께한 것" 탭: 목록 → 달력 → 지도 → 추억 모아보기.
@@ -37,7 +37,7 @@ DoIt2 is a shared bucket list for couples, friends and families in Korea. People
 
 3. Setup and access
 No login credentials are needed. On first launch the app creates an anonymous account automatically, so all features are available immediately.
-- Bucket list tab: tap "+" to add a place (가보기, place search) or an activity (해보기).
+- Bucket list tab: tap "+" to add a place (탐방, place search) or an activity (도전).
 - Mark an item as done to add a date, star rating, review and up to 5 photos.
 - "오늘 뭐 하지" tab: tap "뽑기" to randomly pick one of your own items. This is not gambling; nothing is purchased or won.
 - "함께한 것" tab: list, calendar, map and yearly summary ("추억 모아보기").
@@ -59,7 +59,7 @@ User-generated content, reporting and blocking: items, records, photos and comme
 - Expo EAS Update: delivering app updates
 
 5. Regional differences
-The app works the same in all regions. The UI is in Korean. Place search and maps use Kakao, which covers places in Korea best; outside Korea, place search may return few or no results, but activities (해보기) need no place, and all other features work normally.
+The app works the same in all regions. The UI is in Korean. Place search and maps use Kakao, which covers places in Korea best; outside Korea, place search may return few or no results, but activities (도전) need no place, and all other features work normally.
 
 6. Regulated industry / third-party material
 Not applicable. The app is not in a regulated industry. Map and place data come from Kakao under the Kakao Developers terms of use.

@@ -232,6 +232,8 @@ const STEP_LABELS: Record<string, string> = {
   first_pick: '처음 뽑기',
   first_record: '처음 기록',
   tip_tapped: '첫 화면 안내 누름',
+  anniversary_letter: '기념일 편지',
+  old_wish: '잊은 것 다시 묻기에 답함',
   share_in: '공유로 담기',
   widget_open: '위젯으로 열기',
   quick_action: '아이콘 꾹 누르기 메뉴',

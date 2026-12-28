@@ -4,6 +4,7 @@
 // - 혼자 있는 공간: 공간·항목·사진을 모두 지운다
 // - 함께 쓰는 공간: 나가기만 한다 (공간장이면 가장 먼저 들어온 멤버에게 넘긴다).
 //   내가 담은 항목은 공간에 남고 '담은 사람'만 비워진다
+// - 내가 쓴 기념일 편지는 받은 사람에게서도 지운다 (사진 포함)
 // - 프로필 사진, 프로필, 알림 토큰, 계정 코드, 공유 목록, 웹으로 공유한 돌아보기(사진 포함)를 지운다
 // - 마지막으로 로그인 계정을 지운다
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
@@ -93,6 +94,9 @@ Deno.serve(async (req) => {
 
   // 프로필 사진
   await removeFolder(`avatars/${uid}`);
+
+  // 내가 쓴 기념일 편지의 사진 (편지는 계정과 함께 지워진다)
+  await removeFolder(`letters/${uid}`);
 
   // 웹으로 공유한 돌아보기의 사진 (공개 버킷이라 꼭 지운다. 링크 자체는 계정과 함께 지워진다)
   const { data: memories, error: memoriesError } = await admin

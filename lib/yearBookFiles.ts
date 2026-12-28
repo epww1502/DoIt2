@@ -46,26 +46,36 @@ export async function takeSheet(
 }
 
 /** 찍은 긴 이미지를 알아볼 이름으로 옮긴다 */
-export async function keepBookImage(
+export async function keepImage(
   uri: string,
-  year: number,
+  name: string,
   index: number,
   count: number
 ) {
   const target = new File(
     bookFolder(),
-    count > 1 ? `doit2-${year}-${index + 1}.png` : `doit2-${year}.png`
+    count > 1 ? `${name}-${index + 1}.png` : `${name}.png`
   );
   await new File(uri).move(target);
   return target.uri;
 }
 
+export const keepBookImage = (
+  uri: string,
+  year: number,
+  index: number,
+  count: number
+) => keepImage(uri, `doit2-${year}`, index, count);
+
+export const startBookPdf = (year: number) =>
+  startPdf(`doit2-${year}`, `${year}년 돌아보기 · DoIt2`);
+
 /** 쪽을 하나씩 받아 파일에 바로 이어 쓴다 (쪽이 많아도 메모리에는 한 쪽만) */
-export function startBookPdf(year: number) {
-  const file = new File(bookFolder(), `doit2-${year}.pdf`);
+export function startPdf(name: string, title: string) {
+  const file = new File(bookFolder(), `${name}.pdf`);
   file.create({ overwrite: true });
   const handle = file.open(FileMode.WriteOnly);
-  const writer = jpegPdfWriter(`${year}년 돌아보기 · DoIt2`);
+  const writer = jpegPdfWriter(title);
   let open = true;
   const write = async (chunks: Uint8Array[]) => {
     for (const chunk of chunks) await handle.writeBytes(chunk);
@@ -104,12 +114,18 @@ export async function saveToAlbum(uris: string[]) {
   return true;
 }
 
-export async function shareBookFile(uri: string, year: number) {
+export const shareBookFile = (uri: string, year: number) =>
+  shareFile(
+    uri,
+    `${year}년 돌아보기 ${uri.endsWith('.pdf') ? 'PDF' : '이미지'} 보내기`
+  );
+
+export async function shareFile(uri: string, dialogTitle: string) {
   const pdf = uri.endsWith('.pdf');
   const Sharing = await import('expo-sharing');
   await Sharing.shareAsync(uri, {
     mimeType: pdf ? 'application/pdf' : 'image/png',
     UTI: pdf ? 'com.adobe.pdf' : 'public.png',
-    dialogTitle: `${year}년 돌아보기 ${pdf ? 'PDF' : '이미지'} 보내기`,
+    dialogTitle,
   });
 }

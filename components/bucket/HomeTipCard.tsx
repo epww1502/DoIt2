@@ -3,7 +3,7 @@ import { X } from 'lucide-react-native';
 import { Platform, Pressable, View } from 'react-native';
 
 import { Icon, Text } from '@/components/atoms';
-import { syncReminders } from '@/components/sync/ReminderSync';
+import { syncReminders } from '@/lib/reminderSync';
 import { showAlert } from '@/lib/dialog';
 import type { FeatureTip, HomeTip } from '@/lib/onboarding';
 import { ensureReminderPermission } from '@/lib/reminders';

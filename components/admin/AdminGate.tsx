@@ -10,9 +10,9 @@ import {
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, NavBar, Text, TextField } from '@/components/atoms';
+import { PinField } from '@/components/admin/PinField';
+import { Button, NavBar, Text } from '@/components/atoms';
 import { EmptyState } from '@/components/bucket/EmptyState';
-import { FieldLabel } from '@/components/bucket/FieldLabel';
 import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import {
   ADMIN_PIN_LENGTH,
@@ -50,36 +50,6 @@ export type AdminControls = {
 };
 
 type PinMode = 'unlock' | 'set' | 'change';
-
-const digits = (text: string) =>
-  text.replace(/[^0-9]/g, '').slice(0, ADMIN_PIN_LENGTH);
-
-function PinField({
-  label,
-  value,
-  onChangeText,
-  autoFocus,
-}: {
-  label: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  autoFocus?: boolean;
-}) {
-  return (
-    <View>
-      <FieldLabel>{label}</FieldLabel>
-      <TextField
-        value={value}
-        onChangeText={(text) => onChangeText(digits(text))}
-        placeholder={`숫자 ${ADMIN_PIN_LENGTH}자리`}
-        keyboardType="number-pad"
-        secureTextEntry
-        maxLength={ADMIN_PIN_LENGTH}
-        autoFocus={autoFocus}
-      />
-    </View>
-  );
-}
 
 /** PIN 넣기 / 처음 정하기 / 바꾸기 */
 function PinForm({

@@ -23,7 +23,8 @@ import {
   type PlaceInfo,
   type RecordPhoto,
   type RepeatInfo,
-  type StartedInfo,
+  type AnniversaryLink,
+  StartedInfo,
 } from '@/lib/bucket/types';
 
 import { supabase } from './client';
@@ -157,6 +158,7 @@ export function fromRow(
     goal: (row.goal as GoalInfo | null) ?? null,
     repeat: (row.repeat as RepeatInfo | null) ?? null,
     started: (row.started as StartedInfo | null) ?? null,
+    anniversary: (row.anniversary as AnniversaryLink | null) ?? null,
     reviews: row.item_reviews
       ? row.item_reviews.map((r) =>
           reviewFromRow(
@@ -194,6 +196,7 @@ function toRow(
     goal: (item.goal ?? null) as Json,
     repeat: (item.repeat ?? null) as Json,
     started: (item.started ?? null) as Json,
+    anniversary: (item.anniversary ?? null) as Json,
     created_at: item.createdAt,
   };
   if (!withTodos) delete row.todos;
@@ -260,6 +263,7 @@ const PATCHABLE = new Set([
   'goal',
   'repeat',
   'started',
+  'anniversary',
 ]);
 
 /** 올릴 행에서 바뀐 칸만 남긴다 (모르는 칸 이름은 무시). withTodos면 할 것도 넣는다 */
@@ -315,6 +319,15 @@ export function overlayFields(
   return next as unknown as BucketItem;
 }
 
+/**
+ * 실시간으로 받은 행에 아예 없는 칸들. 서버는 큰 칸(위치를 붙인 할 것이 많을 때 등)이 이번에 안 바뀌었으면
+ * 빼고 보낸다. 비운 것(null)과 달라서, 폰에 있던 값을 그대로 둬야 한다.
+ */
+export function missingFields(row: object): string[] {
+  const received = row as Record<string, unknown>;
+  return [...PATCHABLE, 'todos'].filter((f) => received[f] === undefined);
+}
+
 /** 할 것 체크·추가를 서버의 지금 목록에 반영한다 */
 export async function applyTodoOps(itemId: string, ops: TodoOp[]) {
   if (ops.length === 0) return;
@@ -360,13 +373,13 @@ export async function deleteItems(ids: string[]) {
   if (error) throw error;
 }
 
-/** 휴대폰 사진을 서버에 올리고 저장소 경로를 돌려준다 */
-export async function uploadPhoto(localUri: string, spaceId: string) {
+/** 휴대폰 사진을 서버에 올리고 저장소 경로를 돌려준다. folder는 공간 id (편지는 letters/{내 id}) */
+export async function uploadPhoto(localUri: string, folder: string) {
   const file = new File(localUri);
   const ext = (file.extension || '.jpg').replace('.', '').toLowerCase();
   const contentType =
     ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-  const path = `${spaceId}/${randomUUID()}.${ext === 'jpeg' ? 'jpg' : ext}`;
+  const path = `${folder}/${randomUUID()}.${ext === 'jpeg' ? 'jpg' : ext}`;
 
   const { error } = await supabase.storage
     .from(PHOTO_BUCKET)

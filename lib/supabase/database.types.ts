@@ -15,6 +15,90 @@ export type Database = {
   };
   public: {
     Tables: {
+      anniversary_letters: {
+        Row: {
+          anniversary_id: string;
+          author: string;
+          body: string;
+          created_at: string;
+          day: string;
+          from_name: string | null;
+          id: string;
+          label: string;
+          notified_at: string | null;
+          opens_at: string;
+          paper: string;
+          photo_path: string | null;
+          space_id: string;
+          to_name: string;
+          updated_at: string;
+        };
+        // 앱이 쓸 수 있는 칸만 (나머지는 서버가 채운다)
+        Insert: {
+          anniversary_id: string;
+          body: string;
+          day: string;
+          from_name?: string | null;
+          id: string;
+          label: string;
+          paper?: string;
+          photo_path?: string | null;
+          space_id: string;
+          to_name: string;
+        };
+        Update: {
+          body?: string;
+          day?: string;
+          from_name?: string | null;
+          label?: string;
+          paper?: string;
+          photo_path?: string | null;
+          to_name?: string;
+        };
+        Relationships: [];
+      };
+      anniversaries: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          date: string;
+          id: string;
+          kind: string;
+          pinned: boolean;
+          remind: Json;
+          rules: Json;
+          space_id: string;
+          title: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          date: string;
+          id: string;
+          kind: string;
+          pinned?: boolean;
+          remind?: Json;
+          rules?: Json;
+          space_id: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          date?: string;
+          id?: string;
+          kind?: string;
+          pinned?: boolean;
+          remind?: Json;
+          rules?: Json;
+          space_id?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       app_errors: {
         Row: {
           app_version: string | null;
@@ -146,6 +230,7 @@ export type Database = {
       };
       bucket_items: {
         Row: {
+          anniversary: Json | null;
           category: string;
           created_at: string;
           created_by: string | null;
@@ -167,6 +252,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          anniversary?: Json | null;
           category: string;
           created_at?: string;
           created_by?: string | null;
@@ -188,6 +274,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          anniversary?: Json | null;
           category?: string;
           created_at?: string;
           created_by?: string | null;
@@ -224,6 +311,7 @@ export type Database = {
           comment_id: string | null;
           created_at: string;
           id: string;
+          letter_id: string | null;
           reason: string;
           reporter_id: string | null;
           resolved_at: string | null;
@@ -235,6 +323,7 @@ export type Database = {
           comment_id?: string | null;
           created_at?: string;
           id?: string;
+          letter_id?: string | null;
           reason: string;
           reporter_id?: string | null;
           resolved_at?: string | null;
@@ -246,6 +335,7 @@ export type Database = {
           comment_id?: string | null;
           created_at?: string;
           id?: string;
+          letter_id?: string | null;
           reason?: string;
           reporter_id?: string | null;
           resolved_at?: string | null;
@@ -499,6 +589,7 @@ export type Database = {
           id: string;
           item_id: string | null;
           kind: string;
+          letter_id: string | null;
           read_at: string | null;
           space_id: string | null;
           title: string;
@@ -511,6 +602,7 @@ export type Database = {
           id?: string;
           item_id?: string | null;
           kind: string;
+          letter_id?: string | null;
           read_at?: string | null;
           space_id?: string | null;
           title: string;
@@ -711,6 +803,10 @@ export type Database = {
     };
     Functions: {
       admin_dashboard: { Args: never; Returns: Json };
+      admin_check_pin: {
+        Args: { pin: string; target: string };
+        Returns: Json;
+      };
       admin_lock: { Args: never; Returns: undefined };
       admin_logs: { Args: { days?: number }; Returns: Json };
       admin_set_pin: {
@@ -865,6 +961,10 @@ export type CommentReactionRow =
 export type TrashedItemRow =
   Database['public']['Tables']['trashed_items']['Row'];
 export type ItemWantRow = Database['public']['Tables']['item_wants']['Row'];
+export type AnniversaryRow =
+  Database['public']['Tables']['anniversaries']['Row'];
+export type LetterRow =
+  Database['public']['Tables']['anniversary_letters']['Row'];
 export type ItemDateVoteRow =
   Database['public']['Tables']['item_date_votes']['Row'];
 export type PhotoLikeRow = Database['public']['Tables']['photo_likes']['Row'];

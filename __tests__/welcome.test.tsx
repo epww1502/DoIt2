@@ -145,16 +145,35 @@ it('연인과 → 고르기 → 공간 만들고 담기 → 초대 → 시작', 
   expect(mockSetSpaceTipPending).toHaveBeenCalledWith(true);
 });
 
-it('혼자 → 아무것도 안 고르고 시작하면 공간을 만들지 않는다', async () => {
+it('혼자 → 아무것도 안 골라도 나만 보는 개인 공간을 만들어 그 안에서 시작한다', async () => {
   jest.clearAllMocks();
+  mockCreateSpace.mockResolvedValue({ id: 'me', is_personal: true });
   let r!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     r = TestRenderer.create(<WelcomeScreen />);
   });
   await press(r, '혼자');
   await press(r, '나중에 담을게요');
-  expect(mockCreateSpace).not.toHaveBeenCalled();
+  expect(mockCreateSpace).toHaveBeenCalledWith('나의 공간', '🙋', true);
+  expect(mockSwitchSpace).toHaveBeenCalledWith('me');
   expect(mockAddItems).not.toHaveBeenCalled();
+  // 혼자 쓰니 초대 단계는 없다
+  expect(texts(r)).not.toContain('초대 링크 보내기');
+  expect(mockSetWelcomed).toHaveBeenCalledWith(true);
+});
+
+it('혼자인데 서버에 연결하지 못하면 이 폰에 담고 그대로 시작한다', async () => {
+  jest.clearAllMocks();
+  mockCreateSpace.mockRejectedValue(new Error('offline'));
+  let r!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    r = TestRenderer.create(<WelcomeScreen />);
+  });
+  await press(r, '혼자');
+  await press(r, '등산 가기');
+  await press(r, '1개 담고 시작하기');
+  expect(mockSwitchSpace).not.toHaveBeenCalled();
+  expect(mockAddItems).toHaveBeenCalledTimes(1);
   expect(mockSetWelcomed).toHaveBeenCalledWith(true);
 });
 

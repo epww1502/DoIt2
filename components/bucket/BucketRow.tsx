@@ -4,8 +4,10 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Icon, Text } from '@/components/atoms';
+import { ANNIVERSARY_STYLE } from '@/constants/anniversaryStyle';
 import { SOFT_SHADOW } from '@/constants/shadow';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
+import { useLinkedAnniversary } from '@/hooks/useLinkedAnniversary';
 import {
   dayCount,
   getCategory,
@@ -70,6 +72,7 @@ export function BucketRow({ item, want, onOpen, tag, ...selection }: RowProps) {
         <View className="flex-row items-center gap-1.5">
           <StartedBadge item={item} />
           <GoalBadge item={item} />
+          <AnniversaryBadge item={item} />
           <TodoBadge item={item} />
           {tag}
           <Text variant="muted" size={13} numberOfLines={1} className="shrink">
@@ -142,6 +145,7 @@ export function BucketRowCompact({
       <View className="flex-1 flex-row items-center gap-1.5 pr-6">
         <StartedBadge item={item} />
         <GoalBadge item={item} />
+        <AnniversaryBadge item={item} />
         {tag}
       </View>
       {!selection.selecting ? (
@@ -186,6 +190,32 @@ function GoalBadge({ item }: { item: BucketItem }) {
         className={passed ? 'text-muted-foreground' : 'text-primary'}
       >
         {goalDday(item.goal.date)}
+      </Text>
+    </View>
+  );
+}
+
+/** 기념일에 하기로 한 것이면 '1주년' (긴 이름은 줄인다) */
+function AnniversaryBadge({ item }: { item: BucketItem }) {
+  const linked = useLinkedAnniversary(item);
+  if (!linked || item.done) return null;
+  return (
+    <View
+      className="flex-row items-center gap-1 rounded-full px-2 py-0.5 bg-accent"
+      style={{ maxWidth: 110 }}
+    >
+      <Icon
+        as={ANNIVERSARY_STYLE[linked.anniversary.kind].icon}
+        size={11}
+        className="text-primary"
+      />
+      <Text
+        weight="700"
+        size={12}
+        numberOfLines={1}
+        className="shrink text-primary"
+      >
+        {item.anniversary!.label}
       </Text>
     </View>
   );
