@@ -475,7 +475,7 @@ function SpaceList() {
     () => (specialDays ? (upcomingSpecialDates(today)[0] ?? null) : null),
     [specialDays, today]
   );
-  // 기념일: 맨 위에 두기로 한 것 한 줄, 그날에는 크게
+  // 기념일: 맨 위에 두기로 한 것과 오늘인 것, 한 줄씩
   const anniversaries = useAnniversaries();
   const homeAnniversaries = pickHomeAnniversaries(anniversaries, today);
   // 다가오는 일정 줄에도 기념일을 센다. 요약에는 위에 이미 보이는 기념일을 빼고 가장 가까운 것 하나
