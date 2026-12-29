@@ -77,6 +77,8 @@ export type AppStep =
   | 'nearby_day'
   /** 할 것을 맡을 사람을 정했다 (detail: 맡은 사람 수) */
   | 'todo_assigned'
+  /** 일지의 기록 버튼으로 바로 기록했다 (detail: 새로 남기면 new, 담아 둔 것에 남기면 linked) */
+  | 'quick_record'
   /** 특별한 날(설날·어버이날)에 하기 좋은 것을 담았다 (detail: 날 이름 seollal·parents) */
   | 'special_day_added'
   /** 스토어 새 버전 알림 (detail: shown·open·later, 앱 안에서 다 받아 설치하면 install) */

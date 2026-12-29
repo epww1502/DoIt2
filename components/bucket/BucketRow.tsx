@@ -47,8 +47,10 @@ const openItem = (item: BucketItem) =>
 /** 버킷리스트 목록의 한 줄. 길게 누르면 여러 개 고르기 */
 export function BucketRow({ item, want, onOpen, tag, ...selection }: RowProps) {
   const category = getCategory(item.category);
+  const linked = useLinkedAnniversary(item);
   const meta = [
-    KIND_META[item.kind].label,
+    // 전체 보기에서는 이름표가 들어갈 자리를 만들려고 탐방·도전을 뺀다
+    tag ? null : KIND_META[item.kind].label,
     category.label,
     settingTag(item.setting),
     item.location,
@@ -70,14 +72,23 @@ export function BucketRow({ item, want, onOpen, tag, ...selection }: RowProps) {
           {item.title}
         </Text>
         <View className="flex-row items-center gap-1.5">
+          {/* 어느 공간 것인지 훑어보기 쉽게 늘 맨 앞에 */}
+          {tag}
           <StartedBadge item={item} />
           <GoalBadge item={item} />
           <AnniversaryBadge item={item} />
           <TodoBadge item={item} />
-          {tag}
-          <Text variant="muted" size={13} numberOfLines={1} className="shrink">
-            {meta}
-          </Text>
+          {/* 이름표에 기념일 배지까지 있으면 한 글자만 남아서 뺀다 */}
+          {tag && linked ? null : (
+            <Text
+              variant="muted"
+              size={13}
+              numberOfLines={1}
+              className="shrink"
+            >
+              {meta}
+            </Text>
+          )}
         </View>
         <TodoProgress item={item} />
       </View>
@@ -142,11 +153,18 @@ export function BucketRowCompact({
       <Text weight="500" size={15} numberOfLines={1} className="flex-shrink">
         {item.title}
       </Text>
-      <View className="flex-1 flex-row items-center gap-1.5 pr-6">
+      {/* 제목이 길면 제목을 줄인다 (배지가 밀려나 옆 글자와 겹치지 않게) */}
+      <View
+        className={cn(
+          'shrink-0 grow flex-row items-center gap-1.5',
+          tag ? 'pr-2' : 'pr-6'
+        )}
+      >
+        {tag}
         <StartedBadge item={item} />
         <GoalBadge item={item} />
-        <AnniversaryBadge item={item} />
-        {tag}
+        {/* 전체 보기에서는 제목 자리가 모자라서 뺀다 */}
+        {tag ? null : <AnniversaryBadge item={item} />}
       </View>
       {!selection.selecting ? (
         <View className="flex-row items-center gap-2">
@@ -202,13 +220,16 @@ function AnniversaryBadge({ item }: { item: BucketItem }) {
   return (
     <View
       className="flex-row items-center gap-1 rounded-full px-2 py-0.5 bg-accent"
-      style={{ maxWidth: 110 }}
+      // 자리가 모자라면 아이콘과 한두 글자는 남기고 줄인다
+      style={{ maxWidth: 110, minWidth: 48, flexShrink: 1 }}
     >
-      <Icon
-        as={ANNIVERSARY_STYLE[linked.anniversary.kind].icon}
-        size={11}
-        className="text-primary"
-      />
+      <View className="shrink-0">
+        <Icon
+          as={ANNIVERSARY_STYLE[linked.anniversary.kind].icon}
+          size={11}
+          className="text-primary"
+        />
+      </View>
       <Text
         weight="700"
         size={12}

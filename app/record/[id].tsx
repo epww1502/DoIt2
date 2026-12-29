@@ -1,15 +1,6 @@
-import dayjs from 'dayjs';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import {
-  CalendarDays,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  ImagePlus,
-  SearchX,
-  X,
-} from 'lucide-react-native';
+import { ImagePlus, SearchX } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,7 +13,6 @@ import { Button, Icon, NavBar, Text, TextField } from '@/components/atoms';
 import { TextArea } from '@/components/atoms/TextArea';
 import { parseWon, wonInputText } from '@/lib/bucket/cost';
 import { BottomBar } from '@/components/bucket/BottomBar';
-import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { FieldLabel } from '@/components/bucket/FieldLabel';
 import { PlaceField } from '@/components/bucket/PlaceField';
@@ -30,9 +20,15 @@ import {
   photoImageSource,
   usePhotoSource,
 } from '@/components/bucket/DonePhoto';
+import { RecordDateField } from '@/components/bucket/RecordDateField';
+import {
+  CoverBadge,
+  RECORD_THUMB_SIZE,
+  RecordPhotoThumb,
+} from '@/components/bucket/RecordPhotoThumb';
 import { RATING_LABELS, StarRating } from '@/components/bucket/StarRating';
 import { useKeyboardAwareForm } from '@/hooks/useKeyboardHeight';
-import { DATE_FORMAT, todayKey } from '@/lib/date';
+import { todayKey } from '@/lib/date';
 import { PhotoLoadingThumb } from '@/components/bucket/ItemPhotosField';
 import {
   deletePhoto,
@@ -42,7 +38,6 @@ import {
 } from '@/lib/bucket/photo';
 import {
   DEFAULT_GOAL_REMIND,
-  dayCount,
   KIND_META,
   MAX_RECORD_PHOTOS,
   MAX_SHARED_RECORD_PHOTOS,
@@ -118,12 +113,10 @@ export default function RecordFormScreen() {
   // 쓴 돈 (입력칸 글자. 숫자만 남긴다)
   const [costText, setCostText] = useState(wonInputText(saved?.cost));
   const [saving, setSaving] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   // 기간으로 기록하기: 시작한 날 (끄면 null). 시작하기로 시작한 항목이면 처음부터 켜져 있다
   const [startDate, setStartDate] = useState<string | null>(
     saved ? (saved.startDate ?? null) : (item?.started?.date ?? null)
   );
-  const [startPickerOpen, setStartPickerOpen] = useState(false);
   // 장소 (항목에 붙어 있는 값). 기록하면서 새로 붙이거나 바꿀 수 있다
   const updateItem = useBucketStore((state) => state.updateItem);
   const [place, setPlace] = useState<PlaceInfo | null>(item?.place ?? null);
@@ -182,27 +175,6 @@ export default function RecordFormScreen() {
       </SafeAreaView>
     );
   }
-
-  const isToday = date === todayKey();
-  // 끝난 날을 시작한 날보다 앞으로 옮기면 시작한 날도 같이 당긴다
-  const changeDate = (next: string) => {
-    setDate(next);
-    if (startDate && startDate > next) setStartDate(next);
-  };
-  const moveDate = (days: number) =>
-    changeDate(dayjs(date).add(days, 'day').format(DATE_FORMAT));
-  // 기간 칸 날짜: 둘 다 올해면 '10월 29일 (목)', 아니면 '25.12.30 (화)'
-  const rangeLabel = (value: string) => {
-    const thisYear = dayjs().year();
-    const crossYear =
-      dayjs(startDate ?? date).year() !== thisYear ||
-      dayjs(date).year() !== thisYear;
-    return dayjs(value).format(crossYear ? 'YY.M.D (dd)' : 'M월 D일 (dd)');
-  };
-  const togglePeriod = (on: boolean) =>
-    setStartDate(
-      on ? dayjs(date).subtract(1, 'day').format(DATE_FORMAT) : null
-    );
 
   // 공간: 다른 사람(과 예전 기록에 함께 붙어 있던) 사진. 모두 합쳐 15장까지
   const otherPhotos: AuthoredPhoto[] = inSpace
@@ -387,127 +359,13 @@ export default function RecordFormScreen() {
             {item.title}, 어땠어요?
           </Text>
 
-          <View>
-            {/* 오른쪽 '기간'을 체크하면 날짜 칸이 시작한 날 ~ 끝난 날로 바뀐다 */}
-            <View className="mb-2 flex-row items-center justify-between">
-              <Text weight="600" size={14} className="text-muted-foreground">
-                {KIND_META[item.kind].whenQuestion}
-              </Text>
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: startDate !== null }}
-                accessibilityLabel="기간으로 기록하기"
-                hitSlop={10}
-                onPress={() => togglePeriod(startDate === null)}
-                className="flex-row items-center gap-1.5 active:opacity-60"
-              >
-                <View
-                  className={
-                    startDate
-                      ? 'h-[18px] w-[18px] items-center justify-center rounded-[5px] bg-primary'
-                      : 'h-[18px] w-[18px] rounded-[5px] border-[1.5px] border-muted-foreground'
-                  }
-                >
-                  {startDate ? (
-                    <Icon
-                      as={Check}
-                      size={13}
-                      strokeWidth={3}
-                      className="text-primary-foreground"
-                    />
-                  ) : null}
-                </View>
-                <Text
-                  weight="600"
-                  size={14}
-                  className={
-                    startDate ? 'text-primary' : 'text-muted-foreground'
-                  }
-                >
-                  기간
-                </Text>
-              </Pressable>
-            </View>
-            {startDate ? (
-              // 기간: 시작한 날 ~ 끝난 날 · n일 (각 날짜를 누르면 달력)
-              <View className="h-12 flex-row items-center rounded-xl border border-input bg-card px-2">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="시작한 날 고르기"
-                  hitSlop={6}
-                  onPress={() => setStartPickerOpen(true)}
-                  className="h-10 flex-1 items-center justify-center active:opacity-60"
-                >
-                  <Text weight="600" size={15}>
-                    {rangeLabel(startDate)}
-                  </Text>
-                </Pressable>
-                <Text weight="600" size={15} className="text-muted-foreground">
-                  ~
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="끝난 날 고르기"
-                  hitSlop={6}
-                  onPress={() => setPickerOpen(true)}
-                  className="h-10 flex-1 items-center justify-center active:opacity-60"
-                >
-                  <Text weight="600" size={15}>
-                    {rangeLabel(date)}
-                  </Text>
-                </Pressable>
-                <View className="rounded-full bg-background px-2.5 py-1">
-                  <Text weight="700" size={13} className="text-primary">
-                    {dayCount(startDate, date)}일
-                  </Text>
-                </View>
-              </View>
-            ) : (
-              <View className="h-12 flex-row items-center justify-between rounded-xl border border-input bg-card px-2">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="하루 전"
-                  hitSlop={6}
-                  onPress={() => moveDate(-1)}
-                  className="h-10 w-10 items-center justify-center"
-                >
-                  <Icon as={ChevronLeft} size={20} />
-                </Pressable>
-                {/* 날짜를 누르면 달력이 열린다 (일 → 월 → 연으로 넓혀 고를 수 있다) */}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="날짜 고르기"
-                  hitSlop={6}
-                  onPress={() => setPickerOpen(true)}
-                  className="h-10 flex-1 flex-row items-center justify-center gap-1.5 active:opacity-60"
-                >
-                  <Icon
-                    as={CalendarDays}
-                    size={16}
-                    className="text-muted-foreground"
-                  />
-                  <Text weight="600" size={16}>
-                    {dayjs(date).format('YYYY년 M월 D일 (dd)')}
-                    {isToday ? ' · 오늘' : ''}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="하루 뒤"
-                  hitSlop={6}
-                  disabled={isToday}
-                  onPress={() => moveDate(1)}
-                  className="h-10 w-10 items-center justify-center"
-                >
-                  <Icon
-                    as={ChevronRight}
-                    size={20}
-                    className={isToday ? 'text-muted' : 'text-foreground'}
-                  />
-                </Pressable>
-              </View>
-            )}
-          </View>
+          <RecordDateField
+            label={KIND_META[item.kind].whenQuestion}
+            date={date}
+            startDate={startDate}
+            onChangeDate={setDate}
+            onChangeStart={setStartDate}
+          />
 
           <PlaceField
             label={KIND_META[item.kind].locationLabel}
@@ -606,7 +464,7 @@ export default function RecordFormScreen() {
               contentContainerClassName="gap-2"
             >
               {photos.map((photo, i) => (
-                <PhotoThumb
+                <RecordPhotoThumb
                   key={photo.path ?? photo.uri ?? i}
                   photo={photo}
                   cover={totalPhotos > 1 && isCover(photo)}
@@ -622,7 +480,10 @@ export default function RecordFormScreen() {
                   accessibilityLabel="사진 추가하기"
                   onPress={() => void addPhotos()}
                   className="items-center justify-center gap-1 rounded-2xl border border-dashed border-muted active:opacity-70"
-                  style={{ width: THUMB_SIZE, height: THUMB_SIZE }}
+                  style={{
+                    width: RECORD_THUMB_SIZE,
+                    height: RECORD_THUMB_SIZE,
+                  }}
                 >
                   <Icon
                     as={ImagePlus}
@@ -687,25 +548,10 @@ export default function RecordFormScreen() {
           ) : null}
         </BottomBar>
       </View>
-      <DatePickerSheet
-        visible={pickerOpen}
-        value={date}
-        onChange={changeDate}
-        onClose={() => setPickerOpen(false)}
-      />
-      <DatePickerSheet
-        visible={startPickerOpen}
-        value={startDate ?? date}
-        onChange={setStartDate}
-        onClose={() => setStartPickerOpen(false)}
-        maxDate={date}
-      />
     </SafeAreaView>
   );
 }
 
-/** 사진 칸 크기 */
-const THUMB_SIZE = 96;
 /** 다른 사람 사진 칸 크기 (보기만) */
 const SMALL_THUMB_SIZE = 56;
 
@@ -810,62 +656,6 @@ function SmallThumb({
         contentFit="cover"
       />
       {cover ? <CoverBadge /> : null}
-    </Pressable>
-  );
-}
-
-/** 사진 왼쪽 아래 '대표' 표시 */
-function CoverBadge() {
-  return (
-    <View className="absolute bottom-1 left-1 rounded-full bg-primary px-1.5 py-0.5">
-      <Text size={10} weight="700" className="text-white">
-        대표
-      </Text>
-    </View>
-  );
-}
-
-/** 기록 사진 한 칸: 오른쪽 위 X로 빼고, 꾹 누르면 대표로. 대표 사진엔 '대표' 표시 */
-function PhotoThumb({
-  photo,
-  cover,
-  onLongPress,
-  onRemove,
-}: {
-  photo: RecordPhoto;
-  cover: boolean;
-  /** 꾹 누르면 대표 사진으로 */
-  onLongPress: () => void;
-  onRemove: () => void;
-}) {
-  const uri = usePhotoSource(photo.uri, photo.path);
-  return (
-    <Pressable
-      accessibilityRole="imagebutton"
-      accessibilityLabel={cover ? '대표 사진' : '사진'}
-      accessibilityHint="꾹 누르면 대표 사진으로 정해요"
-      onLongPress={onLongPress}
-      className={cn(
-        'overflow-hidden rounded-2xl bg-accent active:opacity-80',
-        cover && 'border-2 border-primary'
-      )}
-      style={{ width: THUMB_SIZE, height: THUMB_SIZE }}
-    >
-      <Image
-        source={photoImageSource(uri)}
-        style={{ width: '100%', height: '100%' }}
-        contentFit="cover"
-      />
-      {cover ? <CoverBadge /> : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="사진 빼기"
-        hitSlop={6}
-        onPress={onRemove}
-        className="absolute right-1.5 top-1.5 h-6 w-6 items-center justify-center rounded-full bg-black/60"
-      >
-        <Icon as={X} size={14} className="text-white" />
-      </Pressable>
     </Pressable>
   );
 }

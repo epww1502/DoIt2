@@ -51,6 +51,24 @@ describe('사진 여러 장 고르기', () => {
 
   it('취소하면 아무것도 없다', async () => {
     mockLaunch.mockResolvedValue({ canceled: true, assets: null });
-    expect(await pickPhotos(5)).toEqual({ uris: [], failed: 0 });
+    expect(await pickPhotos(5)).toEqual({
+      uris: [],
+      days: [],
+      failed: 0,
+    });
+  });
+
+  it('넣은 사진의 찍은 날을 같은 순서로 알려준다', async () => {
+    const at = (uri: string, day?: string) => ({
+      uri,
+      width: 100,
+      height: 100,
+      exif: day ? { DateTimeOriginal: `${day} 10:00:00` } : null,
+    });
+    mockLaunch.mockResolvedValue({
+      canceled: false,
+      assets: [at('a', '2026:05:03'), at('bad', '2026:05:09'), at('c')],
+    });
+    expect((await pickPhotos(5)).days).toEqual(['2026-05-03', null]);
   });
 });

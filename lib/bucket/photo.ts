@@ -3,6 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 import { localPhotoUri, PHOTO_DIR } from '@/lib/bucket/localPhoto';
+import { takenDay } from '@/lib/bucket/photoDate';
 import { showAlert } from '@/lib/dialog';
 
 /**
@@ -50,32 +51,36 @@ export async function pickPhoto({
 /**
  * 앨범에서 사진을 여러 장 고른다 (자르기 없이). 앱 문서 폴더에 복사한 uri들.
  * 취소하면 빈 목록. 저장하지 못한 사진은 건너뛰고 몇 장인지 failed로 알려준다 (모두 실패하면 던진다).
+ * days는 uris와 같은 순서로 찍은 날 (YYYY-MM-DD). 모르면 null (웹에서는 늘 모른다).
  */
 export async function pickPhotos(
   limit: number
-): Promise<{ uris: string[]; failed: number }> {
-  if (limit <= 0) return { uris: [], failed: 0 };
+): Promise<{ uris: string[]; days: (string | null)[]; failed: number }> {
+  if (limit <= 0) return { uris: [], days: [], failed: 0 };
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: true,
     selectionLimit: limit,
     orderedSelection: true,
     quality: 1,
+    exif: true,
   });
-  if (result.canceled) return { uris: [], failed: 0 };
+  if (result.canceled) return { uris: [], days: [], failed: 0 };
   const uris: string[] = [];
+  const days: (string | null)[] = [];
   let failed = 0;
   let lastError: unknown;
   for (const asset of result.assets.slice(0, limit)) {
     try {
       uris.push(await saveAsset(asset));
+      days.push(takenDay(asset.exif));
     } catch (e) {
       failed += 1;
       lastError = e;
     }
   }
   if (uris.length === 0 && failed > 0) throw lastError;
-  return { uris, failed };
+  return { uris, days, failed };
 }
 
 /** 고른 사진을 줄여서 앱 문서 폴더로 복사하고 그 uri를 돌려준다 */
