@@ -686,7 +686,8 @@ function AllSpacesAnniversaries() {
                 ? entry.label
                 : `${entry.anniversary.title} · ${entry.label}`}
             </Text>
-            <View className="flex-1">
+            {/* 제목이 길면 제목을 줄이고 이름표는 그대로 둔다 */}
+            <View className="shrink-0 grow">
               <SpaceTag spaceId={spaceId} />
             </View>
             <Text weight="700" size={13} style={{ color: tint.fg }}>

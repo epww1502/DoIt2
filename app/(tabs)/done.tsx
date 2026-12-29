@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  CalendarPlus,
   ChartColumn,
   ChevronRight,
   CircleCheck,
@@ -22,6 +23,8 @@ import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { showAlert } from '@/lib/dialog';
 import {
   ActionSheet,
+  Fab,
+  FabSpot,
   Icon,
   Segmented,
   Text,
@@ -62,6 +65,7 @@ import { shareBucketItems } from '@/lib/shareItems';
 import { type DoneView, useSettingsStore } from '@/store/useSettingsStore';
 import { useTabBarScroll } from '@/hooks/useTabBarShrink';
 import { useTabBarSpace } from '@/hooks/useTabBarSpace';
+import { useBottomNoticeLift } from '@/hooks/useBottomNotice';
 
 type KindOption = 'all' | BucketKind;
 
@@ -154,8 +158,9 @@ export default function DoneScreen() {
   const selection = useSelection();
   const tabBarSpace = useTabBarSpace();
   const tabBarScroll = useTabBarScroll(doneView);
-  // 목록 끝이 떠 있는 탭바(고르는 중엔 고르기 줄까지)에 가리지 않게
-  const listBottom = tabBarSpace + (selection.selecting ? 88 : 24);
+  const noticeLift = useBottomNoticeLift();
+  // 목록 끝이 떠 있는 탭바와 기록 버튼(고르는 중엔 고르기 줄)에 가리지 않게
+  const listBottom = tabBarSpace + 88;
   const selectedIds = shown
     .filter((it) => selection.selected.has(it.id))
     .map((it) => it.id);
@@ -507,6 +512,16 @@ export default function DoneScreen() {
             />
           ) : null}
         </>
+      )}
+      {selection.selecting ||
+      (done.length === 0 && sync.kind !== 'ok') ? null : (
+        <FabSpot bottom={tabBarSpace + noticeLift + 12}>
+          <Fab
+            icon={CalendarPlus}
+            accessibilityLabel="바로 기록하기"
+            onPress={() => router.push('/record/new')}
+          />
+        </FabSpot>
       )}
       <ActionSheet
         visible={viewSheetOpen}

@@ -242,6 +242,7 @@ const STEP_LABELS: Record<string, string> = {
   invite_link_open: '초대 링크로 열림',
   review_asked: '별점 요청 띄움',
   season_notice: '크리스마스 안내 창',
+  quick_record: '일지에서 바로 기록',
   season_open: '홈의 계절 카드 누름',
   season_added: '계절 모음에서 담음',
   recap_open: '한 해 돌아보기 열림',

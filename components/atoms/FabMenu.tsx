@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -27,11 +27,16 @@ type FabMenuProps = {
   items: { label: string; icon: LucideIcon; onPress: () => void }[];
 };
 
-/** 오른쪽 아래 + 버튼. 누르면 ×로 바뀌고 고를 것이 위로 떠오른다 (탭바까지 어두워지게 Modal로 덮는다) */
-export function FabMenu({ accessibilityLabel, bottom, items }: FabMenuProps) {
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  // 목록을 내리면 탭바와 같이 작아진다. 오른쪽 끝과 탭바 사이 틈은 그대로 두고 줄인다
+/** 오른쪽 아래에 떠 있는 자리. 목록을 내리면 탭바와 같이 작아진다 */
+export function FabSpot({
+  bottom,
+  children,
+}: {
+  /** 화면 아래에서 띄울 높이 (떠 있는 탭바 위) */
+  bottom: number;
+  children: ReactNode;
+}) {
+  // 오른쪽 끝과 탭바 사이 틈은 그대로 두고 줄인다
   const shrinkStyle = useAnimatedStyle(() => {
     const less = (SIZE - SMALL_SIZE) * tabBarShrink.get();
     return {
@@ -43,10 +48,21 @@ export function FabMenu({ accessibilityLabel, bottom, items }: FabMenuProps) {
     };
   });
   return (
+    <Animated.View
+      style={[{ position: 'absolute', right: 20, bottom }, shrinkStyle]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** 오른쪽 아래 + 버튼. 누르면 ×로 바뀌고 고를 것이 위로 떠오른다 (탭바까지 어두워지게 Modal로 덮는다) */
+export function FabMenu({ accessibilityLabel, bottom, items }: FabMenuProps) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
     <>
-      <Animated.View
-        style={[{ position: 'absolute', right: 20, bottom }, shrinkStyle]}
-      >
+      <FabSpot bottom={bottom}>
         <Fab
           accessibilityLabel={accessibilityLabel}
           accessibilityState={{ expanded: open }}
@@ -56,7 +72,7 @@ export function FabMenu({ accessibilityLabel, bottom, items }: FabMenuProps) {
             setOpen(true);
           }}
         />
-      </Animated.View>
+      </FabSpot>
       <Modal
         visible={open}
         transparent

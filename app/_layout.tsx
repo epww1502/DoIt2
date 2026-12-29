@@ -172,6 +172,10 @@ function RootLayoutInner() {
               options={{ animation: 'slide_from_bottom' }}
             />
             <Stack.Screen
+              name="record/new"
+              options={{ animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen
               name="record/[id]"
               options={{ animation: 'slide_from_bottom' }}
             />

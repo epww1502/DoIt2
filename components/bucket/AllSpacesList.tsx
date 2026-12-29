@@ -202,7 +202,7 @@ export function AllSpacesList() {
               {...NO_SELECTION}
               item={p.item}
               onOpen={() => openPlaced(p)}
-              tag={<SpaceTag spaceId={p.spaceId} />}
+              tag={<SpaceTag spaceId={p.spaceId} inline />}
             />
           );
         }}

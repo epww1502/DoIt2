@@ -82,6 +82,15 @@ type BucketState = {
   /** 여러 개를 한 번에 담는다 (함께한 것 다시 담기). 입력 순서대로 맨 위에 쌓인다 */
   addItems: (inputs: BucketInput[]) => string[];
   /**
+   * 담지 않고 바로 해낸 것으로 남긴다 (바로 기록하기). 상대에게는 '담았어요' 없이 기록 알림만 간다.
+   * photos는 내 사진
+   */
+  addDone: (
+    input: BucketInput,
+    record: DoneRecord,
+    photos: RecordPhoto[]
+  ) => Promise<string>;
+  /**
    * 다른 곳(공간 id, null이면 '나만 보기')에 담는다. 지금 보고 있는 곳이면 addItems와 같다.
    * 공간이면 서버 저장이 끝날 때까지 기다린다 (실패하면 던진다)
    */
@@ -713,6 +722,21 @@ export const useBucketStore = create<BucketState>()(
           pushItems(created, 'added', true);
           if (created.length > 0) celebrateChristmas();
           return created.map((it) => it.id);
+        },
+
+        addDone: async (input, record, photos) => {
+          const item: BucketItem = {
+            ...input,
+            id: remote.newItemId(),
+            createdAt: dayjs().toISOString(),
+            done: null,
+          };
+          set({ items: [item, ...get().items] });
+          pushItems([item], undefined, true);
+          if (get().spaceId) await get().recordDone(item.id, record, photos);
+          else
+            await get().recordDone(item.id, withRecordPhotos(record, photos));
+          return item.id;
         },
 
         planDay: (ids, date) => {
