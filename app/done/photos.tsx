@@ -1,5 +1,4 @@
 import dayjs from 'dayjs';
-import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import {
   FlatList,
@@ -11,12 +10,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NavBar, Text } from '@/components/atoms';
-import {
-  photoImageSource,
-  usePhotoSource,
-} from '@/components/bucket/DonePhoto';
+import { AlbumCell } from '@/components/bucket/AlbumCell';
 import { EmptyState } from '@/components/bucket/EmptyState';
-import { LikeCount } from '@/components/bucket/LikeCount';
 import { SyncEmpty, useListSync } from '@/components/bucket/SyncNotice';
 import { usePhotoLikes } from '@/hooks/usePhotoLikes';
 import { useTogether } from '@/hooks/useTogether';
@@ -192,40 +187,6 @@ export default function PhotoAlbumScreen() {
         }
       />
     </SafeAreaView>
-  );
-}
-
-/** 사진 한 칸 (정사각형). 하트가 있으면 오른쪽 아래에 수 */
-function AlbumCell({
-  photo,
-  size,
-  likes,
-  onPress,
-}: {
-  photo: AlbumPhoto;
-  size: number;
-  likes: number;
-  onPress: () => void;
-}) {
-  const uri = usePhotoSource(photo.uri, photo.path);
-  return (
-    <Pressable
-      accessibilityRole="imagebutton"
-      accessibilityLabel={`${photo.item.title} 사진 크게 보기`}
-      onPress={onPress}
-      className="overflow-hidden rounded-md bg-accent active:opacity-70"
-      style={{ width: size, height: size }}
-    >
-      <Image
-        source={photoImageSource(uri)}
-        style={{ width: size, height: size }}
-        contentFit="cover"
-        transition={120}
-      />
-      <View className="absolute bottom-1 right-1" pointerEvents="none">
-        <LikeCount count={likes} small />
-      </View>
-    </Pressable>
   );
 }
 
