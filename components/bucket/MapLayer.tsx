@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -21,7 +21,7 @@ import {
   type Focus,
   type View as Size,
 } from '@/lib/korea/zoom';
-import { photoThumb } from '@/lib/photoCache';
+import { onPhotoThumb, readyThumb } from '@/lib/photoCache';
 import { cn } from '@/lib/utils';
 import { usePrimaryColor } from '@/store/useSettingsStore';
 
@@ -30,9 +30,13 @@ export const MARGIN = 0.25;
 /** 화면에서 이보다 작은 땅은 사진 대신 색만 */
 const MIN_PHOTO = 24;
 /** 이보다 크게 보이는 땅은 줄인 사진 대신 원래 사진 */
-const BIG_PHOTO = 130;
+const BIG_PHOTO = 240;
 
-/** 보고 있는 시·도 밖, 같은 시·도의 다른 시·군·구를 얼마나 연하게 */
+/**
+ * 보고 있는 시·도 밖, 같은 시·도의 다른 시·군·구를 얼마나 연하게.
+ * G의 opacity로 하면 안드로이드가 땅마다 지도만 한 비트맵을 새로 만들어 심하게
+ * 버벅인다. 그래서 색은 미리 섞고 사진에만 opacity를 준다
+ */
 const BESIDE = 0.22;
 const DIM = 0.45;
 
@@ -174,26 +178,34 @@ export const MapLayer = memo(function MapLayer({
         {areas.map((a, i) => {
           const size = Math.max(a.main.w, a.main.h) * camera.k;
           const photo = size >= MIN_PHOTO ? a.visit?.photos[0] : undefined;
+          const strength = a.beside ? BESIDE : a.dim ? DIM : 1;
+          const land = (
+            <Path
+              d={a.path}
+              fill={mixHex(
+                surface.background,
+                a.visit ? visited : empty,
+                strength
+              )}
+              stroke={surface.background}
+              strokeWidth={1.5 / camera.k}
+              strokeLinejoin="round"
+            />
+          );
+          if (!photo) return <G key={a.id}>{land}</G>;
           return (
-            <G key={a.id} opacity={a.beside ? BESIDE : a.dim ? DIM : 1}>
-              <Path d={a.path} fill={a.visit ? visited : empty} />
-              {photo ? (
-                <LandPhoto
-                  photo={photo}
-                  path={a.path}
-                  box={a.main}
-                  clipId={`land-${Math.round(camera.k * 1000)}-${i}`}
-                  big={!a.beside && size > BIG_PHOTO}
-                />
-              ) : null}
-              <Path
-                d={a.path}
-                fill="none"
-                stroke={surface.background}
-                strokeWidth={1.5 / camera.k}
-                strokeLinejoin="round"
-              />
-            </G>
+            <LandPhoto
+              key={a.id}
+              photo={photo}
+              path={a.path}
+              box={a.main}
+              clipId={`land-${Math.round(camera.k * 1000)}-${i}`}
+              big={!a.beside && size > BIG_PHOTO}
+              strength={strength}
+              background={surface.background}
+              line={1.5 / camera.k}
+              land={land}
+            />
           );
         })}
       </Svg>
@@ -233,47 +245,53 @@ export const MapLayer = memo(function MapLayer({
   );
 });
 
-/** 땅 모양대로 오려 낸 사진 */
+/** 땅 모양대로 오려 낸 사진. 사진이 준비될 때까지는 색만 칠한 땅(land) */
 function LandPhoto({
   photo,
   path,
   box,
   clipId,
   big,
+  strength,
+  background,
+  line,
+  land,
 }: {
   photo: RecordPhoto;
   path: string;
   box: MapBox;
   clipId: string;
   big: boolean;
+  strength: number;
+  background: string;
+  line: number;
+  land: ReactNode;
 }) {
   const { uri } = usePhotoState(photo.uri, photo.path);
-  const [small, setSmall] = useState<{ of: string; uri: string } | null>(null);
   const key = photo.path ?? photo.uri ?? '';
+  const [small, setSmall] = useState<{ of: string; uri: string } | null>(() => {
+    // 앞 층에서 이미 줄여 둔 사진은 처음부터 넣어서 두 번 그리지 않는다
+    const uri = readyThumb(key);
+    return uri ? { of: key, uri } : null;
+  });
+  const ready = small?.of === key;
 
   useEffect(() => {
-    if (big || !uri || !key) return;
-    let cancelled = false;
-    photoThumb(key, uri)
-      // 줄이지 못하면 원래 사진이라도 보여준다
-      .catch(() => uri)
-      .then((made) => {
-        if (!cancelled) setSmall({ of: key, uri: made });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [big, uri, key]);
+    if (big || ready || !uri || !key) return;
+    return onPhotoThumb(key, uri, (made) => setSmall({ of: key, uri: made }));
+  }, [big, ready, uri, key]);
 
-  const href = big ? uri : small?.of === key ? small.uri : null;
-  if (!href) return null;
+  const href = big ? uri : ready ? small.uri : null;
+  if (!href) return <G>{land}</G>;
   return (
-    <>
+    <G>
       <Defs>
         <ClipPath id={clipId}>
           <Path d={path} />
         </ClipPath>
       </Defs>
+      {/* 연한 사진 밑에 다른 땅이 비치지 않게 */}
+      {strength < 1 ? <Path d={path} fill={background} /> : null}
       <Image
         href={{ uri: href }}
         x={box.x}
@@ -282,7 +300,15 @@ function LandPhoto({
         height={box.h}
         preserveAspectRatio="xMidYMid slice"
         clipPath={`url(#${clipId})`}
+        opacity={strength}
       />
-    </>
+      <Path
+        d={path}
+        fill="none"
+        stroke={background}
+        strokeWidth={line}
+        strokeLinejoin="round"
+      />
+    </G>
   );
 }

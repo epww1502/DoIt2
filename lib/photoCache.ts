@@ -110,13 +110,17 @@ export async function clearSavedPhotos() {
 
 /** 사진 열쇠(경로나 파일) → 지도에 넣을 작은 사진 파일 */
 const thumbs = new Map<string, Promise<string>>();
-const THUMB_SIDE = 320;
+const THUMB_SIDE = 480;
+/** 다 만든 작은 사진 */
+const readyThumbs = new Map<string, string>();
+/** 다 된 사진을 이만큼 모아서 한 번에 알린다 */
+const THUMB_BATCH_MS = 150;
 
 /**
  * 지도의 땅 모양 안에 넣을 작은 사진. SVG 사진은 원본 크기로 펼쳐져서
  * 여러 장이면 메모리를 많이 쓰기 때문에 줄인 파일을 만들어 쓴다
  */
-export function photoThumb(key: string, uri: string) {
+function photoThumb(key: string, uri: string) {
   const known = thumbs.get(key);
   if (known) return known;
   const made = (async () => {
@@ -129,6 +133,7 @@ export function photoThumb(key: string, uri: string) {
       compress: 0.7,
       format: SaveFormat.JPEG,
     });
+    readyThumbs.set(key, saved.uri);
     return saved.uri;
   })();
   thumbs.set(key, made);
@@ -137,9 +142,48 @@ export function photoThumb(key: string, uri: string) {
   return made;
 }
 
+/** 이미 만들어 둔 작은 사진 */
+export function readyThumb(key: string) {
+  return readyThumbs.get(key) ?? null;
+}
+
+let doneThumbs: (() => void)[] = [];
+let thumbTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * 작은 사진이 되면 알려 준다. 지도는 사진 하나가 바뀌어도 전체를 다시 그려서,
+ * 비슷한 때 된 것들은 모아서 한 번에 알린다. 돌려준 함수를 부르면 그만 기다린다
+ */
+export function onPhotoThumb(
+  key: string,
+  uri: string,
+  onReady: (uri: string) => void
+) {
+  let cancelled = false;
+  void photoThumb(key, uri)
+    // 줄이지 못하면 원래 사진이라도 보여준다
+    .catch(() => uri)
+    .then((made) => {
+      if (cancelled) return;
+      doneThumbs.push(() => {
+        if (!cancelled) onReady(made);
+      });
+      thumbTimer ??= setTimeout(() => {
+        const batch = doneThumbs;
+        doneThumbs = [];
+        thumbTimer = null;
+        for (const tell of batch) tell();
+      }, THUMB_BATCH_MS);
+    });
+  return () => {
+    cancelled = true;
+  };
+}
+
 function clearThumbs() {
   const made = [...thumbs.values()];
   thumbs.clear();
+  readyThumbs.clear();
   if (Platform.OS === 'web') return;
   for (const thumb of made) {
     thumb
