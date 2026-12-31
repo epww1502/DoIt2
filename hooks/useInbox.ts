@@ -24,7 +24,8 @@ export type InboxEntry = {
     | 'liked'
     | 'wanted'
     | 'dates'
-    | 'letter';
+    | 'letter'
+    | 'picked';
   at: number;
   title: string;
   body: string;

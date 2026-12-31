@@ -22,6 +22,7 @@ export function ReminderSync() {
   const status = useSpaceStore((s) => s.status);
   const anniversaries = useAnniversaryStore((s) => s.bySpace);
   const weekend = useSettingsStore((s) => s.weekendReminder);
+  const weekendAnswered = useSettingsStore((s) => s.weekendAnswered);
   const specialDays = useSettingsStore((s) => s.specialDays);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -36,16 +37,27 @@ export function ReminderSync() {
       sub.remove();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [items, cache, spaces, anniversaries, weekend, specialDays]);
+  }, [
+    items,
+    cache,
+    spaces,
+    anniversaries,
+    weekend,
+    weekendAnswered,
+    specialDays,
+  ]);
 
   // 화면 없이 깨어났을 때 쓸 공간 이름을 적어 둔 뒤에 맡긴다
   useEffect(() => {
     if (status !== 'ready') return;
-    useSettingsStore
-      .getState()
-      .setKnownSpaces(
-        spaces.map(({ id, name, emoji }) => ({ id, name, emoji }))
-      );
+    useSettingsStore.getState().setKnownSpaces(
+      spaces.map(({ id, name, emoji, memberCount }) => ({
+        id,
+        name,
+        emoji,
+        memberCount,
+      }))
+    );
     void registerBackgroundReminders();
   }, [status, spaces]);
 

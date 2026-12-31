@@ -52,7 +52,7 @@ async function replan(background: boolean) {
   if (background && !(await ensureReminderPermission(false))) return;
   const { spaceId, items, cache } = useBucketStore.getState();
   const { spaces, status } = useSpaceStore.getState();
-  const { knownSpaces, weekendReminder, specialDays } =
+  const { knownSpaces, weekendReminder, weekendAnswered, specialDays } =
     useSettingsStore.getState();
   const ready = status === 'ready';
   const plan = planReminders(
@@ -66,7 +66,7 @@ async function replan(background: boolean) {
       spaces: ready ? spaces : knownSpaces,
       complete: ready || background,
     }),
-    { weekend: weekendReminder, specialDays }
+    { weekend: weekendReminder, weekendAnswered, specialDays }
   );
   const placed = await applyReminders(plan);
   // 권한이 없으면 알림센터 기록도 그대로 둔다

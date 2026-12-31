@@ -96,6 +96,7 @@ describe('forecast', () => {
         date: '2026-11-17',
         emoji: '🌧️',
         label: '비',
+        clear: false,
         max: 13,
         min: 3,
         rain: null,

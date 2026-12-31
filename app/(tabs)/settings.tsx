@@ -566,7 +566,7 @@ function SpecialDaysToggleRow() {
   );
 }
 
-/** 금요일 저녁 '이번 주말 뭐 할까?' 알림 켜고 끄기 */
+/** 금요일 저녁 '이번 주말 뭐 할까요?' 알림 켜고 끄기 */
 function WeekendToggleRow() {
   const weekend = useSettingsStore((s) => s.weekendReminder);
   const setWeekend = useSettingsStore((s) => s.setWeekendReminder);
@@ -593,7 +593,7 @@ function WeekendToggleRow() {
       title="주말 추천 알림"
       description={
         supported
-          ? "금요일 저녁 7시에 '이번 주말 뭐 할까?' 하나 골라 알려줘요"
+          ? '금요일 저녁 7시에 알려줘요. 함께 쓰는 공간이면 같이 고르고, 혼자면 하나 골라 드려요'
           : '이 앱(Expo Go)에서는 알림을 받을 수 없어요'
       }
       value={supported && weekend}

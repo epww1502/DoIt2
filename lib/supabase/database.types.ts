@@ -816,6 +816,41 @@ export type Database = {
       admin_status: { Args: never; Returns: Json };
       admin_unlock: { Args: { pin: string }; Returns: Json };
       is_app_admin: { Args: never; Returns: boolean };
+      weekend_state: {
+        Args: { p_space: string; p_saturday: string };
+        Returns: Json;
+      };
+      open_weekend: {
+        Args: {
+          p_space: string;
+          p_saturday: string;
+          p_round: number;
+          p_items: string[];
+        };
+        Returns: Json;
+      };
+      add_weekend_items: {
+        Args: {
+          p_space: string;
+          p_saturday: string;
+          p_items: string[];
+          p_own: boolean;
+        };
+        Returns: Json;
+      };
+      pick_weekend: {
+        Args: {
+          p_space: string;
+          p_saturday: string;
+          p_round: number;
+          p_items: string[];
+        };
+        Returns: Json;
+      };
+      rest_weekend: {
+        Args: { p_space: string; p_saturday: string; p_rest: boolean };
+        Returns: Json;
+      };
       trash_items: {
         Args: { p_ids: string[] };
         Returns: number;

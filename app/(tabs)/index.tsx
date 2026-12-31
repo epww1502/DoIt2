@@ -61,6 +61,7 @@ import { AwaitingReviews } from '@/components/bucket/AwaitingReviews';
 import { BackupCard, useBackupNudge } from '@/components/space/BackupCard';
 import { InProgressSection } from '@/components/bucket/InProgressSection';
 import { UpcomingCard } from '@/components/bucket/UpcomingCard';
+import { useWeekendRow, WeekendRow } from '@/components/weekend/WeekendRow';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { dday } from '@/lib/anniversary/dates';
 import { mixUpcoming, upcomingAnniversaries } from '@/lib/anniversary/upcoming';
@@ -505,6 +506,9 @@ function SpaceList() {
   const showUpcoming =
     (upcomingTotal > 0 || (!!nextSpecial && items.length > 0)) &&
     !selection.selecting;
+  // 목요일~일요일: 이번 주말에 할 것 같이 고르기
+  const weekendRow = useWeekendRow(listSpaceId, items, today);
+  const showWeekend = weekendRow !== null && !selection.selecting;
   const showAnniversary =
     !selection.selecting &&
     (homeAnniversaries.big !== null || homeAnniversaries.lines.length > 0);
@@ -613,12 +617,14 @@ function SpaceList() {
   ) : notice ||
     showAwaiting ||
     showUpcoming ||
+    showWeekend ||
     showAnniversary ||
     inProgress.length > 0 ? (
     <View className="gap-3">
       {notice}
       {showAwaiting ? <AwaitingReviews items={awaiting} className="" /> : null}
       {anniversaryCard}
+      {showWeekend ? <WeekendRow {...weekendRow} /> : null}
       {showUpcoming ? (
         <UpcomingCard
           upcoming={upcoming}
