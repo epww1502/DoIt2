@@ -40,7 +40,7 @@
 
 - 항목: 담기·수정(`item/new`), 상세(`item/[id]`), 장소 검색(`item/search-place`), 할 것 코스 지도(`item/course`), AI로 채우기·추천(`item/ai`), 다시 담기(`item/redo`), 가져오기(`item/import`), 공유받은 목록(`item/shared`)
 - 기록: 남기기·수정(`record/[id]`), 공유 카드(`share/[id]`), 사진 크게 보기(`photo`)
-- 일지: 지도(`done/map`), 사진 모음(`done/photos`), 통계(`done/stats`), 한 해 돌아보기(`done/year`), 한 해 전체를 이미지·PDF로(`done/year-book`), 웹 링크로 공유(`done/share-web`)
+- 일지: 지도(`done/map`), 색칠 지도에서 보던 지역의 사진 모두 보기(`done/region`), 사진 모음(`done/photos`), 통계(`done/stats`), 한 해 돌아보기(`done/year`), 한 해 전체를 이미지·PDF로(`done/year-book`), 웹 링크로 공유(`done/share-web`)
 - 공간: 관리(`space`), 만들기(`space/new`), 들어가기(`space/join`), 내 공간 목록(`space/list`), 멤버(`space/member`), 공간 프로필(`space/profile`)
 - 계정: 내 프로필·계정 코드(`profile`), 계정 되찾기(`account/restore`)
 - 그 밖에: 처음 화면(`welcome`), 다가오는 날(`upcoming`), 알림함(`notifications`), 휴지통(`trash`), 도움말(`help`), 문의하기(`inquiry`), 앱 아이콘(`app-icon`), 고잇투 일정 담기(`import/goit`)
@@ -117,6 +117,7 @@
 
 ### 5.6 추억 모아보기
 
+- 색칠 지도(지역별. 핀 지도(장소별)가 먼저 나오고 오른쪽 위 ⇄ 버튼으로 바꾼다): 다녀온 땅을 그곳 사진으로 채운 지도 한 장(`ZoomMap`). 두 손가락으로 키우거나 누르면 전국 → 시·도 → 시·군·구로 들어가고, 보고 있는 곳 밖은 사진을 연하게(이름 없이), 보고 있는 지역에서 다녀온 곳은 이름표로, 안 가 본 곳은 작고 흐린 글씨로, 아래에는 그곳 사진. 장소가 있는 기록과 체크한 할 것으로 정하고(핀 지도와 같다), 우리나라 밖은 빠진다. 지도 모양은 `scripts/build-korea-map.mjs`로 만든다 (geoBoundaries, CC BY 3.0. 인천 서해구·검단구는 나뉜 선이 없어 한 칸).
 - 다녀온 곳 지도, 달력, 사진 모음(사람별), 통계(최근 12개월), 지난 이맘때(앞뒤 3일).
 - 한 해 돌아보기 카드. 고른 사진(최대 12장)과 함께 웹 링크로 공유할 수 있고 30일 뒤 만료된다. 공개되는 사진은 촬영 위치를 뺀 사본이다.
 - 한 해 돌아보기를 통째로 저장: 해낸 것 전부를 긴 이미지(아주 길면 여러 장)나 PDF로 만들어 앨범에 저장하거나 공유한다. 폰 안에서만 만들고 서버에 올리지 않는다. 1월에는 지난해를 보여 준다.

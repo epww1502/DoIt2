@@ -1,4 +1,6 @@
+import { File } from 'expo-file-system';
 import { Image, type ImageSource } from 'expo-image';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 
 import { getPhotoUrls } from '@/lib/supabase/bucketRemote';
@@ -99,8 +101,52 @@ export async function clearSavedPhotos() {
   urlCache.clear();
   pathOfUrl.clear();
   refetch.clear();
+  clearThumbs();
   await Promise.all([
     Image.clearMemoryCache().catch(() => false),
     Image.clearDiskCache().catch(() => false),
   ]);
+}
+
+/** 사진 열쇠(경로나 파일) → 지도에 넣을 작은 사진 파일 */
+const thumbs = new Map<string, Promise<string>>();
+const THUMB_SIDE = 320;
+
+/**
+ * 지도의 땅 모양 안에 넣을 작은 사진. SVG 사진은 원본 크기로 펼쳐져서
+ * 여러 장이면 메모리를 많이 쓰기 때문에 줄인 파일을 만들어 쓴다
+ */
+export function photoThumb(key: string, uri: string) {
+  const known = thumbs.get(key);
+  if (known) return known;
+  const made = (async () => {
+    const image = await Image.loadAsync(photoImageSource(uri) ?? uri, {
+      maxWidth: THUMB_SIDE,
+      maxHeight: THUMB_SIDE,
+    });
+    const small = await ImageManipulator.manipulate(image).renderAsync();
+    const saved = await small.saveAsync({
+      compress: 0.7,
+      format: SaveFormat.JPEG,
+    });
+    return saved.uri;
+  })();
+  thumbs.set(key, made);
+  // 못 만들었으면 다음에 다시 해 본다
+  made.catch(() => thumbs.delete(key));
+  return made;
+}
+
+function clearThumbs() {
+  const made = [...thumbs.values()];
+  thumbs.clear();
+  if (Platform.OS === 'web') return;
+  for (const thumb of made) {
+    thumb
+      .then((uri) => {
+        const file = new File(uri);
+        if (file.exists) file.delete();
+      })
+      .catch(() => {});
+  }
 }

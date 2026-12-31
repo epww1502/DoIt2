@@ -1,0 +1,307 @@
+import {
+  memo,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
+import { View } from 'react-native';
+import {
+  GestureDetector,
+  GestureHandlerRootView,
+  usePanGesture,
+  usePinchGesture,
+  useSimultaneousGestures,
+  useTapGesture,
+} from 'react-native-gesture-handler';
+import {
+  cancelAnimation,
+  Easing,
+  useAnimatedReaction,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { MapLayer, type AreaVisit } from '@/components/bucket/MapLayer';
+import type { MapPoint } from '@/lib/korea/regions';
+import {
+  fitCamera,
+  KOREA,
+  MAX_K,
+  type Camera,
+  type Focus,
+  type View as Size,
+} from '@/lib/korea/zoom';
+
+/** 배율이 이만큼 바뀌면 새로 그린다 (또렷하게, 시·군·구로 나뉘게) */
+const REDRAW = 1.25;
+/** 새 층의 사진이 뜰 때까지 앞 층을 남겨 둔다 */
+const OVERLAP_MS = 220;
+const FLY_MS = 420;
+
+export type ZoomMapRef = { flyTo: (camera: Camera) => void };
+
+type ZoomMapProps = {
+  ref?: Ref<ZoomMapRef>;
+  view: Size;
+  visits: Map<string, AreaVisit>;
+  /** 땅을 눌렀을 때. camera: 누를 때 보던 자리 */
+  onPress: (point: MapPoint, camera: Camera) => void;
+  /** 보는 자리가 바뀌었을 때. 보고 있는 곳을 돌려준다. byHand: 손가락으로 움직였는지 */
+  onMove: (camera: Camera, byHand: boolean) => Focus;
+};
+
+type Layer = { id: number; camera: Camera; focus: Focus };
+
+/**
+ * 두 손가락으로 키우고 한 손가락으로 옮기는 우리나라 지도.
+ * 다시 렌더링되면 하던 손동작이 끊긴다. 그래서 그림은 Layers가 따로 들고,
+ * 부르는 쪽은 onPress·onMove를 바뀌지 않는 함수로 넘겨야 한다
+ */
+export const ZoomMap = memo(function ZoomMap({
+  ref,
+  view,
+  visits,
+  onPress,
+  onMove,
+}: ZoomMapProps) {
+  const home = fitCamera(KOREA, view);
+  const minK = home.k;
+  const x = useSharedValue(home.x);
+  const y = useSharedValue(home.y);
+  const k = useSharedValue(home.k);
+  // 마지막으로 그린 자리
+  const drawnX = useSharedValue(home.x);
+  const drawnY = useSharedValue(home.y);
+  const drawnK = useSharedValue(home.k);
+  const byHand = useSharedValue(false);
+  // 벌리기 시작할 때 손가락 사이에 있던 곳과 그때 배율
+  const anchorX = useSharedValue(0);
+  const anchorY = useSharedValue(0);
+  const startK = useSharedValue(home.k);
+  const startScale = useSharedValue(1);
+  const layers = useRef<LayersRef>(null);
+
+  const draw = (cx: number, cy: number, ck: number, hand: boolean) => {
+    const camera = { x: cx, y: cy, k: ck };
+    const focus = onMove(camera, hand);
+    layers.current?.push(camera, focus);
+  };
+
+  const settle = () => {
+    'worklet';
+    if (
+      x.get() === drawnX.get() &&
+      y.get() === drawnY.get() &&
+      k.get() === drawnK.get()
+    ) {
+      return;
+    }
+    drawnX.set(x.get());
+    drawnY.set(y.get());
+    drawnK.set(k.get());
+    scheduleOnRN(draw, x.get(), y.get(), k.get(), byHand.get());
+  };
+
+  // 움직이는 중에도 많이 달라지면 새로 그린다
+  useAnimatedReaction(
+    () => {
+      const ratio = k.get() / drawnK.get();
+      return (
+        ratio > REDRAW ||
+        ratio < 1 / REDRAW ||
+        Math.abs(x.get() - drawnX.get()) * k.get() > view.width * 0.2 ||
+        Math.abs(y.get() - drawnY.get()) * k.get() > view.height * 0.2
+      );
+    },
+    (far) => {
+      if (far) settle();
+    }
+  );
+
+  const hold = () => {
+    'worklet';
+    cancelAnimation(x);
+    cancelAnimation(y);
+    cancelAnimation(k);
+    byHand.set(true);
+  };
+  /** 우리나라 밖으로 벗어나지 않게. 다 줄이면 저절로 가운데로 돌아온다 */
+  const moveTo = (nx: number, ny: number) => {
+    'worklet';
+    const loose = 1 - minK / k.get();
+    const dx = (KOREA.w / 2) * loose;
+    const dy = (KOREA.h / 2) * loose;
+    x.set(Math.min(home.x + dx, Math.max(home.x - dx, nx)));
+    y.set(Math.min(home.y + dy, Math.max(home.y - dy, ny)));
+  };
+
+  const pinch = usePinchGesture({
+    onActivate: (e) => {
+      'worklet';
+      hold();
+      anchorX.set(x.get() + (e.focalX - view.width / 2) / k.get());
+      anchorY.set(y.get() + (e.focalY - view.height / 2) / k.get());
+      startK.set(k.get());
+      startScale.set(e.scale);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      // 손가락 하나를 먼저 떼면 가운데 점이 튄다
+      if (e.numberOfPointers < 2) return;
+      const next = Math.min(
+        MAX_K,
+        Math.max(minK, (startK.get() * e.scale) / startScale.get())
+      );
+      // 키울수록 손가락 사이에 있던 곳이 화면 가운데로 온다.
+      // 구석의 서울을 벌려도 가운데 있는 경기가 아니라 서울로 들어가게
+      const pull = Math.min(1, Math.sqrt(startK.get() / next));
+      k.set(next);
+      moveTo(
+        anchorX.get() - ((e.focalX - view.width / 2) * pull) / next,
+        anchorY.get() - ((e.focalY - view.height / 2) * pull) / next
+      );
+    },
+    onDeactivate: () => {
+      'worklet';
+      settle();
+    },
+  });
+
+  const pan = usePanGesture({
+    maxPointers: 1,
+    onActivate: () => {
+      'worklet';
+      hold();
+    },
+    onUpdate: (e) => {
+      'worklet';
+      moveTo(x.get() - e.changeX / k.get(), y.get() - e.changeY / k.get());
+    },
+    onDeactivate: () => {
+      'worklet';
+      settle();
+    },
+  });
+
+  const press = (px: number, py: number, cx: number, cy: number, ck: number) =>
+    onPress(
+      {
+        x: cx + (px - view.width / 2) / ck,
+        y: cy + (py - view.height / 2) / ck,
+      },
+      { x: cx, y: cy, k: ck }
+    );
+  const tap = useTapGesture({
+    maxDistance: 10,
+    onActivate: (e) => {
+      'worklet';
+      scheduleOnRN(press, e.x, e.y, x.get(), y.get(), k.get());
+    },
+  });
+
+  const gesture = useSimultaneousGestures(pinch, pan, tap);
+
+  useImperativeHandle(ref, () => ({
+    flyTo: (to) => {
+      const how = { duration: FLY_MS, easing: Easing.inOut(Easing.cubic) };
+      byHand.set(false);
+      x.set(withTiming(to.x, how));
+      y.set(withTiming(to.y, how));
+      k.set(
+        withTiming(to.k, how, (done) => {
+          'worklet';
+          if (done) settle();
+        })
+      );
+    },
+  }));
+
+  return (
+    <GestureHandlerRootView style={view}>
+      <GestureDetector gesture={gesture}>
+        <View
+          accessibilityLabel="다녀온 곳 색칠 지도. 두 손가락으로 키우고, 지역을 누르면 다가가요"
+          style={view}
+          className="overflow-hidden"
+          collapsable={false}
+        >
+          <Layers
+            ref={layers}
+            home={home}
+            view={view}
+            visits={visits}
+            x={x}
+            y={y}
+            k={k}
+          />
+        </View>
+      </GestureDetector>
+    </GestureHandlerRootView>
+  );
+});
+
+type LayersRef = { push: (camera: Camera, focus: Focus) => void };
+
+/** 지금 그림과, 새 그림의 사진이 뜰 때까지 남겨 두는 앞 그림 */
+function Layers({
+  ref,
+  home,
+  view,
+  visits,
+  x,
+  y,
+  k,
+}: {
+  ref: Ref<LayersRef>;
+  home: Camera;
+  view: Size;
+  visits: Map<string, AreaVisit>;
+  x: SharedValue<number>;
+  y: SharedValue<number>;
+  k: SharedValue<number>;
+}) {
+  const [layers, setLayers] = useState<Layer[]>([
+    { id: 0, camera: home, focus: null },
+  ]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      push: (camera, focus) =>
+        setLayers((now) => {
+          const last = now[now.length - 1];
+          return [...now.slice(-1), { id: last.id + 1, camera, focus }];
+        }),
+    }),
+    []
+  );
+
+  useEffect(() => {
+    if (layers.length < 2) return;
+    const timer = setTimeout(
+      () => setLayers((now) => now.slice(-1)),
+      OVERLAP_MS
+    );
+    return () => clearTimeout(timer);
+  }, [layers]);
+
+  // 새 층을 아래에 두고, 사진이 뜨면 위의 앞 층을 걷는다
+  return [...layers]
+    .reverse()
+    .map((layer) => (
+      <MapLayer
+        key={layer.id}
+        camera={layer.camera}
+        focus={layer.focus}
+        view={view}
+        visits={visits}
+        x={x}
+        y={y}
+        k={k}
+      />
+    ));
+}

@@ -221,6 +221,7 @@ function RootLayoutInner() {
             <Stack.Screen name="space/profile" />
             <Stack.Screen name="space/list" />
             <Stack.Screen name="done/map" />
+            <Stack.Screen name="done/region" />
             <Stack.Screen name="done/stats" />
             <Stack.Screen name="done/year" />
             <Stack.Screen name="done/year-book" />
