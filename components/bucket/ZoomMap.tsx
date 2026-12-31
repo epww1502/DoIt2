@@ -234,7 +234,9 @@ export const ZoomMap = memo(function ZoomMap({
         // 그사이 손을 댔으면 손가락을 따른다
         if (!flying.get()) return;
         const how = { duration: FLY_MS, easing: Easing.inOut(Easing.cubic) };
-        fade.set(withTiming(0, { duration: FLY_MS * 0.6 }));
+        // 물러날 때는 앞 그림의 네모난 가장자리가 보이기 전에 덮는다
+        const cover = to.k <= k.get() * 1.02 ? 0.35 : 0.6;
+        fade.set(withTiming(0, { duration: FLY_MS * cover }));
         x.set(withTiming(to.x, how));
         y.set(withTiming(to.y, how));
         k.set(
@@ -287,7 +289,7 @@ type LayersRef = {
   push: (camera: Camera, focus: Focus, fly: boolean) => void;
 };
 
-/** 지금 그림과, 새 그림의 사진이 뜰 때까지 남겨 두는 앞 그림 */
+/** 지금 그림과, 새 그림으로 바뀌는 동안 남겨 두는 앞 그림 */
 function Layers({
   ref,
   home,
@@ -335,20 +337,24 @@ function Layers({
     return () => clearTimeout(timer);
   }, [layers, fly]);
 
-  // 새 층을 아래에 두고, 사진이 뜨면 위의 앞 층을 걷는다
-  return [...layers]
-    .reverse()
-    .map((layer, i) => (
-      <MapLayer
-        key={layer.id}
-        camera={layer.camera}
-        focus={layer.focus}
-        view={view}
-        visits={visits}
-        x={x}
-        y={y}
-        k={k}
-        fade={fly && i === 1 ? fade : undefined}
-      />
-    ));
+  const old = layers.length > 1 ? layers[0] : null;
+  const now = layers[layers.length - 1];
+  // 다가갈 때는 새 층을 밑에 두고 앞 층을 걷는다. 물러나거나 옮길 때는 새 층이 위로
+  // 온다. 앞 층이 위에 있으면 줄어들면서 네모난 가장자리가 보인다
+  const over = old !== null && now.camera.k <= old.camera.k * 1.02;
+  const order = !old ? [now] : over ? [old, now] : [now, old];
+  return order.map((layer, i) => (
+    <MapLayer
+      key={layer.id}
+      camera={layer.camera}
+      focus={layer.focus}
+      view={view}
+      visits={visits}
+      x={x}
+      y={y}
+      k={k}
+      fade={fly && i === 1 ? fade : undefined}
+      appear={over}
+    />
+  ));
 }
