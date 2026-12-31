@@ -57,11 +57,13 @@ import {
   type BucketFilter,
 } from '@/components/bucket/CategoryFilter';
 import { AllSpacesList } from '@/components/bucket/AllSpacesList';
+import { AfterPlanCard } from '@/components/bucket/AfterPlanCard';
 import { AwaitingReviews } from '@/components/bucket/AwaitingReviews';
 import { BackupCard, useBackupNudge } from '@/components/space/BackupCard';
 import { InProgressSection } from '@/components/bucket/InProgressSection';
 import { UpcomingCard } from '@/components/bucket/UpcomingCard';
 import { useWeekendRow, WeekendRow } from '@/components/weekend/WeekendRow';
+import { afterPlans } from '@/lib/bucket/afterPlan';
 import { buildUpcoming } from '@/lib/bucket/upcoming';
 import { dday } from '@/lib/anniversary/dates';
 import { mixUpcoming, upcomingAnniversaries } from '@/lib/anniversary/upcoming';
@@ -593,18 +595,33 @@ function SpaceList() {
     () => pickOldWish(todo, oldWishAsked, today),
     [todo, oldWishAsked, today]
   );
-  // 안내는 한 번에 하나만. 닫으면 다음 것이 나온다
-  const notice = showBackup ? (
-    <BackupCard onDismiss={dismissBackupNudge} />
-  ) : (
-    (recapCard ??
-    seasonCard ??
-    (tip && !selection.selecting ? (
-      <HomeTipCard tip={tip} together={together} />
-    ) : oldWish && !selection.selecting ? (
-      <OldWishCard key={oldWish.id} item={oldWish} />
-    ) : null))
+  // 정한 날이 막 지난 것: 어땠는지 묻는다. 사흘만 보이므로 오래 걸려 있는 안내보다 먼저
+  const afterClosed = useSettingsStore((s) => s.afterClosed);
+  const closeAfter = useSettingsStore((s) => s.closeAfter);
+  const afters = useMemo(
+    () => afterPlans(todo, afterClosed, today),
+    [todo, afterClosed, today]
   );
+  // 안내는 한 번에 하나만. 닫으면 다음 것이 나온다
+  const notice =
+    afters[0] && !selection.selecting ? (
+      <AfterPlanCard
+        key={afters[0].id}
+        item={afters[0]}
+        // 하루에 여러 곳을 다녀왔어도 한 번만 닫으면 되게 지금 물을 것을 모두 닫는다
+        onDismiss={() => closeAfter(afters, today)}
+      />
+    ) : showBackup ? (
+      <BackupCard onDismiss={dismissBackupNudge} />
+    ) : (
+      (recapCard ??
+      seasonCard ??
+      (tip && !selection.selecting ? (
+        <HomeTipCard tip={tip} together={together} />
+      ) : oldWish && !selection.selecting ? (
+        <OldWishCard key={oldWish.id} item={oldWish} />
+      ) : null))
+    );
   // 찾는 동안에는 안내 카드를 숨긴다 (결과가 화면 밖으로 밀리지 않게).
   // 평가를 기다리는 것은 목록에도 일지에도 없으니 찾는 말에 맞는 것만 남긴다
   const awaitingFound = query.trim()

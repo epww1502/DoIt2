@@ -16,8 +16,11 @@ jest.mock('@/components/atoms', () => ({
   Icon: () => null,
   Text: jest.requireActual('react-native').Text,
 }));
-jest.mock('@/components/bucket/DatePickerSheet', () => ({
-  DatePickerSheet: () => null,
+jest.mock('@/components/bucket/QuickDateSheet', () => ({
+  QuickDateSheet: () => null,
+}));
+jest.mock('@/hooks/useVoteTogether', () => ({
+  useVoteTogether: () => undefined,
 }));
 const mockAsk = jest.fn(async (_ask: boolean) => true);
 jest.mock('@/lib/reminders', () => ({

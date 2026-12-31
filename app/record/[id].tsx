@@ -73,7 +73,12 @@ const NO_LINK = { anniversary: null };
 /** 함께한 기록 남기기 / 수정 */
 export default function RecordFormScreen() {
   const together = useTogether();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // date·startDate: '어땠어요?'에서 오면 가기로 했던 날을 미리 채운다
+  const {
+    id,
+    date: plannedDate,
+    startDate: plannedStart,
+  } = useLocalSearchParams<{ id: string; date?: string; startDate?: string }>();
   const item = useBucketItem(id);
   const recordDone = useBucketStore((state) => state.recordDone);
   const saveMyReview = useBucketStore((state) => state.saveMyReview);
@@ -92,7 +97,7 @@ export default function RecordFormScreen() {
     : [];
   const member = useMemberLookup(useBucketStore((s) => s.spaceId));
 
-  const [date, setDate] = useState(saved?.date ?? todayKey());
+  const [date, setDate] = useState(saved?.date ?? plannedDate ?? todayKey());
   // 고른 사진을 받는 중 (iCloud 사진은 몇 초~수십 초 걸린다). 받는 동안은 저장을 막는다
   const [photosLoading, setPhotosLoading] = useState(false);
   const [rating, setRating] = useState(
@@ -115,7 +120,9 @@ export default function RecordFormScreen() {
   const [saving, setSaving] = useState(false);
   // 기간으로 기록하기: 시작한 날 (끄면 null). 시작하기로 시작한 항목이면 처음부터 켜져 있다
   const [startDate, setStartDate] = useState<string | null>(
-    saved ? (saved.startDate ?? null) : (item?.started?.date ?? null)
+    saved
+      ? (saved.startDate ?? null)
+      : (item?.started?.date ?? plannedStart ?? null)
   );
   // 장소 (항목에 붙어 있는 값). 기록하면서 새로 붙이거나 바꿀 수 있다
   const updateItem = useBucketStore((state) => state.updateItem);

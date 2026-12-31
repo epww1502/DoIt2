@@ -4,15 +4,12 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon, Text } from '@/components/atoms';
-import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
+import { QuickDateSheet } from '@/components/bucket/QuickDateSheet';
+import { useVoteTogether } from '@/hooks/useVoteTogether';
 import { type BucketItem, DEFAULT_GOAL_REMIND } from '@/lib/bucket/types';
-import { todayKey } from '@/lib/date';
 import { ensureReminderPermission } from '@/lib/reminders';
 import { useBucketStore } from '@/store/useBucketStore';
 import { usePlacePickStore } from '@/store/usePlacePickStore';
-
-/** 목표 날짜는 먼 미래까지 고를 수 있다 */
-const MAX_GOAL_DATE = '2099-12-31';
 
 function FillButton({
   icon,
@@ -53,6 +50,7 @@ export function QuickFill({ item }: { item: BucketItem }) {
   const updateItem = useBucketStore((s) => s.updateItem);
   const takePicked = usePlacePickStore((s) => s.take);
   const [pickingDate, setPickingDate] = useState(false);
+  const vote = useVoteTogether(item, () => setPickingDate(false));
   // 여기서 장소 찾기를 열었을 때만 고른 장소를 받는다
   const searching = useRef(false);
 
@@ -101,13 +99,12 @@ export function QuickFill({ item }: { item: BucketItem }) {
           }}
         />
       ) : null}
-      <DatePickerSheet
+      <QuickDateSheet
         visible={pickingDate}
-        value={todayKey()}
-        maxDate={MAX_GOAL_DATE}
-        onChange={(date) => saveDate(date, null)}
-        onRangeChange={saveDate}
+        item={item}
+        onPick={saveDate}
         onClose={() => setPickingDate(false)}
+        extra={vote}
       />
     </View>
   );

@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Button, Text } from '@/components/atoms';
-import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
+import { QuickDateSheet } from '@/components/bucket/QuickDateSheet';
+import { useVoteTogether } from '@/hooks/useVoteTogether';
 import { wishAge, wishAgeLabel } from '@/lib/bucket/oldWish';
 import { type BucketItem, DEFAULT_GOAL_REMIND } from '@/lib/bucket/types';
 import { todayKey } from '@/lib/date';
@@ -15,9 +16,6 @@ import { trackStep } from '@/lib/steps';
 import { useBucketStore } from '@/store/useBucketStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 
-/** 목표 날짜는 먼 미래까지 고를 수 있다 */
-const MAX_GOAL_DATE = '2099-12-31';
-
 /** 버킷리스트 위: 담아 두고 잊은 것 하나를 다시 물어본다 (lib/bucket/oldWish.ts가 고른 것) */
 export function OldWishCard({ item }: { item: BucketItem }) {
   const updateItem = useBucketStore((s) => s.updateItem);
@@ -25,6 +23,7 @@ export function OldWishCard({ item }: { item: BucketItem }) {
   const inSpace = useBucketStore((s) => !!s.spaceId);
   const answerOldWish = useSettingsStore((s) => s.answerOldWish);
   const [pickingDate, setPickingDate] = useState(false);
+  const vote = useVoteTogether(item, () => setPickingDate(false));
 
   const answer = (how: 'date' | 'keep' | 'delete') => {
     trackStep('old_wish', how);
@@ -103,13 +102,12 @@ export function OldWishCard({ item }: { item: BucketItem }) {
           onPress={confirmDelete}
         />
       </View>
-      <DatePickerSheet
+      <QuickDateSheet
         visible={pickingDate}
-        value={todayKey()}
-        maxDate={MAX_GOAL_DATE}
-        onChange={(date) => saveDate(date, null)}
-        onRangeChange={saveDate}
+        item={item}
+        onPick={saveDate}
         onClose={() => setPickingDate(false)}
+        extra={vote}
       />
     </View>
   );
