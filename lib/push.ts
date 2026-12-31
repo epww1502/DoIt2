@@ -137,6 +137,16 @@ export function notifySpace(
     .catch(() => {});
 }
 
+/**
+ * 이번 주말에 하고 싶은 것을 골랐다고 알린다 (saturday: 그 주말의 토요일).
+ * 무엇을 골랐는지는 보내지 않는다. 모두 골랐는지와 겹친 것이 있는지는 서버가 본다
+ */
+export function notifyWeekendPicked(spaceId: string, saturday: string) {
+  void supabase.functions
+    .invoke('notify', { body: { spaceId, event: 'picked', saturday } })
+    .catch(() => {});
+}
+
 /** 알림을 눌렀을 때 넘어온 값 */
 /** spaceId: null이면 '나만 보기' 항목 (폰 안 알림) */
 export type PushData = {
@@ -146,7 +156,7 @@ export type PushData = {
   pickDates?: boolean;
   /** '모두 되는 날이 생겼어요' 알림: 그 날(YYYY-MM-DD)로 정할지 바로 묻는다 */
   decideDay?: string | null;
-  /** 항목이 아닌 화면으로 가는 알림 (inquiries: 관리자에게 온 새 문의) */
+  /** 항목이 아닌 화면으로 가는 알림 (inquiries: 관리자에게 온 새 문의, weekend: 이번 주말 같이 고르기) */
   screen?: string | null;
   /** 도착한 편지 알림: 그 편지를 연다 */
   letterId?: string | null;

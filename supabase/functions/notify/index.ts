@@ -23,10 +23,13 @@
 //   (정한 날은 항목에서 읽는다. 지난 날이거나 이미 해냈으면 보내지 않는다. 알림함에는 kind 'added', detail 'dates')
 // - { spaceId, event: 'assigned', itemIds: [string], todoIds: string[], userIds: string[] }  할 것을 맡김
 //   (userIds 중 지금도 그 할 것을 맡고 있는 사람에게만. 알림함에는 kind 'added')
+// - { spaceId, event: 'picked', saturday }  이번 주말에 하고 싶은 것을 고름 (항목은 보내지 않는다)
+//   (막 골랐을 때만. 아직 안 고른 사람에게 '골랐어요' 한 번, 모두 골랐으면 모두에게 '겹친 게 있어요' 한 번.
+//    무엇을 골랐는지는 적지 않는다. 알림함에는 kind 'added', 항목 없이)
 //
 // 같은 사람이 같은 항목으로 똑같은 알림을 10분 안에 다시 보내면 무시한다 (알림함의 actor_id로 구분).
 //
-// 알림함 detail: 'photos' | 'liked' | 'wanted' | 'dates' (새 앱만 보고 아이콘을 고른다. 예전 앱은 kind만 본다)
+// 알림함 detail: 'photos' | 'liked' | 'wanted' | 'dates' | 'picked' (새 앱만 보고 아이콘을 고른다. 예전 앱은 kind만 본다)
 //
 // 받는 사람이 설정에서 끈 종류(profiles.push_muted)는 푸시만 보내지 않는다 (알림함에는 남긴다).
 //
@@ -56,6 +59,7 @@ const PUSH_GROUP: Record<string, string> = {
   wanted: 'plan',
   dates: 'plan',
   goal: 'plan',
+  picked: 'plan',
 };
 
 const admin = createClient(
@@ -77,7 +81,8 @@ type Body = {
     | 'wanted'
     | 'dates'
     | 'goal'
-    | 'assigned';
+    | 'assigned'
+    | 'picked';
   itemIds?: string[];
   todoIds?: string[];
   /** event 'assigned': 새로 맡은 사람들 */
@@ -88,6 +93,8 @@ type Body = {
   photoPath?: string;
   /** event 'dates': 방금 고른 날 (YYYY-MM-DD) */
   day?: string;
+  /** event 'picked': 그 주말의 토요일 (YYYY-MM-DD) */
+  saturday?: string;
 };
 
 type Todo = {
@@ -155,6 +162,178 @@ function quote(title: string) {
   return `'${short}'`;
 }
 
+type PushMessage = {
+  to: string;
+  title: string;
+  body: string;
+  sound: string;
+  channelId: string;
+  data: Record<string, unknown>;
+};
+
+/** Expo로 보내고, 보낸 수를 돌려준다 */
+async function sendPush(messages: PushMessage[]) {
+  // Expo는 한 번에 100개까지 받는다
+  const stale: string[] = [];
+  for (let i = 0; i < messages.length; i += 100) {
+    const chunk = messages.slice(i, i + 100);
+    const res = await fetch(EXPO_PUSH_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(chunk),
+    });
+    const result = (await res.json().catch(() => null)) as {
+      data?: { status: string; details?: { error?: string } }[];
+    } | null;
+    // 앱을 지운 폰의 토큰은 정리한다
+    result?.data?.forEach((ticket, j) => {
+      if (ticket.details?.error === 'DeviceNotRegistered') {
+        stale.push(chunk[j].to);
+      }
+    });
+  }
+  if (stale.length) {
+    await admin.from('push_tokens').delete().in('token', stale);
+  }
+  return messages.length - stale.length;
+}
+
+/** 모두 골랐을 때의 알림. 앞의 '골랐어요' 알림과 가려낼 때도 쓴다 */
+const OVERLAP = '🎉 겹친 게 있어요! 이번 주말에 뭐 할지 열어 보세요';
+const NO_OVERLAP = '이번엔 안 겹쳤어요. 다른 것 중에서 다시 골라 볼까요?';
+
+/** 이번 주말 같이 고르기: 아직 안 고른 사람에게 '골랐어요', 모두 골랐으면 결과가 열렸다고 */
+async function notifyPicked(
+  spaceId: string,
+  actor: string,
+  memberIds: string[],
+  saturday: unknown
+) {
+  if (typeof saturday !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(saturday)) {
+    return json({ error: 'invalid_body' }, 400);
+  }
+  const [{ data: round }, { data: candidates }, { data: picks }] =
+    await Promise.all([
+      admin
+        .from('weekend_rounds')
+        .select('round, round_at, resting')
+        .eq('space_id', spaceId)
+        .eq('saturday', saturday)
+        .maybeSingle(),
+      admin
+        .from('weekend_candidates')
+        .select('item_id, round')
+        .eq('space_id', spaceId)
+        .eq('saturday', saturday),
+      admin
+        .from('weekend_picks')
+        .select('item_id, user_id, created_at')
+        .eq('space_id', spaceId)
+        .eq('saturday', saturday),
+    ]);
+  if (!round || round.resting) return json({ sent: 0 });
+  const now = new Set(
+    (candidates ?? [])
+      .filter((c) => c.round === round.round)
+      .map((c) => c.item_id)
+  );
+  const current = (picks ?? []).filter(
+    (p) => now.has(p.item_id) && memberIds.includes(p.user_id)
+  );
+  // 방금 고른 사람만 알릴 수 있다
+  if (
+    !current.some(
+      (p) =>
+        p.user_id === actor &&
+        Date.now() - new Date(p.created_at).getTime() < FRESH_MS
+    )
+  ) {
+    return json({ sent: 0 });
+  }
+  const pickers = new Set(current.map((p) => p.user_id));
+  const all = memberIds.every((id) => pickers.has(id));
+  const counts = new Map<string, number>();
+  for (const p of current) {
+    counts.set(p.item_id, (counts.get(p.item_id) ?? 0) + 1);
+  }
+  const overlap = [...counts.values()].some((n) => n >= 2);
+  const others = memberIds.filter(
+    (id) => id !== actor && (all || !pickers.has(id))
+  );
+  if (others.length === 0) return json({ sent: 0 });
+
+  // 이번 차례에 이미 알렸으면 또 보내지 않는다 (고른 것을 바꿔 가며 계속 보내지 못하게)
+  const { data: told } = await admin
+    .from('notifications')
+    .select('actor_id, body')
+    .eq('space_id', spaceId)
+    .eq('detail', 'picked')
+    .gte('created_at', round.round_at)
+    .limit(200);
+  const isResult = (body: string) => body === OVERLAP || body === NO_OVERLAP;
+  if (
+    told?.some((n) =>
+      all ? isResult(n.body) : n.actor_id === actor && !isResult(n.body)
+    )
+  ) {
+    return json({ sent: 0 });
+  }
+
+  const [{ data: space }, name, { data: tokens }, { data: prefs }] =
+    await Promise.all([
+      admin.from('spaces').select('name, emoji').eq('id', spaceId).single(),
+      displayName(spaceId, actor),
+      admin.from('push_tokens').select('token, user_id').in('user_id', others),
+      admin
+        .from('profiles')
+        .select('user_id, push_muted')
+        .in('user_id', others),
+    ]);
+  const title = space ? `${space.emoji} ${space.name}` : 'DoIt2';
+  const message = all
+    ? overlap
+      ? OVERLAP
+      : NO_OVERLAP
+    : `${name}님이 이번 주말에 하고 싶은 걸 골랐어요. 같이 골라 볼까요?`;
+
+  const { error } = await admin.from('notifications').insert(
+    others.map((userId) => ({
+      user_id: userId,
+      space_id: spaceId,
+      item_id: null,
+      // 예전 앱도 알아보는 종류로 남긴다
+      kind: 'added',
+      detail: 'picked',
+      title,
+      body: message,
+      actor_id: actor,
+    }))
+  );
+  if (error) console.error('inbox insert failed', error.message);
+
+  const muted = new Set(
+    (prefs ?? [])
+      .filter((p) => (p.push_muted ?? []).includes(PUSH_GROUP.picked))
+      .map((p) => p.user_id)
+  );
+  const messages = (tokens ?? [])
+    .filter((t) => !muted.has(t.user_id))
+    .map((t) => ({
+      to: t.token,
+      title,
+      body: message,
+      sound: 'default',
+      channelId: 'default',
+      // 누르면 고르는 화면으로 (예전 앱은 그 공간의 목록으로)
+      data: { spaceId, itemId: null, kind: 'picked', screen: 'weekend' },
+    }));
+  if (!messages.length) return json({ sent: 0 });
+  return json({ sent: await sendPush(messages) });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
@@ -185,8 +364,9 @@ Deno.serve(async (req) => {
       'dates',
       'goal',
       'assigned',
+      'picked',
     ].includes(event ?? '') ||
-    !itemIds.length ||
+    (event !== 'picked' && !itemIds.length) ||
     (event === 'liked' && !body.photoPath)
   ) {
     return json({ error: 'invalid_body' }, 400);
@@ -202,6 +382,14 @@ Deno.serve(async (req) => {
   }
   let others = members.map((m) => m.user_id).filter((id) => id !== actor);
   if (others.length === 0) return json({ sent: 0 });
+  if (event === 'picked') {
+    return notifyPicked(
+      spaceId,
+      actor,
+      members.map((m) => m.user_id),
+      body.saturday
+    );
+  }
 
   // 하트: 그 사진을 올린 사람에게만, 방금 누른 하트일 때만
   if (event === 'liked') {
@@ -618,31 +806,5 @@ Deno.serve(async (req) => {
         : { spaceId, itemId },
   }));
 
-  // Expo는 한 번에 100개까지 받는다
-  const stale: string[] = [];
-  for (let i = 0; i < messages.length; i += 100) {
-    const chunk = messages.slice(i, i + 100);
-    const res = await fetch(EXPO_PUSH_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(chunk),
-    });
-    const result = (await res.json().catch(() => null)) as {
-      data?: { status: string; details?: { error?: string } }[];
-    } | null;
-    // 앱을 지운 폰의 토큰은 정리한다
-    result?.data?.forEach((ticket, j) => {
-      if (ticket.details?.error === 'DeviceNotRegistered') {
-        stale.push(chunk[j].to);
-      }
-    });
-  }
-  if (stale.length) {
-    await admin.from('push_tokens').delete().in('token', stale);
-  }
-
-  return json({ sent: messages.length - stale.length });
+  return json({ sent: await sendPush(messages) });
 });

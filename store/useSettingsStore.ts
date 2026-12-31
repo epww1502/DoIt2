@@ -53,10 +53,13 @@ type SettingsState = {
   allSpaces: boolean;
   setAllSpaces: (value: boolean) => void;
   /** 전체 보기: 들어가 있는 공간들. 켜자마자나 오프라인이라 공간 목록이 아직 없을 때 쓴다 */
-  knownSpaces: { id: string; name: string; emoji: string }[];
-  setKnownSpaces: (
-    value: { id: string; name: string; emoji: string }[]
-  ) => void;
+  knownSpaces: {
+    id: string;
+    name: string;
+    emoji: string;
+    memberCount?: number;
+  }[];
+  setKnownSpaces: (value: SettingsState['knownSpaces']) => void;
   /** 버킷리스트 맨 위 '평가를 기다려요'를 접어 두었는지 */
   awaitingCollapsed: boolean;
   setAwaitingCollapsed: (value: boolean) => void;
@@ -113,6 +116,9 @@ type SettingsState = {
   /** '다녀왔다면 기록해 보세요' 안내를 닫았는지 */
   recordTipDismissed: boolean;
   dismissRecordTip: () => void;
+  /** 공간 → 이번 주말 것을 이미 고르거나 쉬기로 한 주말의 토요일. 금요일 알림을 또 보내지 않는다 */
+  weekendAnswered: Record<string, string>;
+  answerWeekend: (spaceId: string, saturday: string) => void;
   /** 주말 추천 알림을 받을지 물은 안내에 답했거나 닫았는지 */
   weekendTipDismissed: boolean;
   dismissWeekendTip: () => void;
@@ -186,6 +192,11 @@ export const useSettingsStore = create<SettingsState>()(
       setReviewAsked: (reviewAsked) => set({ reviewAsked }),
       recordTipDismissed: false,
       dismissRecordTip: () => set({ recordTipDismissed: true }),
+      weekendAnswered: {},
+      answerWeekend: (spaceId, saturday) =>
+        set((s) => ({
+          weekendAnswered: { ...s.weekendAnswered, [spaceId]: saturday },
+        })),
       weekendTipDismissed: false,
       dismissWeekendTip: () => set({ weekendTipDismissed: true }),
       featureTipsSeen: [],
@@ -259,6 +270,7 @@ export const useSettingsStore = create<SettingsState>()(
         pickTried: state.pickTried,
         pickTipDismissed: state.pickTipDismissed,
         recordTipDismissed: state.recordTipDismissed,
+        weekendAnswered: state.weekendAnswered,
         weekendTipDismissed: state.weekendTipDismissed,
         featureTipsSeen: state.featureTipsSeen,
         lastFeatureTip: state.lastFeatureTip,

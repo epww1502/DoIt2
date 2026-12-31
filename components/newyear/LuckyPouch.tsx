@@ -17,6 +17,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Button } from '@/components/atoms/Button';
+import { Confetti, CONFETTI_MS } from '@/components/atoms/Confetti';
 import { Text } from '@/components/atoms/Text';
 import { RECAP_GOLD } from '@/lib/bucket/recapTheme';
 import { hapticSuccess } from '@/lib/haptics';
@@ -28,8 +29,6 @@ const PANEL_HEIGHT = 216;
 const OPEN_MS = 900;
 /** 터지기 전에 움츠리는 시간 */
 const SQUEEZE_MS = 180;
-/** 색종이가 날렸다가 떨어져 사라지는 시간 */
-const CONFETTI_MS = 2200;
 /** 주머니 크기와 입구 높이 (주머니 그림 안에서) */
 const W = 131;
 const H = 156;
@@ -51,34 +50,6 @@ const LUCKS: {
   { x: 92, y: 62, size: 16, shape: 'star' },
   { x: -96, y: 78, size: 18, shape: 'coin' },
 ];
-
-const CONFETTI_COLORS = [
-  RECAP_GOLD,
-  '#FF9C93',
-  '#7FD8C4',
-  '#8FB8FF',
-  '#FFF3D0',
-  '#F2706A',
-];
-/** 0~1 사이로 흩어진 수. 번호가 같으면 늘 같다 (그릴 때마다 모양이 바뀌지 않게) */
-const scatter = (n: number) => {
-  const v = Math.sin(n * 12.9898) * 43758.5453;
-  return v - Math.floor(v);
-};
-/** 색종이: 입구에서 사방으로 터져 나간다 (바로 아래쪽만 비운다) */
-const CONFETTI = Array.from({ length: 56 }, (_, i) => {
-  const angle = (scatter(i + 1) * 2 - 1) * 2.3;
-  const reach = 50 + scatter(i + 101) * 190;
-  return {
-    /** 터져서 닿는 곳 (입구에서 옆으로, 위로) */
-    dx: Math.sin(angle) * reach,
-    up: Math.cos(angle) * reach,
-    spin: (scatter(i + 201) * 2 - 1) * 900,
-    size: 6 + scatter(i + 301) * 5,
-    round: i % 4 === 0,
-    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-  };
-});
 
 type LuckyPouchProps = {
   title: string;
@@ -221,56 +192,10 @@ export function LuckyPouch({
       {/* 색종이는 카드 전체에 날린다 */}
       {opened && !reduced ? (
         <View pointerEvents="none" className="absolute -inset-6">
-          {CONFETTI.map((piece, i) => (
-            <Confetti key={i} burst={burst} {...piece} />
-          ))}
+          <Confetti burst={burst} top={PANEL_HEIGHT - 16 - H + MOUTH_Y} />
         </View>
       ) : null}
     </View>
-  );
-}
-
-/** 솟았다가 빙글빙글 떨어지는 색종이 한 장 */
-function Confetti({
-  burst,
-  dx,
-  up,
-  spin,
-  size,
-  round,
-  color,
-}: (typeof CONFETTI)[number] & { burst: SharedValue<number> }) {
-  const style = useAnimatedStyle(() => {
-    const t = burst.value;
-    // 옆으로는 빠르게 나갔다가 느려지고, 위로 솟은 뒤 아래로 떨어진다
-    const out = 1 - Math.pow(1 - t, 6);
-    return {
-      opacity: interpolate(t, [0, 0.01, 0.7, 1], [0, 1, 1, 0], 'clamp'),
-      transform: [
-        { translateX: dx * out },
-        { translateY: -up * out + 460 * t * t },
-        { rotate: `${spin * t}deg` },
-        // 종이가 뒤집히는 느낌
-        { scaleX: Math.cos(t * 14 + dx) },
-      ],
-    };
-  });
-  return (
-    <Animated.View
-      style={[
-        {
-          position: 'absolute',
-          left: '50%',
-          top: PANEL_HEIGHT - 16 - H + MOUTH_Y - size / 2,
-          marginLeft: -size / 2,
-          width: size,
-          height: round ? size : size * 1.7,
-          borderRadius: round ? size / 2 : 1.5,
-          backgroundColor: color,
-        },
-        style,
-      ]}
-    />
   );
 }
 

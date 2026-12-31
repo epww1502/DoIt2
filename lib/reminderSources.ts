@@ -5,7 +5,13 @@ import type { Anniversary } from '@/lib/anniversary/types';
 import type { BucketItem } from '@/lib/bucket/types';
 import type { ReminderSource } from '@/lib/reminderPlan';
 
-type SpaceName = { id: string; name: string; emoji: string };
+type SpaceName = {
+  id: string;
+  name: string;
+  emoji: string;
+  /** 인원 (예전에 저장해 둔 것에는 없다) */
+  memberCount?: number;
+};
 
 export function reminderSources(input: {
   /** 저장된 '나만 보기'의 키 */
@@ -42,6 +48,7 @@ export function reminderSources(input: {
           : 'DoIt2',
       items,
       anniversaries: anniversaries[key],
+      shared: (space?.memberCount ?? 1) >= 2,
     });
   }
   return sources;

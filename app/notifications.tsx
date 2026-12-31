@@ -12,6 +12,7 @@ import {
   Mail,
   MessageCircle,
   Plus,
+  Sparkles,
   Star,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -48,6 +49,7 @@ const KIND_ICON: Record<InboxEntry['kind'], LucideIcon> = {
   wanted: HandHeart,
   dates: CalendarCheck,
   letter: Mail,
+  picked: Sparkles,
 };
 
 /** '방금', '5분 전', '3시간 전', '어제', '10월 21일' */

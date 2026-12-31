@@ -145,3 +145,47 @@ describe('주말 추천에서 쉬는 것 빼기', () => {
     expect(picked('2026-11-13')).toBe('쉼');
   });
 });
+
+describe('함께 쓰는 공간의 금요일 알림', () => {
+  const shared = (items: BucketItem[], spaceId = 'space-1') => ({
+    ...source(items),
+    spaceId,
+    shared: true,
+  });
+  const plan = (
+    sources: ReminderSource[],
+    weekendAnswered?: Record<string, string>
+  ) => planReminders(sources, { weekend: true, weekendAnswered, now: NOW });
+
+  it('하나를 추천하는 대신 같이 고르자고 하고, 항목 없이 그 공간으로 간다', () => {
+    const [first] = plan([shared([item('a'), item('b')])]);
+    expect(first).toMatchObject({
+      title: '이번 주말 뭐 할까요?',
+      spaceId: 'space-1',
+      itemId: null,
+    });
+  });
+
+  it('이미 고른 주말과 하기로 한 것이 있는 주말에는 보내지 않는다', () => {
+    const items = [
+      item('a'),
+      item('b'),
+      item('c', { goal: { date: '2026-11-08', remind: [] } }),
+    ];
+    expect(
+      plan([shared(items)], { 'space-1': '2026-10-31' }).map((p) => p.id)
+    ).toEqual(['weekend:2026-11-13', 'weekend:2026-11-20']);
+  });
+
+  it('한 공간에서 골랐어도 다른 공간이 남았으면 그곳을 묻는다', () => {
+    const two = [item('a'), item('b')];
+    const [first] = plan([shared(two), shared(two, 'space-2')], {
+      'space-1': '2026-10-31',
+    });
+    expect(first.spaceId).toBe('space-2');
+  });
+
+  it('고를 것이 하나뿐이면 전처럼 그것을 추천한다', () => {
+    expect(plan([shared([item('a')])])[0].itemId).toBe('a');
+  });
+});

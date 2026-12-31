@@ -83,6 +83,10 @@ export type AppStep =
   | 'special_day_added'
   /** 스토어 새 버전 알림 (detail: shown·open·later, 앱 안에서 다 받아 설치하면 install) */
   | 'store_update_notice'
+  /** 이번 주말 같이 고르기: 골랐다(detail: 고른 수) / 날을 정했다 / 쉬기로 했다 */
+  | 'weekend_picked'
+  | 'weekend_decided'
+  | 'weekend_rest'
   // ── 도움말: 무엇을 찾아봤는지 (많이 열린 질문이 곧 고칠 화면이다) ──
   /** 질문을 펼쳤다 (detail: 질문 id) */
   | 'faq_opened'

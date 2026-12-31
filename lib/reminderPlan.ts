@@ -14,6 +14,12 @@ import {
   type GoalRemind,
 } from '@/lib/bucket/types';
 import { remindableSpecialDates } from '@/lib/specialDays';
+import {
+  hasWeekendPlan,
+  WEEKEND_MIN,
+  weekendOf,
+  weekendPool,
+} from '@/lib/bucket/weekend';
 import type { LocalInboxEntry } from '@/store/useLocalInboxStore';
 
 /** 한 번에 걸어 두는 예약 수 (안드로이드 한도보다 넉넉히 적게) */
@@ -34,6 +40,8 @@ export type ReminderSource = {
   title: string;
   items: BucketItem[];
   anniversaries?: Anniversary[];
+  /** 둘 이상 함께 쓰는 공간인지. 금요일에 하나를 추천하는 대신 같이 고르자고 한다 */
+  shared?: boolean;
 };
 
 function shortTitle(title: string) {
@@ -71,7 +79,13 @@ function seedOf(key: string) {
 /** 지금 걸어야 할 예약 목록 */
 export function planReminders(
   sources: ReminderSource[],
-  options: { weekend: boolean; specialDays?: boolean; now?: number }
+  options: {
+    weekend: boolean;
+    /** 공간 → 이미 고른 주말의 토요일 */
+    weekendAnswered?: Record<string, string>;
+    specialDays?: boolean;
+    now?: number;
+  }
 ): LocalInboxEntry[] {
   const now = options.now ?? Date.now();
   const horizon = now + HORIZON_DAYS * 24 * 60 * 60 * 1000;
@@ -176,6 +190,34 @@ export function planReminders(
     for (let i = 0; i < WEEKEND_WEEKS; i++) {
       const date = friday.add(i, 'week');
       const key = date.format('YYYY-MM-DD');
+      const { saturday } = weekendOf(key);
+      const shared = sources.filter((s) => s.shared && s.spaceId);
+      // 이미 고르거나 쉬기로 했거나, 그 주말에 하기로 한 것이 있는 공간
+      const settled = shared.filter(
+        (s) =>
+          options.weekendAnswered?.[s.spaceId!] === saturday ||
+          hasWeekendPlan(s.items, saturday)
+      );
+      const ask = shared.filter(
+        (s) =>
+          !settled.includes(s) &&
+          weekendPool(s.items, saturday).length >= WEEKEND_MIN
+      );
+      if (ask.length > 0) {
+        // 여러 공간이면 주마다 하나씩. 누르면 그 공간의 고르는 화면이 열린다 (항목 없이)
+        const space = ask[seedOf(key) % ask.length];
+        plan.push({
+          id: `weekend:${key}`,
+          kind: 'weekend',
+          at: date.valueOf(),
+          title: '이번 주말 뭐 할까요?',
+          body: `하고 싶은 걸 골라 봐요. 겹치면 알려 드릴게요~\n${space.title}`,
+          spaceId: space.spaceId,
+          itemId: null,
+        });
+        continue;
+      }
+      if (settled.length > 0) continue;
       const candidates = todo.filter((c) => !isResting(c.item, key));
       const pick =
         candidates.length > 0

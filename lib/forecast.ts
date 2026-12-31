@@ -14,6 +14,8 @@ export type DayWeather = {
   date: string;
   emoji: string;
   label: string;
+  /** 맑거나 구름만 조금 */
+  clear: boolean;
   max: number;
   min: number;
   /** 비·눈 올 확률 % (없으면 null) */
@@ -49,12 +51,14 @@ export function parseForecast(json: ForecastResponse): DayWeather[] {
   const d = json.daily;
   if (!d?.time) return [];
   return d.time.map((date, i) => {
-    const { emoji, summary: label } = describe(d.weather_code?.[i] ?? -1);
+    const code = d.weather_code?.[i] ?? -1;
+    const { emoji, summary: label } = describe(code);
     const rain = d.precipitation_probability_max?.[i];
     return {
       date,
       emoji,
       label,
+      clear: code >= 0 && code <= 2,
       max: Math.round(d.temperature_2m_max?.[i] ?? 0),
       min: Math.round(d.temperature_2m_min?.[i] ?? 0),
       rain: typeof rain === 'number' ? rain : null,
