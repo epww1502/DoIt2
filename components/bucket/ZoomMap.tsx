@@ -23,7 +23,7 @@ import {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import { MapLayer, type AreaVisit } from '@/components/bucket/MapLayer';
 import type { MapPoint } from '@/lib/korea/regions';
@@ -45,6 +45,8 @@ const REDRAW_OUT = 0.72;
 /** 새 층의 사진이 뜰 때까지 앞 층을 남겨 둔다 */
 const OVERLAP_MS = 220;
 const FLY_MS = 420;
+/** 멈췄을 때 배율이 이만큼도 안 바뀌었으면 그대로 둔다 */
+const SAME = 0.08;
 
 export type ZoomMapRef = { flyTo: (camera: Camera) => void };
 
@@ -59,6 +61,9 @@ type ZoomMapProps = {
 };
 
 type Layer = { id: number; camera: Camera; focus: Focus };
+
+const samePlace = (a: Focus, b: Focus) =>
+  a?.region.name === b?.region.name && a?.city?.id === b?.city?.id;
 
 /**
  * 두 손가락으로 키우고 한 손가락으로 옮기는 우리나라 지도.
@@ -81,7 +86,10 @@ export const ZoomMap = memo(function ZoomMap({
   const drawnX = useSharedValue(home.x);
   const drawnY = useSharedValue(home.y);
   const drawnK = useSharedValue(home.k);
-  const byHand = useSharedValue(false);
+  // 갈 곳의 그림을 미리 깔아 두고 날아가는 중. 이때는 새로 그리지 않는다
+  const flying = useSharedValue(false);
+  // 날아가는 동안 앞 그림이 얼마나 남았는지
+  const fade = useSharedValue(1);
   // 벌리기 시작할 때 손가락 사이에 있던 곳과 그때 배율
   const anchorX = useSharedValue(0);
   const anchorY = useSharedValue(0);
@@ -89,37 +97,47 @@ export const ZoomMap = memo(function ZoomMap({
   const startScale = useSharedValue(1);
   const layers = useRef<LayersRef>(null);
 
-  const draw = (cx: number, cy: number, ck: number, hand: boolean) => {
+  const markDrawn = (cx: number, cy: number, ck: number) => {
+    'worklet';
+    drawnX.set(cx);
+    drawnY.set(cy);
+    drawnK.set(ck);
+  };
+
+  const drawnFocus = useRef<Focus>(null);
+  /** near: 지금 그림으로도 충분하다. 보고 있는 곳이 바뀌었을 때만 새로 그린다 */
+  const draw = (cx: number, cy: number, ck: number, near: boolean) => {
     const camera = { x: cx, y: cy, k: ck };
-    const focus = onMove(camera, hand);
-    layers.current?.push(camera, focus);
+    const focus = onMove(camera, true);
+    if (near) {
+      if (samePlace(focus, drawnFocus.current)) return;
+      scheduleOnUI(markDrawn, cx, cy, ck);
+    }
+    drawnFocus.current = focus;
+    layers.current?.push(camera, focus, false);
+  };
+
+  const panned = () => {
+    'worklet';
+    return (
+      Math.abs(x.get() - drawnX.get()) * k.get() > view.width * 0.2 ||
+      Math.abs(y.get() - drawnY.get()) * k.get() > view.height * 0.2
+    );
   };
 
   const settle = () => {
     'worklet';
-    if (
-      x.get() === drawnX.get() &&
-      y.get() === drawnY.get() &&
-      k.get() === drawnK.get()
-    ) {
-      return;
-    }
-    drawnX.set(x.get());
-    drawnY.set(y.get());
-    drawnK.set(k.get());
-    scheduleOnRN(draw, x.get(), y.get(), k.get(), byHand.get());
+    const near = !panned() && Math.abs(k.get() / drawnK.get() - 1) < SAME;
+    if (!near) markDrawn(x.get(), y.get(), k.get());
+    scheduleOnRN(draw, x.get(), y.get(), k.get(), near);
   };
 
   // 움직이는 중에도 많이 달라지면 새로 그린다
   useAnimatedReaction(
     () => {
+      if (flying.get()) return false;
       const ratio = k.get() / drawnK.get();
-      return (
-        ratio > REDRAW_IN ||
-        ratio < REDRAW_OUT ||
-        Math.abs(x.get() - drawnX.get()) * k.get() > view.width * 0.2 ||
-        Math.abs(y.get() - drawnY.get()) * k.get() > view.height * 0.2
-      );
+      return ratio > REDRAW_IN || ratio < REDRAW_OUT || panned();
     },
     (far) => {
       if (far) settle();
@@ -131,7 +149,7 @@ export const ZoomMap = memo(function ZoomMap({
     cancelAnimation(x);
     cancelAnimation(y);
     cancelAnimation(k);
-    byHand.set(true);
+    flying.set(false);
   };
   /** 우리나라 밖으로 벗어나지 않게. 다 줄이면 저절로 가운데로 돌아온다 */
   const moveTo = (nx: number, ny: number) => {
@@ -211,15 +229,30 @@ export const ZoomMap = memo(function ZoomMap({
 
   useImperativeHandle(ref, () => ({
     flyTo: (to) => {
-      const how = { duration: FLY_MS, easing: Easing.inOut(Easing.cubic) };
-      byHand.set(false);
-      x.set(withTiming(to.x, how));
-      y.set(withTiming(to.y, how));
-      k.set(
-        withTiming(to.k, how, (done) => {
-          'worklet';
-          if (done) settle();
-        })
+      const start = () => {
+        'worklet';
+        // 그사이 손을 댔으면 손가락을 따른다
+        if (!flying.get()) return;
+        const how = { duration: FLY_MS, easing: Easing.inOut(Easing.cubic) };
+        fade.set(withTiming(0, { duration: FLY_MS * 0.6 }));
+        x.set(withTiming(to.x, how));
+        y.set(withTiming(to.y, how));
+        k.set(
+          withTiming(to.k, how, (done) => {
+            'worklet';
+            if (done) flying.set(false);
+          })
+        );
+      };
+      // 갈 곳의 그림을 먼저 밑에 깔고 나서 움직인다. 날면서 그리면 끊긴다
+      flying.set(true);
+      fade.set(1);
+      scheduleOnUI(markDrawn, to.x, to.y, to.k);
+      const focus = onMove(to, false);
+      drawnFocus.current = focus;
+      layers.current?.push(to, focus, true);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => scheduleOnUI(start))
       );
     },
   }));
@@ -241,6 +274,7 @@ export const ZoomMap = memo(function ZoomMap({
             x={x}
             y={y}
             k={k}
+            fade={fade}
           />
         </View>
       </GestureDetector>
@@ -248,7 +282,10 @@ export const ZoomMap = memo(function ZoomMap({
   );
 });
 
-type LayersRef = { push: (camera: Camera, focus: Focus) => void };
+type LayersRef = {
+  /** fly: 날아가기 전에 갈 곳을 미리 까는 것 */
+  push: (camera: Camera, focus: Focus, fly: boolean) => void;
+};
 
 /** 지금 그림과, 새 그림의 사진이 뜰 때까지 남겨 두는 앞 그림 */
 function Layers({
@@ -259,6 +296,7 @@ function Layers({
   x,
   y,
   k,
+  fade,
 }: {
   ref: Ref<LayersRef>;
   home: Camera;
@@ -267,7 +305,9 @@ function Layers({
   x: SharedValue<number>;
   y: SharedValue<number>;
   k: SharedValue<number>;
+  fade: SharedValue<number>;
 }) {
+  const [fly, setFly] = useState(false);
   const [layers, setLayers] = useState<Layer[]>([
     { id: 0, camera: home, focus: null },
   ]);
@@ -275,11 +315,13 @@ function Layers({
   useImperativeHandle(
     ref,
     () => ({
-      push: (camera, focus) =>
+      push: (camera, focus, flight) => {
+        setFly(flight);
         setLayers((now) => {
           const last = now[now.length - 1];
           return [...now.slice(-1), { id: last.id + 1, camera, focus }];
-        }),
+        });
+      },
     }),
     []
   );
@@ -288,15 +330,15 @@ function Layers({
     if (layers.length < 2) return;
     const timer = setTimeout(
       () => setLayers((now) => now.slice(-1)),
-      OVERLAP_MS
+      fly ? FLY_MS + OVERLAP_MS : OVERLAP_MS
     );
     return () => clearTimeout(timer);
-  }, [layers]);
+  }, [layers, fly]);
 
   // 새 층을 아래에 두고, 사진이 뜨면 위의 앞 층을 걷는다
   return [...layers]
     .reverse()
-    .map((layer) => (
+    .map((layer, i) => (
       <MapLayer
         key={layer.id}
         camera={layer.camera}
@@ -306,6 +348,7 @@ function Layers({
         x={x}
         y={y}
         k={k}
+        fade={fly && i === 1 ? fade : undefined}
       />
     ));
 }

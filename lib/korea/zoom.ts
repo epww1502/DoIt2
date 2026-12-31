@@ -92,7 +92,7 @@ export function shapesIn(
         : focused !== null && k >= OPEN_BESIDE * fitScale(region.box, view);
     if (open) {
       cities.push(...region.cities.filter((c) => overlaps(c.box, range)));
-    } else {
+    } else if (overlaps(region.bounds, range)) {
       regions.push(region);
     }
   }

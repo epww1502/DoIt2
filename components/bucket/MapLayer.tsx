@@ -17,6 +17,7 @@ import {
   NAME,
   placeNames,
   shapesIn,
+  SMALL,
   type Camera,
   type Focus,
   type View as Size,
@@ -53,6 +54,8 @@ type MapLayerProps = {
   x: SharedValue<number>;
   y: SharedValue<number>;
   k: SharedValue<number>;
+  /** 날아가는 동안 걷히는 앞 층이면 얼마나 남았는지 (1 → 0) */
+  fade?: SharedValue<number>;
 };
 
 /**
@@ -67,6 +70,7 @@ export const MapLayer = memo(function MapLayer({
   x,
   y,
   k,
+  fade,
 }: MapLayerProps) {
   const primary = usePrimaryColor();
   const { colorScheme } = useThemeMode();
@@ -104,6 +108,8 @@ export const MapLayer = memo(function MapLayer({
         // 서울을 볼 때 옆의 경기는 연하게. 아직 안 나뉜 지역은 그대로
         beside: focus !== null && focus.region.name !== r.name,
         dim: false,
+        // 경기 한가운데의 서울처럼 다른 도에 끼어 있는 큰 도시
+        metro: r.box.w < SMALL,
       })),
       ...cities.map((c) => ({
         id: c.id,
@@ -113,6 +119,7 @@ export const MapLayer = memo(function MapLayer({
         main: c.main,
         beside: focus?.region.name !== c.region,
         dim: Boolean(focus?.city) && focus?.city?.id !== c.id,
+        metro: false,
       })),
     ].map((a) => ({ ...a, visit: visits.get(a.id) }));
   }, [camera, focus, view, visits, width, height]);
@@ -122,10 +129,12 @@ export const MapLayer = memo(function MapLayer({
     () =>
       placeNames(
         areas
-          // 옆 시·도는 이름 없이. 들어간 곳, 다녀온 곳, 넓은 땅 순서로 놓는다
-          .filter((a) => !a.beside)
+          // 옆 시·도는 이름 없이 (서울 같은 큰 도시만 흐리게).
+          // 들어간 곳, 다녀온 곳, 넓은 땅 순서로 놓는다
+          .filter((a) => !a.beside || a.metro)
           .sort(
             (a, b) =>
+              Number(a.beside) - Number(b.beside) ||
               Number(b.id === picked) - Number(a.id === picked) ||
               Number(Boolean(b.visit)) - Number(Boolean(a.visit)) ||
               b.main.w * b.main.h - a.main.w * a.main.h
@@ -147,6 +156,7 @@ export const MapLayer = memo(function MapLayer({
   const style = useAnimatedStyle(() => {
     const zoom = k.get() / camera.k;
     return {
+      opacity: fade ? fade.get() : 1,
       transform: [
         { translateX: (camera.x - x.get()) * k.get() },
         { translateY: (camera.y - y.get()) * k.get() },
@@ -212,7 +222,8 @@ export const MapLayer = memo(function MapLayer({
       {areas.map((a) => {
         if (!names.has(a.id)) return null;
         // 다녀온 곳은 이름표로, 나머지는 작고 흐린 글씨로
-        const strong = a.id === picked || (Boolean(a.visit) && !a.dim);
+        const strong =
+          a.id === picked || (Boolean(a.visit) && !a.dim && !a.beside);
         return (
           <View
             key={a.id}

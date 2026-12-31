@@ -15,7 +15,11 @@ type Shape = {
   path: string;
   box: MapBox;
 };
-export type Region = Shape & { cities: City[] };
+export type Region = Shape & {
+  cities: City[];
+  /** 섬까지 모두 들어가는 범위 */
+  bounds: MapBox;
+};
 export type City = Shape & {
   /** '강원 강릉시'처럼 하나뿐인 값 (중구·고성군은 여러 곳에 있다) */
   id: string;
@@ -93,6 +97,7 @@ export function koreaRegions(): Region[] {
     path: toPath(rings),
     // 멀리 떨어진 섬에 맞추면 작아져서 가장 큰 땅을 기준으로
     box: boxOf([decode(rings[0])]),
+    bounds: boxOf(rings.map(decode)),
     cities: [],
   }));
   for (const [fullName, parent, x, y, shapes] of CITY_SHAPES) {
