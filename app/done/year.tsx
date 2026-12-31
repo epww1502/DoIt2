@@ -20,6 +20,7 @@ import {
 } from '@/components/bucket/report/ReportCards';
 import { RecapPresent } from '@/components/christmas/RecapPresent';
 import { EmptyState } from '@/components/bucket/EmptyState';
+import { YearPicker } from '@/components/bucket/YearPicker';
 import { SyncEmpty, useListSync } from '@/components/bucket/SyncNotice';
 import { useTogether } from '@/hooks/useTogether';
 import { useYearReport } from '@/hooks/useYearReport';
@@ -33,16 +34,30 @@ const LINE = '#EEF0F3';
 /** 선물 상자는 앱을 켜 둔 동안 한 번만 연다 (다시 들어오면 바로 카드) */
 let presentOpened = false;
 
+/** 올해의 우리. 기록이 있는 해가 여럿이면 위에서 해를 고른다 */
+export default function YearRecapScreen() {
+  const [picked, setPicked] = useState<number | null>(null);
+  // 해를 바꾸면 첫 장부터 새로 본다
+  return <YearRecap key={picked} picked={picked} onPick={setPicked} />;
+}
+
+type YearRecapProps = {
+  /** 고른 해 (아직 안 골랐으면 null) */
+  picked: number | null;
+  onPick: (year: number) => void;
+};
+
 /**
- * 올해의 우리: 한 해를 리포트 몇 장으로 넘겨 본다. 장마다 판정 한 줄과 우리 사진.
+ * 한 해를 리포트 몇 장으로 넘겨 본다. 장마다 판정 한 줄과 우리 사진.
  * 지금 보고 있는 장을 이미지로 저장하거나 공유할 수 있다.
  */
-export default function YearRecapScreen() {
+function YearRecap({ picked, onPick }: YearRecapProps) {
   const together = useTogether();
   const sync = useListSync();
   const primary = usePrimaryColor();
   const { width } = useWindowDimensions();
-  const { year, recap, report, people, spaceName } = useYearReport();
+  const { year, years, recap, report, people, spaceName } =
+    useYearReport(picked);
 
   // 카드를 넘겨 보는 동안 날이 바뀌어도 그대로 둔다
   const [now] = useState(() => new Date());
@@ -93,7 +108,7 @@ export default function YearRecapScreen() {
           <SyncEmpty sync={sync} />
         ) : (
           <EmptyState
-            title="올해 기록이 아직 없어요"
+            title="아직 돌아볼 기록이 없어요"
             description={`${together ? '함께 ' : ''}해낸 기록이 생기면 한 해를 돌아볼 수 있어요.`}
           />
         )}
@@ -105,6 +120,7 @@ export default function YearRecapScreen() {
     return (
       <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-background">
         <NavBar title={`${year}년 돌아보기`} />
+        <YearPicker years={years} year={year} onPick={onPick} />
         <RecapPresent
           year={year}
           together={together}
@@ -121,6 +137,7 @@ export default function YearRecapScreen() {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-background">
         <NavBar title={`${year}년 돌아보기`} />
+        <YearPicker years={years} year={year} onPick={onPick} />
         <View className="flex-1 items-center justify-center gap-3">
           <ActivityIndicator />
           <Text variant="muted" size={14}>
@@ -192,6 +209,7 @@ export default function YearRecapScreen() {
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-background">
       <NavBar title={`${year}년 돌아보기`} />
+      <YearPicker years={years} year={year} onPick={onPick} />
       <View className="flex-1 justify-center pb-3">
         <FlatList
           onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
@@ -252,7 +270,9 @@ export default function YearRecapScreen() {
         {/* 카드 한 장이 아니라 해낸 것 전부를 한 번에 */}
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/done/year-book')}
+          onPress={() =>
+            router.push({ pathname: '/done/year-book', params: { year } })
+          }
           className="mt-3 flex-row items-center gap-1.5 self-center rounded-full px-4 py-2.5 bg-accent active:opacity-70"
         >
           <Icon as={BookHeart} size={16} className="text-primary" />
@@ -263,7 +283,9 @@ export default function YearRecapScreen() {
         <Pressable
           accessibilityRole="button"
           hitSlop={8}
-          onPress={() => router.push('/done/share-web')}
+          onPress={() =>
+            router.push({ pathname: '/done/share-web', params: { year } })
+          }
           className="self-center pt-3 active:opacity-60"
         >
           <Text size={13} weight="600" className="text-primary">

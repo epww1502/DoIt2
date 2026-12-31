@@ -20,14 +20,15 @@ import {
   SMALL,
   type Camera,
   type Focus,
+  type Sheet,
   type View as Size,
 } from '@/lib/korea/zoom';
 import { onPhotoThumb, readyThumb } from '@/lib/photoCache';
 import { cn } from '@/lib/utils';
 import { usePrimaryColor } from '@/store/useSettingsStore';
 
-/** 끌었을 때 바로 빈 곳이 보이지 않게 화면보다 넓게 그린다 */
-export const MARGIN = 0.25;
+/** 끌었을 때 바로 끝이 나오지 않게 화면의 이만큼을 그린다 */
+export const REACH = 1.5;
 /** 화면에서 이보다 작은 땅은 사진 대신 색만 */
 const MIN_PHOTO = 24;
 /** 이보다 크게 보이는 땅은 줄인 사진 대신 원래 사진 */
@@ -50,8 +51,11 @@ const DETAIL = PixelRatio.get() >= 2.5 ? 0.75 : 1;
 export type AreaVisit = { spots: number; photos: RecordPhoto[] };
 
 type MapLayerProps = {
+  id: number;
   /** 이 층을 그린 자리. 한 층에서는 바뀌지 않는다 */
   camera: Camera;
+  /** 화면의 몇 배를 그릴지. 넓을수록 성기게 그려서 드는 시간은 비슷하다 */
+  reach: number;
   /** 보고 있는 곳. 그 시·도만 시·군·구로 나누고 나머지는 연하게 */
   focus: Focus;
   view: Size;
@@ -60,10 +64,11 @@ type MapLayerProps = {
   x: SharedValue<number>;
   y: SharedValue<number>;
   k: SharedValue<number>;
-  /** 날아가는 동안 앞 그림이 얼마나 남았는지 (1 → 0). 위에 있는 층에만 준다 */
-  fade?: SharedValue<number>;
-  /** 위에 있는 층이 새 그림이라 거꾸로 나타나야 하는지 */
-  appear?: boolean;
+  /** 지금 화면을 맡은 층 */
+  front: SharedValue<Sheet & { id: number }>;
+  /** 다음에 맡을 층의 id와, 그 층이 얼마나 나타났는지 (0 → 1) */
+  next: SharedValue<number>;
+  blend: SharedValue<number>;
 };
 
 /**
@@ -71,23 +76,27 @@ type MapLayerProps = {
  * 배율이 많이 바뀌면 ZoomMap이 새 층으로 바꾼다
  */
 export const MapLayer = memo(function MapLayer({
+  id,
   camera,
+  reach,
   focus,
   view,
   visits,
   x,
   y,
   k,
-  fade,
-  appear = false,
+  front,
+  next,
+  blend,
 }: MapLayerProps) {
   const primary = usePrimaryColor();
   const { colorScheme } = useThemeMode();
   const surface = useSurface();
   const dark = colorScheme === 'dark';
 
-  const width = view.width * (1 + MARGIN * 2);
-  const height = view.height * (1 + MARGIN * 2);
+  const width = view.width * reach;
+  const height = view.height * reach;
+  const detail = (DETAIL * REACH) / reach;
   const range: MapBox = {
     x: camera.x - width / 2 / camera.k,
     y: camera.y - height / 2 / camera.k,
@@ -165,7 +174,13 @@ export const MapLayer = memo(function MapLayer({
   const style = useAnimatedStyle(() => {
     const zoom = k.get() / camera.k;
     return {
-      opacity: !fade ? 1 : appear ? 1 - fade.get() : fade.get(),
+      // 차례가 올 때까지 거의 안 보이게 둔다. 0이면 안드로이드가 미리 안 그린다
+      opacity:
+        id <= front.get().id
+          ? 1
+          : id === next.get()
+            ? Math.max(0.01, blend.get())
+            : 0.01,
       transform: [
         { translateX: (camera.x - x.get()) * k.get() },
         { translateY: (camera.y - y.get()) * k.get() },
@@ -186,8 +201,8 @@ export const MapLayer = memo(function MapLayer({
       style={[
         {
           position: 'absolute',
-          left: -view.width * MARGIN,
-          top: -view.height * MARGIN,
+          left: (view.width - width) / 2,
+          top: (view.height - height) / 2,
           width,
           height,
           backgroundColor: surface.background,
@@ -195,46 +210,58 @@ export const MapLayer = memo(function MapLayer({
         style,
       ]}
     >
-      <Svg
-        width={width * DETAIL}
-        height={height * DETAIL}
-        style={{ transform: [{ scale: 1 / DETAIL }], transformOrigin: '0% 0%' }}
-        viewBox={`${range.x} ${range.y} ${range.w} ${range.h}`}
+      {/* Svg에 직접 transform을 주면 폰에서는 다르게 처리한다. 그래서 View로 늘린다 */}
+      <View
+        style={{
+          position: 'absolute',
+          left: (width * (1 - detail)) / 2,
+          top: (height * (1 - detail)) / 2,
+          width: width * detail,
+          height: height * detail,
+          transform: [{ scale: 1 / detail }],
+        }}
       >
-        {areas.map((a, i) => {
-          const size = Math.max(a.main.w, a.main.h) * camera.k;
-          const photo = size >= MIN_PHOTO ? a.visit?.photos[0] : undefined;
-          const strength = a.beside ? BESIDE : a.dim ? DIM : 1;
-          const land = (
-            <Path
-              d={a.path}
-              fill={mixHex(
-                surface.background,
-                a.visit ? visited : empty,
-                strength
-              )}
-              stroke={surface.background}
-              strokeWidth={1.5 / camera.k}
-              strokeLinejoin="round"
-            />
-          );
-          if (!photo) return <G key={a.id}>{land}</G>;
-          return (
-            <LandPhoto
-              key={a.id}
-              photo={photo}
-              path={a.path}
-              box={a.main}
-              clipId={`land-${Math.round(camera.k * 1000)}-${i}`}
-              big={!a.beside && size > BIG_PHOTO}
-              strength={strength}
-              background={surface.background}
-              line={1.5 / camera.k}
-              land={land}
-            />
-          );
-        })}
-      </Svg>
+        <Svg
+          width="100%"
+          height="100%"
+          preserveAspectRatio="none"
+          viewBox={`${range.x} ${range.y} ${range.w} ${range.h}`}
+        >
+          {areas.map((a, i) => {
+            const size = Math.max(a.main.w, a.main.h) * camera.k;
+            const photo = size >= MIN_PHOTO ? a.visit?.photos[0] : undefined;
+            const strength = a.beside ? BESIDE : a.dim ? DIM : 1;
+            const land = (
+              <Path
+                d={a.path}
+                fill={mixHex(
+                  surface.background,
+                  a.visit ? visited : empty,
+                  strength
+                )}
+                stroke={surface.background}
+                strokeWidth={1.5 / camera.k}
+                strokeLinejoin="round"
+              />
+            );
+            if (!photo) return <G key={a.id}>{land}</G>;
+            return (
+              <LandPhoto
+                key={a.id}
+                photo={photo}
+                path={a.path}
+                box={a.main}
+                clipId={`land-${id}-${i}`}
+                big={!a.beside && size > BIG_PHOTO}
+                strength={strength}
+                background={surface.background}
+                line={1.5 / camera.k}
+                land={land}
+              />
+            );
+          })}
+        </Svg>
+      </View>
       <Animated.View style={[StyleSheet.absoluteFill, nameStyle]}>
         {areas.map((a) => {
           if (!names.has(a.id)) return null;

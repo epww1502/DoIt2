@@ -6,6 +6,7 @@ import {
   PINE,
 } from '@/components/christmas/ChristmasArt';
 import { ChristmasSnow } from '@/components/christmas/ChristmasSnow';
+import { LuckyPouch } from '@/components/newyear/LuckyPouch';
 import { type DialogButton, useDialogStore } from '@/lib/dialog';
 import { cn } from '@/lib/utils';
 
@@ -66,35 +67,46 @@ export function DialogHost() {
               key={current.id}
               className="w-full max-w-[340px] gap-5 overflow-hidden rounded-3xl bg-background p-6"
             >
-              {current.christmas ? (
-                <View
-                  className="-mx-6 -mt-6 items-center pb-3 pt-6"
-                  style={{ backgroundColor: PINE }}
-                >
-                  <ChristmasLights />
-                  <ChristmasTree size={84} />
-                </View>
-              ) : null}
-              <View className="gap-2">
-                <Text weight="700" size={18} className="text-center">
-                  {current.title}
-                </Text>
-                {current.message ? (
-                  <Text variant="muted" size={14} className="text-center">
-                    {current.message}
-                  </Text>
-                ) : null}
-              </View>
-              <View className={cn('gap-2', !stacked && 'flex-row')}>
-                {ordered.map((button) => (
-                  <DialogAction
-                    key={button.text}
-                    button={button}
-                    grow={!stacked}
-                    onPress={() => press(button)}
-                  />
-                ))}
-              </View>
+              {current.pouch ? (
+                <LuckyPouch
+                  title={current.title}
+                  message={current.message}
+                  buttonLabel={buttons[0].text}
+                  onClose={() => press(buttons[0])}
+                />
+              ) : (
+                <>
+                  {current.christmas ? (
+                    <View
+                      className="-mx-6 -mt-6 items-center pb-3 pt-6"
+                      style={{ backgroundColor: PINE }}
+                    >
+                      <ChristmasLights />
+                      <ChristmasTree size={84} />
+                    </View>
+                  ) : null}
+                  <View className="gap-2">
+                    <Text weight="700" size={18} className="text-center">
+                      {current.title}
+                    </Text>
+                    {current.message ? (
+                      <Text variant="muted" size={14} className="text-center">
+                        {current.message}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View className={cn('gap-2', !stacked && 'flex-row')}>
+                    {ordered.map((button) => (
+                      <DialogAction
+                        key={button.text}
+                        button={button}
+                        grow={!stacked}
+                        onPress={() => press(button)}
+                      />
+                    ))}
+                  </View>
+                </>
+              )}
             </View>
           ) : null}
           {current ? <ChristmasSnow /> : null}

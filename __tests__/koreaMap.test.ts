@@ -9,6 +9,9 @@ import {
   MAX_K,
   placeNames,
   shapesIn,
+  flight,
+  follow,
+  reachFor,
 } from '@/lib/korea/zoom';
 
 const at = (lat: number, lng: number, address = '') =>
@@ -173,5 +176,46 @@ describe('키우며 들어가기', () => {
       ['c', 0],
       ['d', 8],
     ]);
+  });
+});
+
+describe('그려 둔 그림 밖은 보이지 않는다', () => {
+  const view = { width: 390, height: 510 };
+  let seed = 7;
+  const rand = (a: number, b: number) => {
+    seed = (seed * 16807) % 2147483647;
+    return a + ((b - a) * seed) / 2147483647;
+  };
+  const camera = () => ({
+    x: rand(1200, 3900),
+    y: rand(500, 5200),
+    k: Math.exp(rand(Math.log(0.1), Math.log(14))),
+  });
+
+  test('손가락이 어디로 튀어도 그림 안에 머문다', () => {
+    for (let i = 0; i < 2000; i++) {
+      const at = camera();
+      const sheet = { ...at, reach: rand(1.5, 3) };
+      const seen = follow(sheet, at, camera(), view);
+      expect(reachFor(sheet, seen, view)).toBeLessThan(sheet.reach + 1e-4);
+    }
+  });
+
+  test('양 끝을 덮는 그림은 날아가는 길도 덮는다', () => {
+    for (let i = 0; i < 500; i++) {
+      const from = camera();
+      const to = camera();
+      const sheet = { ...to, reach: Math.max(1.5, reachFor(to, from, view)) };
+      for (let e = 0; e <= 1; e += 0.1) {
+        const used = reachFor(sheet, flight(from, to, e), view);
+        expect(used / sheet.reach).toBeLessThan(1 + 1e-6);
+      }
+    }
+  });
+
+  test('덮는 곳까지는 막지 않는다', () => {
+    const at = { x: 2500, y: 2500, k: 1 };
+    const to = { x: 2520, y: 2510, k: 0.8 };
+    expect(follow({ ...at, reach: 1.5 }, at, to, view)).toEqual(to);
   });
 });

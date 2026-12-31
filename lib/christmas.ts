@@ -27,9 +27,9 @@ export function christmasNoticeDue(now: Date, closed: string[]) {
 
 /** A notice shown once when the app opens, for a season collection (see SEASON_COLLECTIONS) */
 export type SeasonNotice = {
-  key: 'xmas' | 'newyear';
-  /** The collection it opens. It shows only while that collection has something left */
-  collection: string;
+  key: 'xmas' | 'newyear' | 'greeting';
+  /** The collection it opens. It shows only while that collection has something left. null: a greeting only */
+  collection: string | null;
   from: [number, number];
   to: [number, number];
   title: string;
@@ -52,9 +52,19 @@ export const SEASON_NOTICES: SeasonNotice[] = [
     key: 'newyear',
     collection: 'newyear',
     from: [12, 29],
-    to: [1, 1],
+    // From January 1 on the greeting below takes over
+    to: [12, 31],
     title: '새해 첫날, 뭐 할지 정했어요?',
     body: '해돋이부터 떡국까지\n새해에 하기 좋은 것을 모아 뒀어요.',
+    christmas: false,
+  },
+  {
+    key: 'greeting',
+    collection: null,
+    from: [1, 1],
+    to: [1, 15],
+    title: '새해 복 많이 받으세요~',
+    body: 'DoIt2와 함께 더 많은 추억을\n쌓아갈 수 있었으면 해요~\n앞으로 더 노력할게요!',
     christmas: false,
   },
 ];

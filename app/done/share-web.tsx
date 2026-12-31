@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { Image } from 'expo-image';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   Pressable,
@@ -48,7 +49,8 @@ const MAX_CANDIDATES = 90;
  * 숫자·별점 높은 기록과 여기서 고른 사진만 올라가고, 링크는 30일 뒤 꺼진다 (그 전에도 아래에서 끌 수 있다).
  */
 export default function ShareWebScreen() {
-  const { year, recap } = useYearRecap();
+  const { year: asked } = useLocalSearchParams<{ year?: string }>();
+  const { year, recap } = useYearRecap(Number(asked) || null);
   const together = useTogether();
   const spaceId = useBucketStore((s) => s.spaceId);
   const space = useSpace(spaceId);
@@ -76,7 +78,7 @@ export default function ShareWebScreen() {
         <EmptyState
           title={
             signedIn
-              ? '올해 기록이 아직 없어요'
+              ? '아직 돌아볼 기록이 없어요'
               : '지금은 링크를 만들 수 없어요'
           }
           description={
@@ -214,7 +216,7 @@ export default function ShareWebScreen() {
           </View>
           {candidates.length === 0 ? (
             <Text variant="muted" size={13} className="mx-5">
-              올해 기록에 올린 사진이 없어요. 사진 없이도 만들 수 있어요.
+              이 해 기록에 올린 사진이 없어요. 사진 없이도 만들 수 있어요.
             </Text>
           ) : (
             <>

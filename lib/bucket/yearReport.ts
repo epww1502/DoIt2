@@ -40,7 +40,7 @@ export const MIN_AREA_COUNT = 2;
 export const MIN_COVER_PHOTOS = 3;
 
 export const STAGE_META: Record<StageKey, { label: string; what: string }> = {
-  add: { label: '담기', what: '올해 담은 것' },
+  add: { label: '담기', what: '한 해 동안 담은 것' },
   cheer: { label: '맞장구', what: '다른 사람이 담은 것에 하고 싶어요' },
   record: { label: '기록', what: '별점·소감·사진을 남긴 것' },
   mood: { label: '분위기', what: '댓글과 반응' },
@@ -447,7 +447,7 @@ function buildBest(
     ? people.length === 2
       ? '둘 다 별 다섯 개를 준 날'
       : '다 같이 별 다섯 개를 준 날'
-    : '올해 최고의 날';
+    : '한 해 최고의 날';
   const quotes = solo
     ? top.item.done!.review.trim()
       ? [{ person: people[0], text: top.item.done!.review.trim() }]

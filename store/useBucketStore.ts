@@ -28,6 +28,7 @@ import {
   DEFAULT_GOAL_REMIND,
 } from '@/lib/bucket/types';
 import {
+  canRetryUpload,
   isNetworkError,
   isServerRejection,
   noteFailure,
@@ -35,9 +36,11 @@ import {
 } from '@/lib/connection';
 import { celebrateChristmas } from '@/lib/christmas';
 import { groupByTodos } from '@/lib/bucket/assignees';
+import { reportError } from '@/lib/errorReport';
 import { notifySpace } from '@/lib/push';
 import * as remote from '@/lib/supabase/bucketRemote';
 import { restUntilFor, type LinkMove } from '@/lib/anniversary/link';
+import { showToast } from '@/lib/toast';
 import { trashItems } from '@/lib/trash';
 import { myReview, reviewPhotos } from '@/lib/bucket/reviews';
 import type {
@@ -197,19 +200,29 @@ type Persisted = {
   localTrash?: LocalTrashed[];
 };
 
+/** 서버가 잠깐 이상해서 사진을 못 올렸다. 그 항목만 대기열에 남기고 다른 변경은 계속 올린다 */
+class PhotoHeld extends Error {}
+
+/**
+ * 이미 올린 폰 사진 → 서버 경로 (앱을 켜 둔 동안).
+ * 여러 장 중 뒤의 것이 실패해 다시 올릴 때, 앞의 것을 또 올려 저장소에 남는 사진이 생기지 않게 한다
+ */
+const uploadedPaths = new Map<string, string>();
+
 /**
  * 휴대폰 사진 중 아직 서버에 없는 것을 올린다 (실패한 사진은 경로 없이 남는다).
- * throwOnNetwork면 인터넷 문제로 실패했을 때 던진다 (대기열이 나중에 다시 올리게).
- * 파일이 없어지는 등 다른 이유로 실패한 사진은 그 폰에서만 보이고 계속 붙잡지 않는다.
+ * fromQueue(대기열)면 다시 해 볼 만한 실패는 던진다: 인터넷 문제는 그대로, 서버 문제는 PhotoHeld로.
+ * (그냥 넘어가면 서버에 사진 없이 저장되고, 목록을 다시 받을 때 이 폰에서도 사진이 사라진다)
+ * 파일이 없어지는 등 다시 해도 안 되는 사진은 붙잡지 않고 알려 준다.
  */
 async function withUploadedPhoto(
   done: DoneRecord | null,
   spaceId: string,
-  throwOnNetwork = false
+  fromQueue = false
 ): Promise<DoneRecord | null> {
   if (!done) return done;
   const photos = recordPhotos(done);
-  const uploaded = await uploadPhotos(photos, spaceId, throwOnNetwork);
+  const uploaded = await uploadPhotos(photos, spaceId, fromQueue);
   return uploaded === photos ? done : withRecordPhotos(done, uploaded);
 }
 
@@ -217,25 +230,36 @@ async function withUploadedPhoto(
 async function uploadPhotos(
   photos: RecordPhoto[],
   spaceId: string,
-  throwOnNetwork: boolean
+  fromQueue: boolean
 ): Promise<RecordPhoto[]> {
   if (!photos.some((p) => p.uri && !p.path)) return photos;
   const uploaded: RecordPhoto[] = [];
+  let lost = 0;
   for (const photo of photos) {
     if (photo.path || !photo.uri) {
       uploaded.push(photo);
       continue;
     }
+    const key = `${spaceId}:${photo.uri}`;
     try {
-      uploaded.push({
-        ...photo,
-        path: await remote.uploadPhoto(photo.uri, spaceId),
-      });
+      const path =
+        uploadedPaths.get(key) ??
+        (await remote.uploadPhoto(photo.uri, spaceId));
+      uploadedPaths.set(key, path);
+      uploaded.push({ ...photo, path });
     } catch (e) {
-      if (throwOnNetwork && isNetworkError(e)) throw e;
+      if (fromQueue && isNetworkError(e)) throw e;
       console.warn('[bucket] photo upload failed', e);
+      if (fromQueue) {
+        void reportError('alert', e, '사진 올리기');
+        if (canRetryUpload(e)) throw new PhotoHeld(String(e));
+        lost += 1;
+      }
       uploaded.push(photo);
     }
+  }
+  if (lost > 0) {
+    showToast(`사진 ${lost}장을 올리지 못했어요. 다시 넣어주세요`);
   }
   return uploaded;
 }
@@ -244,11 +268,11 @@ async function uploadPhotos(
 async function withUploadedItem(
   item: BucketItem,
   spaceId: string,
-  throwOnNetwork = false
+  fromQueue = false
 ): Promise<BucketItem> {
-  const done = await withUploadedPhoto(item.done, spaceId, throwOnNetwork);
+  const done = await withUploadedPhoto(item.done, spaceId, fromQueue);
   const photos = itemPhotos(item);
-  const uploaded = await uploadPhotos(photos, spaceId, throwOnNetwork);
+  const uploaded = await uploadPhotos(photos, spaceId, fromQueue);
   if (done === item.done && uploaded === photos) return item;
   return { ...item, done, photos: uploaded };
 }
@@ -480,6 +504,8 @@ export const useBucketStore = create<BucketState>()(
 
         const ready: { entry: OutboxEntry; item: BucketItem }[] = [];
         const missing: OutboxEntry[] = [];
+        /** 사진을 못 올려 이번에는 미뤄 둔 항목 (할 것·평가도 같이 미룬다) */
+        const held = new Set<string>();
         for (const entry of upserts) {
           const item = findIn(spaceId, entry.itemId);
           if (!item) {
@@ -487,7 +513,14 @@ export const useBucketStore = create<BucketState>()(
             continue;
           }
           // 오프라인일 때 고른 사진을 지금 올린다. 인터넷 문제로 못 올리면 다음에 다시
-          const uploaded = await withUploadedItem(item, spaceId, true);
+          let uploaded: BucketItem;
+          try {
+            uploaded = await withUploadedItem(item, spaceId, true);
+          } catch (e) {
+            if (!(e instanceof PhotoHeld)) throw e;
+            held.add(entry.itemId);
+            continue;
+          }
           let next = uploaded;
           if (uploaded !== item) {
             // 올리는 사이 이 항목을 또 고쳤으면 그 수정을 살리고 사진 경로만 붙인다
@@ -555,6 +588,7 @@ export const useBucketStore = create<BucketState>()(
         // 할 것 체크·추가 (항목이 먼저 서버에 있어야 해서 저장 다음에).
         // 같은 변경을 다시 보내도 결과가 같아서, 올리는 사이에 더 바뀌면 다음에 통째로 다시 보낸다
         for (const entry of todoChanges) {
+          if (held.has(entry.itemId)) continue;
           try {
             await remote.applyTodoOps(entry.itemId, entry.todoOps ?? []);
           } catch (e) {
@@ -568,6 +602,7 @@ export const useBucketStore = create<BucketState>()(
         const userId = useSpaceStore.getState().userId;
         if (!userId) return;
         for (const entry of reviews) {
+          if (held.has(entry.itemId)) continue;
           const item = findIn(spaceId, entry.itemId);
           if (!item) {
             outbox.settle([entry]);
@@ -608,6 +643,8 @@ export const useBucketStore = create<BucketState>()(
               await remote.deleteReview(item.id, userId);
             }
           } catch (e) {
+            // 사진을 못 올렸으면 이 평가만 대기열에 남긴다
+            if (e instanceof PhotoHeld) continue;
             if (!isServerRejection(e)) throw e;
             console.warn('[outbox] review rejected', e);
             outbox.settle([entry]);

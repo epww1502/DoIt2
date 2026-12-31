@@ -134,16 +134,25 @@ export function buildYearRecap(
   };
 }
 
+/** 기록이 있는 해들 (최근 해부터). 앞날로 적힌 기록은 뺀다 */
+export function recapYears(done: BucketItem[], now: Date): number[] {
+  const years = new Set<number>();
+  for (const it of done) {
+    const year = Number(it.done?.date.slice(0, 4));
+    if (year && year <= now.getFullYear()) years.add(year);
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
 /**
- * 돌아볼 해: 1월에는 지난해(지난해 기록이 있으면), 그 밖에는 올해.
- * 볼 기록이 없으면 null
+ * 처음 보여줄 해: 1월에는 지난해(지난해 기록이 있으면), 그 밖에는 올해.
+ * 올해 기록이 아직 없으면 기록이 있는 가장 최근 해. 볼 기록이 없으면 null
  */
 export function recapYear(done: BucketItem[], now: Date): number | null {
-  const year = now.getFullYear();
-  const has = (y: number) =>
-    done.some((it) => it.done?.date.startsWith(`${y}-`));
-  if (now.getMonth() === 0 && has(year - 1)) return year - 1;
-  return has(year) ? year : null;
+  const years = recapYears(done, now);
+  const last = now.getFullYear() - 1;
+  if (now.getMonth() === 0 && years.includes(last)) return last;
+  return years[0] ?? null;
 }
 
 /** 홈에 '한 해 돌아보기' 안내를 띄우는 기간 (월, 일. 한국 날짜, 양 끝 포함) */

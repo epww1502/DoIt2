@@ -138,3 +138,69 @@ export function placeNames(spots: NameSpot[]) {
   }
   return out;
 }
+
+/** 그려 둔 그림 한 장이 덮는 곳: camera를 가운데로 화면의 reach배 */
+export type Sheet = Camera & { reach: number };
+
+/** cam을 봤을 때 그림이 화면을 다 덮으려면 필요한 reach */
+export function reachFor(sheet: Camera, cam: Camera, view: View) {
+  'worklet';
+  const side = (off: number, size: number) =>
+    ((Math.abs(off) + size / 2 / cam.k) * 2 * sheet.k) / size;
+  return Math.max(
+    side(cam.x - sheet.x, view.width),
+    side(cam.y - sheet.y, view.height)
+  );
+}
+
+export function covers(sheet: Sheet, cam: Camera, view: View) {
+  'worklet';
+  return reachFor(sheet, cam, view) <= sheet.reach + 1e-6;
+}
+
+/**
+ * from에서 to로 s(0~1)만큼 간 자리. 화면 네 변이 곧게 움직이므로, 양 끝을 다 덮는
+ * 그림은 가는 길도 다 덮는다
+ */
+export function between(from: Camera, to: Camera, s: number): Camera {
+  'worklet';
+  if (s >= 1) return { x: to.x, y: to.y, k: to.k };
+  return {
+    x: from.x + (to.x - from.x) * s,
+    y: from.y + (to.y - from.y) * s,
+    k: 1 / (1 / from.k + (1 / to.k - 1 / from.k) * s),
+  };
+}
+
+/** 날아가는 길의 e(0~1). 배율이 고르게 바뀌어 보이게 */
+export function flight(from: Camera, to: Camera, e: number): Camera {
+  'worklet';
+  const gap = 1 / to.k - 1 / from.k;
+  if (e >= 1 || Math.abs(to.k / from.k - 1) < 0.01) return between(from, to, e);
+  const k = from.k * Math.pow(to.k / from.k, e);
+  return between(from, to, (1 / k - 1 / from.k) / gap);
+}
+
+/** from에서 to로 가되, 그림 밖이 보이기 직전에 멈춘 자리 */
+export function follow(
+  sheet: Sheet,
+  from: Camera,
+  to: Camera,
+  view: View
+): Camera {
+  'worklet';
+  let s = 1;
+  const limit = (start: number, end: number, max: number) => {
+    if (end > max) s = Math.min(s, Math.max(0, (max - start) / (end - start)));
+  };
+  const axis = (at: number, a: number, b: number, size: number) => {
+    const max = (size * sheet.reach) / 2 / sheet.k;
+    const ha = size / 2 / from.k;
+    const hb = size / 2 / to.k;
+    limit(a - at + ha, b - at + hb, max);
+    limit(at - a + ha, at - b + hb, max);
+  };
+  axis(sheet.x, from.x, to.x, view.width);
+  axis(sheet.y, from.y, to.y, view.height);
+  return between(from, to, s);
+}
