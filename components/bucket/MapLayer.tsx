@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   type SharedValue,
@@ -41,6 +41,12 @@ const BIG_PHOTO = 240;
 const BESIDE = 0.22;
 const DIM = 0.45;
 
+/**
+ * 그림은 화면보다 조금 덜 촘촘하게 그려서 늘린다. 안드로이드는 다시 그리는 동안
+ * 화면이 굳는데, 그 시간이 점의 수만큼 길어진다. 이름은 따로라 늘 또렷하다
+ */
+const DETAIL = PixelRatio.get() >= 2.5 ? 0.75 : 1;
+
 export type AreaVisit = { spots: number; photos: RecordPhoto[] };
 
 type MapLayerProps = {
@@ -54,8 +60,10 @@ type MapLayerProps = {
   x: SharedValue<number>;
   y: SharedValue<number>;
   k: SharedValue<number>;
-  /** 날아가는 동안 걷히는 앞 층이면 얼마나 남았는지 (1 → 0) */
+  /** 날아가는 동안 앞 그림이 얼마나 남았는지 (1 → 0). 위에 있는 층에만 준다 */
   fade?: SharedValue<number>;
+  /** 위에 있는 층이 새 그림이라 거꾸로 나타나야 하는지 */
+  appear?: boolean;
 };
 
 /**
@@ -71,6 +79,7 @@ export const MapLayer = memo(function MapLayer({
   y,
   k,
   fade,
+  appear = false,
 }: MapLayerProps) {
   const primary = usePrimaryColor();
   const { colorScheme } = useThemeMode();
@@ -156,13 +165,19 @@ export const MapLayer = memo(function MapLayer({
   const style = useAnimatedStyle(() => {
     const zoom = k.get() / camera.k;
     return {
-      opacity: fade ? fade.get() : 1,
+      opacity: !fade ? 1 : appear ? 1 - fade.get() : fade.get(),
       transform: [
         { translateX: (camera.x - x.get()) * k.get() },
         { translateY: (camera.y - y.get()) * k.get() },
         { scale: zoom },
       ],
     };
+  });
+
+  // 멀리 날아갈 때 이름까지 몇 배로 커져 보이지 않게
+  const nameStyle = useAnimatedStyle(() => {
+    const zoom = k.get() / camera.k;
+    return { opacity: Math.min(1, Math.max(0, (2.6 - zoom) / 0.6)) };
   });
 
   return (
@@ -181,8 +196,9 @@ export const MapLayer = memo(function MapLayer({
       ]}
     >
       <Svg
-        width={width}
-        height={height}
+        width={width * DETAIL}
+        height={height * DETAIL}
+        style={{ transform: [{ scale: 1 / DETAIL }], transformOrigin: '0% 0%' }}
         viewBox={`${range.x} ${range.y} ${range.w} ${range.h}`}
       >
         {areas.map((a, i) => {
@@ -219,39 +235,43 @@ export const MapLayer = memo(function MapLayer({
           );
         })}
       </Svg>
-      {areas.map((a) => {
-        if (!names.has(a.id)) return null;
-        // 다녀온 곳은 이름표로, 나머지는 작고 흐린 글씨로
-        const strong =
-          a.id === picked || (Boolean(a.visit) && !a.dim && !a.beside);
-        return (
-          <View
-            key={a.id}
-            className="absolute items-center"
-            style={{
-              left: (a.center.x - range.x) * camera.k - 60,
-              top:
-                (a.center.y - range.y) * camera.k -
-                NAME.height / 2 +
-                (names.get(a.id) ?? 0),
-              width: 120,
-            }}
-          >
+      <Animated.View style={[StyleSheet.absoluteFill, nameStyle]}>
+        {areas.map((a) => {
+          if (!names.has(a.id)) return null;
+          // 다녀온 곳은 이름표로, 나머지는 작고 흐린 글씨로
+          const strong =
+            a.id === picked || (Boolean(a.visit) && !a.dim && !a.beside);
+          return (
             <View
-              className={cn('rounded-full px-2 py-px', strong && 'bg-card')}
+              key={a.id}
+              className="absolute items-center"
+              style={{
+                left: (a.center.x - range.x) * camera.k - 60,
+                top:
+                  (a.center.y - range.y) * camera.k -
+                  NAME.height / 2 +
+                  (names.get(a.id) ?? 0),
+                width: 120,
+              }}
             >
-              <Text
-                size={strong ? 13 : 11}
-                weight={strong ? '700' : '500'}
-                maxFontSizeMultiplier={1}
-                className={strong ? 'text-foreground' : 'text-muted-foreground'}
+              <View
+                className={cn('rounded-full px-2 py-px', strong && 'bg-card')}
               >
-                {a.name}
-              </Text>
+                <Text
+                  size={strong ? 13 : 11}
+                  weight={strong ? '700' : '500'}
+                  maxFontSizeMultiplier={1}
+                  className={
+                    strong ? 'text-foreground' : 'text-muted-foreground'
+                  }
+                >
+                  {a.name}
+                </Text>
+              </View>
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </Animated.View>
     </Animated.View>
   );
 });
@@ -311,6 +331,8 @@ function LandPhoto({
         height={box.h}
         preserveAspectRatio="xMidYMid slice"
         clipPath={`url(#${clipId})`}
+        // 기본값(nonzero)이면 안드로이드가 모양을 합치는 느린 계산을 매번 한다
+        clipRule="evenodd"
         opacity={strength}
       />
       <Path

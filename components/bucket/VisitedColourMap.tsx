@@ -34,6 +34,8 @@ import { openPhotoViewer } from '@/store/usePhotoViewerStore';
 /** 아래에 미리 보여줄 사진 수와 한 변 */
 const STRIP = 12;
 const THUMB = 76;
+/** 지도가 멈춘 뒤에 아래 사진을 바꾼다 (한꺼번에 하면 지도가 끊긴다) */
+const STRIP_WAIT_MS = 500;
 
 type VisitedColourMapProps = {
   items: BucketItem[];
@@ -56,6 +58,12 @@ export function VisitedColourMap({
   const member = useMemberLookup(spaceId);
   const [view, setView] = useState<Size | null>(null);
   const [focus, setFocus] = useState<Focus>(null);
+  // 아래 사진 줄이 보여주는 곳. 지도보다 조금 늦게 따라간다
+  const [stripFocus, setStripFocus] = useState<Focus>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setStripFocus(focus), STRIP_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [focus]);
   // 날아가는 중에 새로 그릴 때도 갈 곳을 알 수 있게
   const heading = useRef<Focus>(null);
   const look = (next: Focus) => {
@@ -139,9 +147,21 @@ export function VisitedColourMap({
     ? cities.filter((v) => v.city.region === region.name)
     : cities;
   const shown = city ? cities.filter((v) => v.city.id === city.id) : inRegion;
-  const photos = shown
-    .flatMap((v) => v.photos)
-    .sort((a, b) => b.item.done!.date.localeCompare(a.item.done!.date));
+  const photoCount = shown.reduce((n, v) => n + v.photos.length, 0);
+  const photos = useMemo(
+    () =>
+      cities
+        .filter(
+          (v) =>
+            !stripFocus ||
+            (stripFocus.city
+              ? v.city.id === stripFocus.city.id
+              : v.city.region === stripFocus.region.name)
+        )
+        .flatMap((v) => v.photos)
+        .sort((a, b) => b.item.done!.date.localeCompare(a.item.done!.date)),
+    [cities, stripFocus]
+  );
   const spots = shown.reduce((n, v) => n + v.spots, 0);
 
   const title = city
@@ -150,7 +170,7 @@ export function VisitedColourMap({
       ? `${region.name} ${region.cities.length}곳 중 ${inRegion.length}곳`
       : `${koreaRegions().length}곳 중 ${regions.length}곳`;
   const detail = spots
-    ? `${together ? '함께한 곳' : '다녀온 곳'} ${spots}곳 · 사진 ${photos.length}장`
+    ? `${together ? '함께한 곳' : '다녀온 곳'} ${spots}곳 · 사진 ${photoCount}장`
     : '아직 기록이 없어요';
 
   const openAll = () =>
@@ -261,7 +281,7 @@ export function VisitedColourMap({
         <View style={{ height: THUMB + 10 }}>
           <ScrollView
             // 다른 곳으로 가면 맨 앞 사진부터
-            key={city?.id ?? region?.name ?? ''}
+            key={stripFocus?.city?.id ?? stripFocus?.region.name ?? ''}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerClassName="gap-1.5 px-5 pt-2.5"
