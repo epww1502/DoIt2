@@ -36,8 +36,12 @@ import {
   type View as Size,
 } from '@/lib/korea/zoom';
 
-/** 배율이 이만큼 바뀌면 새로 그린다 (또렷하게, 시·군·구로 나뉘게) */
-const REDRAW = 1.25;
+/**
+ * 움직이는 중에는 이만큼 커지거나 작아져야 새로 그린다. 멈추면 늘 또렷하게 다시 그린다.
+ * 작아질 때는 가장자리가 비지 않게 더 일찍 (MapLayer의 MARGIN만큼 넓게 그려 둔다)
+ */
+const REDRAW_IN = 2;
+const REDRAW_OUT = 0.72;
 /** 새 층의 사진이 뜰 때까지 앞 층을 남겨 둔다 */
 const OVERLAP_MS = 220;
 const FLY_MS = 420;
@@ -111,8 +115,8 @@ export const ZoomMap = memo(function ZoomMap({
     () => {
       const ratio = k.get() / drawnK.get();
       return (
-        ratio > REDRAW ||
-        ratio < 1 / REDRAW ||
+        ratio > REDRAW_IN ||
+        ratio < REDRAW_OUT ||
         Math.abs(x.get() - drawnX.get()) * k.get() > view.width * 0.2 ||
         Math.abs(y.get() - drawnY.get()) * k.get() > view.height * 0.2
       );

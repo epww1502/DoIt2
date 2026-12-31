@@ -60,7 +60,12 @@ export function VisitedColourMap({
   const heading = useRef<Focus>(null);
   const look = (next: Focus) => {
     heading.current = next;
-    setFocus(next);
+    // 같은 곳을 보고 있으면 아래 사진 줄까지 다시 그리지 않는다
+    setFocus((now) =>
+      now?.region.name === next?.region.name && now?.city?.id === next?.city?.id
+        ? now
+        : next
+    );
   };
 
   const cities = useMemo(() => cityVisits(items), [items]);
