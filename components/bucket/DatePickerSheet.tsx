@@ -111,7 +111,8 @@ type CalendarProps = {
 /** '11월 17일 (화)' */
 const dayLabel = (day: string) => dayjs(day).format('M월 D일 (dd)');
 
-function Calendar({
+/** 달력 판. 다른 시트 안에서 이어 보여 줄 때는 이것만 쓴다 */
+export function Calendar({
   value,
   maxDate,
   onSelect,

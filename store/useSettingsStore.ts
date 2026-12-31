@@ -3,8 +3,10 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { TitleFont } from '@/constants/fonts';
+import { closeAfterPlans, type AfterClosed } from '@/lib/bucket/afterPlan';
 import { markWishAsked, type OldWishAsked } from '@/lib/bucket/oldWish';
 import type { BucketSort } from '@/lib/bucket/search';
+import type { BucketItem } from '@/lib/bucket/types';
 import type { FeatureTip } from '@/lib/onboarding';
 import {
   DEFAULT_PALETTE,
@@ -130,6 +132,9 @@ type SettingsState = {
   /** '아직 하고 싶어요?'에 답한 항목과 그날 (lib/bucket/oldWish.ts) */
   oldWishAsked: OldWishAsked;
   answerOldWish: (itemId: string) => void;
+  /** '어땠어요?'를 닫은 항목과 그 정했던 날 (lib/bucket/afterPlan.ts) */
+  afterClosed: AfterClosed;
+  closeAfter: (items: BucketItem[], today: string) => void;
 };
 
 export const useSettingsStore = create<SettingsState>()(
@@ -213,6 +218,11 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({
           oldWishAsked: markWishAsked(state.oldWishAsked, itemId),
         })),
+      afterClosed: {},
+      closeAfter: (items, today) =>
+        set((state) => ({
+          afterClosed: closeAfterPlans(state.afterClosed, items, today),
+        })),
       setSpaceTipPending: (spaceTipPending) => set({ spaceTipPending }),
       homeCardsHidden: [],
       hideHomeCard: (key) =>
@@ -275,6 +285,7 @@ export const useSettingsStore = create<SettingsState>()(
         featureTipsSeen: state.featureTipsSeen,
         lastFeatureTip: state.lastFeatureTip,
         oldWishAsked: state.oldWishAsked,
+        afterClosed: state.afterClosed,
         reviewAsked: state.reviewAsked,
       }),
     }

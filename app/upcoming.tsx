@@ -17,7 +17,7 @@ import {
 
 import { Icon, NavBar, Text } from '@/components/atoms';
 import { CategoryIcon } from '@/components/bucket/CategoryIcon';
-import { DatePickerSheet } from '@/components/bucket/DatePickerSheet';
+import { QuickDateSheet } from '@/components/bucket/QuickDateSheet';
 import { EmptyState } from '@/components/bucket/EmptyState';
 import { ItemIcon } from '@/components/bucket/ItemIcon';
 import { MyTodosCard } from '@/components/bucket/MyTodosCard';
@@ -61,9 +61,6 @@ import { LOCAL_KEY, useBucketStore } from '@/store/useBucketStore';
 const PAGE_ROWS = 20;
 /** 끝에서 이만큼(px) 남으면 미리 이어 붙인다 */
 const NEAR_END = 600;
-
-/** 목표 날짜는 먼 미래까지 고를 수 있다 */
-const MAX_GOAL_DATE = '2099-12-31';
 
 /** '11월 17일 (화)' 또는 '11월 17일 (화) ~ 20일 (금)'. 올해가 아니면 연도도 */
 function shortGoalLabel(item: BucketItem) {
@@ -286,12 +283,10 @@ function UpcomingList({
         ))}
       </ScrollView>
 
-      <DatePickerSheet
+      <QuickDateSheet
         visible={!!redating}
-        value={today}
-        maxDate={MAX_GOAL_DATE}
-        onChange={() => {}}
-        onRangeChange={(date, until) => {
+        item={redating?.item ?? null}
+        onPick={(date, until) => {
           if (redating?.item.goal) {
             // 고치기는 지금 공간에만 되니 그 항목의 공간으로 먼저 바꾼다
             enterSpaceOf(redating.spaceId);
