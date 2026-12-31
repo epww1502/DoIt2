@@ -8,12 +8,14 @@ import { useSpaceStore } from '@/store/useSpaceStore';
 
 /** 오프라인일 때 서버에 다시 닿는지 확인하는 간격 */
 const RETRY_MS = 5000;
+/** 연결은 됐는데 못 올라간 변경(서버가 잠깐 이상할 때의 사진 등)을 다시 올려보는 간격 */
+const LEFTOVER_MS = 60 * 1000;
 
 /**
  * 화면 없이 연결을 챙기는 컴포넌트 (루트 레이아웃에 한 번 둔다).
  * - 오프라인이면 앱이 앞에 있는 동안 5초마다 서버에 닿는지 확인한다
  * - 다시 연결되면: 로그인·공간 확인을 다시 하고, 대기 중인 변경을 올린 뒤 목록을 받아온다
- * - 앱으로 돌아올 때마다 대기 중인 변경을 올려본다
+ * - 앱으로 돌아올 때마다, 그리고 켜 둔 동안 1분마다 대기 중인 변경을 올려본다
  */
 export function ConnectionSync() {
   const online = useConnectionStore((s) => s.online);
@@ -64,6 +66,17 @@ export function ConnectionSync() {
     });
     return () => sub.remove();
   }, []);
+
+  // 온라인인데 남은 변경이 있으면 1분마다 다시 (없으면 아무것도 안 한다)
+  useEffect(() => {
+    if (!online) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      if (Object.keys(useOutboxStore.getState().entries).length === 0) return;
+      void useBucketStore.getState().flushPending();
+    }, LEFTOVER_MS);
+    return () => clearInterval(timer);
+  }, [online]);
 
   // 나간(또는 내보내진) 공간의 변경은 올릴 수 없으니 버린다
   useEffect(() => {

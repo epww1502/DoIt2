@@ -65,6 +65,25 @@ export function isServerRejection(e: unknown) {
   return status >= 400 && status < 500;
 }
 
+/**
+ * 사진 올리기를 나중에 다시 해 볼 만한 실패인지: 인터넷 문제, 서버 오류(5xx), 너무 많은 요청, 로그인 만료.
+ * 저장소는 실제 상태를 statusCode(글자)에만 넣고 HTTP는 400으로 주기도 해서 둘 다 본다.
+ * 파일이 없거나 너무 큰 사진은 다시 해도 안 되니 아니다.
+ */
+export function canRetryUpload(e: unknown) {
+  if (!e) return false;
+  if (isNetworkError(e)) return true;
+  const err = e as {
+    message?: string;
+    status?: unknown;
+    statusCode?: unknown;
+  };
+  if (/jwt|"exp"/i.test(err.message ?? '')) return true;
+  return [err.status, err.statusCode]
+    .map(Number)
+    .some((s) => s === 401 || s === 408 || s === 429 || (s >= 500 && s < 600));
+}
+
 /** 실패 원인이 네트워크면 오프라인으로 표시한다 */
 export function noteFailure(e: unknown) {
   if (isNetworkError(e)) useConnectionStore.getState().markOffline();

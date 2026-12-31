@@ -86,7 +86,7 @@ describe('앱을 열 때 뜨는 크리스마스 안내', () => {
     expect(shown()).toEqual([]);
   });
 
-  it('12월 29일부터 1월 1일까지는 새해 안내가 뜨고, 닫으면 새해 첫날에도 안 뜬다', async () => {
+  it('12월 29~31일에는 새해 안내, 1월 1~15일에는 새해 인사가 한 번씩 뜬다', async () => {
     jest.setSystemTime(new Date('2026-12-28T20:00:00+09:00'));
     await openApp();
     expect(shown()).toEqual([]);
@@ -106,10 +106,23 @@ describe('앱을 열 때 뜨는 크리스마스 안내', () => {
 
     jest.setSystemTime(new Date('2027-01-01T09:00:00+09:00'));
     await openApp();
+    expect(shown()).toEqual(['새해 복 많이 받으세요~']);
+    const [greeting] = useDialogStore.getState().queue;
+    expect(greeting.pouch).toBe(true);
+    useDialogStore.getState().shift();
+    void greeting.buttons[0].onPress?.();
+    expect(useSettingsStore.getState().homeCardsHidden).toContain(
+      'greeting-notice:2027'
+    );
+    act(() => tree?.unmount());
+
+    // 한 번 닫았으면 다음 날엔 안 뜬다
+    jest.setSystemTime(new Date('2027-01-02T09:00:00+09:00'));
+    await openApp();
     expect(shown()).toEqual([]);
     act(() => tree?.unmount());
 
-    jest.setSystemTime(new Date('2027-01-02T09:00:00+09:00'));
+    jest.setSystemTime(new Date('2027-01-16T09:00:00+09:00'));
     useSettingsStore.setState({ homeCardsHidden: [] });
     await openApp();
     expect(shown()).toEqual([]);

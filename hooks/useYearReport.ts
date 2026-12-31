@@ -12,8 +12,8 @@ import { useSpace, useSpaceStore } from '@/store/useSpaceStore';
  * 한 해 돌아보기 리포트. 함께 쓰는 공간이면 멤버와 사람마다 남긴 흔적까지 받은 뒤에 만든다.
  * report가 null이면 아직 받는 중이거나 볼 기록이 없다 (recap으로 구분)
  */
-export function useYearReport() {
-  const { year, recap } = useYearRecap();
+export function useYearReport(picked?: number | null) {
+  const { year, years, recap } = useYearRecap(picked);
   const items = useBucketStore((s) => s.items);
   const spaceId = useBucketStore((s) => s.spaceId);
   const space = useSpace(spaceId);
@@ -64,6 +64,7 @@ export function useYearReport() {
 
   return {
     year,
+    years,
     recap,
     report,
     people,

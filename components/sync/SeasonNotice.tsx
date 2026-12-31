@@ -21,7 +21,8 @@ const SETTLE_MS = 1500;
 
 /**
  * 화면 없이, 계절 추천(크리스마스, 새해)이 있다는 것을 앱을 열었을 때 한 번 알린다 (루트 레이아웃에 한 번).
- * 크리스마스는 12월 21~25일, 새해는 12월 29일~1월 1일 (SEASON_NOTICES). 닫거나 누르면 이 폰에서는 그해에 다시 뜨지 않는다.
+ * 크리스마스는 12월 21~25일, 새해는 12월 29~31일 (SEASON_NOTICES).
+ * 1월 1~15일에는 추천 대신 복주머니로 새해 인사를 한다. 닫거나 누르면 이 폰에서는 그해에 다시 뜨지 않는다.
  * 첫 화면에 그냥 들어왔을 때만 띄우고, 다른 안내가 떴거나 시작 화면·링크·공유·위젯·바로가기로
  * 열렸으면 이번에는 넘기고 다음에 열 때 본다.
  */
@@ -92,13 +93,26 @@ export function SeasonNotice() {
       const saved = useBucketStore.getState().items.map((it) => it.title);
       const ready =
         notice !== null &&
-        seasonPicks(saved).some((s) => s.collection.key === notice.collection);
+        (notice.collection === null ||
+          seasonPicks(saved).some(
+            (s) => s.collection.key === notice.collection
+          ));
       if (!notice || !ready || !mayShow()) return;
 
       const close = () =>
         useSettingsStore
           .getState()
           .hideHomeCard(seasonNoticeKey(notice, new Date()));
+      if (notice.collection === null) {
+        trackStep('season_notice', 'greeting');
+        showAlert(
+          notice.title,
+          notice.body,
+          [{ text: '잘 받았어요', style: 'cancel', onPress: close }],
+          { pouch: true }
+        );
+        return;
+      }
       trackStep('season_notice', 'shown');
       showAlert(
         notice.title,

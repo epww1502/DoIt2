@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -60,7 +61,8 @@ export default function YearBookScreen() {
   const sync = useListSync();
   const primary = usePrimaryColor();
   const { width } = useWindowDimensions();
-  const { year, recap } = useYearRecap();
+  const { year: asked } = useLocalSearchParams<{ year?: string }>();
+  const { year, recap } = useYearRecap(Number(asked) || null);
   const book = useMemo(() => (recap ? buildYearBook(recap) : null), [recap]);
 
   // 미리보기와 내보낸 그림이 같게, 화면을 여는 동안은 바꾸지 않는다
@@ -91,7 +93,7 @@ export default function YearBookScreen() {
           <SyncEmpty sync={sync} />
         ) : (
           <EmptyState
-            title="올해 기록이 아직 없어요"
+            title="아직 돌아볼 기록이 없어요"
             description="해낸 기록이 생기면 한 해를 모아 드려요."
           />
         )}

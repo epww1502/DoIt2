@@ -150,9 +150,12 @@ export default function DoneStatsScreen() {
           <Text weight="800" size={26}>
             {`${stats.total}개를 ${together ? '함께 ' : ''}해냈어요`}
           </Text>
-          <Text variant="muted" size={13}>
-            올해만 {stats.thisYear}개
-          </Text>
+          {/* 새해 첫 기록 전에는 '올해만 0개'라고 하지 않는다 */}
+          {stats.thisYear > 0 ? (
+            <Text variant="muted" size={13}>
+              올해만 {stats.thisYear}개
+            </Text>
+          ) : null}
         </View>
 
         {/* 숫자 칸 */}

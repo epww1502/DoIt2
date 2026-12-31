@@ -1,6 +1,6 @@
 import { matchesExtras, sortItems } from '@/lib/bucket/search';
 import { isResting, nextRestUntil, type BucketItem } from '@/lib/bucket/types';
-import { buildYearRecap, recapYear } from '@/lib/bucket/yearRecap';
+import { buildYearRecap, recapYear, recapYears } from '@/lib/bucket/yearRecap';
 
 function item(partial: Partial<BucketItem>): BucketItem {
   return {
@@ -125,5 +125,16 @@ describe('올해의 우리', () => {
     expect(recapYear(items, new Date(2027, 0, 10))).toBe(2026);
     expect(recapYear(items, new Date(2026, 10, 1))).toBe(2026);
     expect(buildYearRecap(items, 2024)).toBeNull();
+  });
+
+  it('2월이 지나도 지난해들을 고를 수 있고, 올해 기록이 없으면 최근 해를 보여준다', () => {
+    const feb = new Date(2027, 1, 10);
+    expect(recapYears(items, feb)).toEqual([2026, 2025]);
+    expect(recapYear(items, feb)).toBe(2026);
+    // 올해 첫 기록이 생기면 올해부터
+    const more = [...items, item({ done: done('2027-02-09') })];
+    expect(recapYear(more, feb)).toBe(2027);
+    expect(recapYears(more, feb)).toEqual([2027, 2026, 2025]);
+    expect(recapYear([], feb)).toBeNull();
   });
 });
